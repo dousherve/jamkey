@@ -7,11 +7,11 @@
     --soft: light-dark(#5c636b, #a3abb3); --line: light-dark(#e2e5e8, #363a3e); --press: light-dark(#e4e7ea, #373b40); --green: light-dark(#1fae86, #35d0a5); --red: light-dark(#d0002a, #ff6b81) }
   * { box-sizing: border-box }
   [hidden] { display: none !important }
-  body { width: 340px; margin: 0; padding: 16px; background: var(--page); color: var(--text); font: 13px/18px system-ui, sans-serif }
+  body { width: 340px; margin: 0; padding: 16px 16px 12px; background: var(--page); color: var(--text); font: 13px/18px system-ui, sans-serif }
   header { display: flex; align-items: center; gap: 12px }
   header img { width: 36px; height: 36px; border-radius: 9px }
   h1 { margin: 0; font-size: 16px; line-height: 20px; font-weight: 600 }
-  h2 { margin: 14px 0 6px; font-size: 13px; font-weight: 600 }
+  h2 { margin: 13px 0 6px; font-size: 13px; font-weight: 600 }
   p { margin: 0; color: var(--soft); font-size: 12px; line-height: 16px }
   header div { flex: 1 }
   .switch { appearance: none; position: relative; flex: none; width: 44px; height: 26px; margin: 0; border-radius: 13px; background: light-dark(#c3c8cd, #53595f); cursor: pointer; transition: background .15s }
@@ -23,7 +23,7 @@
   .row .switch:checked::before { translate: 14px }
   .card { border-radius: 12px; background: var(--card) }
   .row { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 8px 8px 12px }
-  .row:not([hidden]) ~ .row { border-top: 1px solid var(--line) }
+  .row + .row { border-top: 1px solid var(--line) }
   .row > :first-child { flex: 1; min-width: 0 }
   .path, .sub { color: var(--soft); font-size: 12px; line-height: 16px; overflow-wrap: anywhere }
   button, select { height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--press); color: inherit; font: inherit; font-weight: 500; cursor: pointer }
@@ -33,20 +33,30 @@
   :focus-visible { outline: 2px solid var(--green); outline-offset: 2px }
   .sure, .sure:enabled:hover { background: var(--red); color: light-dark(#fff, #14171a) }
   .off { opacity: .45 }
-  .now:has(.row:not([hidden])) { margin-top: 14px }
+  .now { margin-top: 12px }
+  #recording { background: color-mix(in srgb, #ff0033 14%, var(--page)); font-size: 14px; font-weight: 600 }
+  #recording .row > :first-child { display: flex; align-items: center; gap: 8px }
+  #recording i { width: 10px; height: 10px; margin-right: 2px; border-radius: 50%; background: #ff0033; animation: pulse 1s ease-in-out infinite alternate }
+  @keyframes pulse { to { opacity: .25 } }
+  time { font-weight: 500; font-variant-numeric: tabular-nums }
+  #recording button { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px 0 12px; background: #e0002d; color: #fff; font-weight: 600 }
+  #recording button:enabled:hover { background: #c00026 }
+  svg { width: 10px; height: 10px; fill: currentColor }
   .title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
   #message { margin-top: 16px; padding: 10px 12px; border-radius: 12px; background: var(--card); color: var(--text) }
   #problem { margin-top: 12px; color: var(--red) }
-  @media (prefers-reduced-motion: reduce) { .switch, .switch::before { transition: none } }
+  @media (prefers-reduced-motion: reduce) { .switch, .switch::before { transition: none } #recording i { animation: none } }
 </style>
 <header>
   <img src="icons/on-128.png" alt="">
   <div><h1>jamkey</h1><p id="state"></p></div>
   <input type="checkbox" role="switch" class="switch" id="on" aria-label="jamkey">
 </header>
-<div class="card now">
-  <div class="row" id="video" hidden><div>Not detected as a beat<div class="sub title"></div></div><button>Use it</button></div>
-  <div class="row" id="recording" hidden><div>Recording this jam</div><button>Stop</button></div>
+<div class="card now" id="recording" hidden>
+  <div class="row"><div><i></i>Recording <time></time></div><button><svg viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" rx="2"/></svg><span>Stop</span></button></div>
+</div>
+<div class="card now" id="video" hidden>
+  <div class="row"><div>Not detected as a beat<div class="sub title"></div></div><button>Use it</button></div>
 </div>
 <p id="message" role="status" hidden></p>
 <main hidden>

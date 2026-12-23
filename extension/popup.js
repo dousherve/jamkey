@@ -1,6 +1,6 @@
 const $ = (s) => document.querySelector(s);
 const on = $("#on"), keep = $("#keep"), forget = $("#forget"), switches = [$("#tempo"), $("#jamBeats")], folders = document.querySelectorAll("[data-folder]");
-let recording = false;
+let recording = null; // when the recording started
 
 // The switch is Chrome's. Everything else belongs to the helper, which runs while Ableton is open.
 async function ask(path, body = {}) {
@@ -19,8 +19,8 @@ function show(answer) {
   $("main").hidden = !known;
   $("#message").hidden = known;
   $("#message").textContent = answer ? "Restart Ableton Live to finish updating jamkey." : "Open Ableton Live to change the other settings.";
-  recording = !!answer?.recording;
-  $("#recording").hidden = !recording;
+  recording = answer?.recording ?? null;
+  tick();
   if (known) {
     $("#problem").hidden = !answer.problem;
     $("#problem").textContent = answer.problem ?? "";
@@ -38,6 +38,13 @@ function show(answer) {
   paint();
 }
 
+const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":").replace(/^0:0?/, "");
+function tick() {
+  $("#recording").hidden = !recording;
+  if (recording) $("time").textContent = clock(Math.max(0, Date.now() - recording) / 1000);
+}
+setInterval(tick, 500);
+
 async function paint() {
   on.checked = (await chrome.storage.local.get({ on: true })).on;
   const key = (await chrome.commands.getAll()).find((c) => c.name === "toggle")?.shortcut;
@@ -46,7 +53,7 @@ async function paint() {
 }
 
 on.addEventListener("change", async () => {
-  if (!on.checked) { recording = false; $("#recording").hidden = true; }
+  if (!on.checked) { recording = null; tick(); }
   await chrome.storage.local.set({ on: on.checked });
 });
 chrome.storage.onChanged.addListener(paint);
@@ -58,9 +65,14 @@ async function askTab(msg = {}) {
   $("#video .title").textContent = answer?.notBeat ?? "";
 }
 $("#video button").addEventListener("click", () => askTab({ use: true }));
-$("#recording button").addEventListener("click", async () => {
+const stop = $("#recording button"), stopLabel = $("#recording span");
+stop.addEventListener("click", async () => {
+  stop.disabled = true;
+  stopLabel.textContent = "Saving…";
   await chrome.runtime.sendMessage({ path: "/record", body: { on: false } });
-  ask("/settings");
+  await ask("/settings");
+  stop.disabled = false;
+  stopLabel.textContent = "Stop";
 });
 askTab();
 keep.addEventListener("change", () => ask("/settings", { keepDays: JSON.parse(keep.value) }));
