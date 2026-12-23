@@ -265,6 +265,7 @@ Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a p
 
 ```sh
 python3.14 tests/test_keyparse.py
+python3.14 tests/test_beatname.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_server.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_jam.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_settings.py
