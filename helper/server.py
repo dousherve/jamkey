@@ -20,6 +20,7 @@ import beatfiles
 import jam
 import jambeats
 import keyparse
+import lang
 import library
 import lyrics
 import project
@@ -37,6 +38,7 @@ lock = threading.RLock()
 beats = {}
 current = None
 job = None  # (video id, process) of the analysis under way
+speaking = "en"  # the language of whoever played or chose last, for what Live says about the key
 tempo = None  # (video id, BPM) last sent to Live: a tempo changed by hand stays until the next beat
 
 
@@ -71,7 +73,7 @@ def ask_live(request):
 
 def tell_live(key):
     """Set the key in Live (None = Chromatic). Returns the number of AutoTunes set."""
-    return ask_live({"root": key and key["root"], "mode": key["mode"] if key else "chromatic"}).get("voices")
+    return ask_live({"root": key and key["root"], "mode": key["mode"] if key else "chromatic", **({} if speaking == "en" else {"lang": speaking})}).get("voices")
 
 
 def tell_tempo(again=False):
@@ -255,12 +257,16 @@ def forget_all():
 
 
 class Handler(BaseHTTPRequestHandler):
+    language = "en"  # of whoever asks
+
     def do_POST(self):
+        global speaking
         # Only our extension may talk to us: web pages can't forge this header.
         if self.headers.get("Origin") != ORIGIN:
             return self.reply(403, {"error": "forbidden"})
         try:
             body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 200_000)))
+            self.language = lang.wanted(body)
             if self.path == "/status":
                 return self.reply(200, status())
             if self.path == "/singer":
@@ -296,7 +302,7 @@ class Handler(BaseHTTPRequestHandler):
                     if body["which"] not in settings.FOLDERS:
                         raise ValueError("bad folder")
                     if self.path == "/folder":
-                        settings.choose(body["which"])
+                        settings.choose(body["which"], self.language)
                     else:
                         path = settings.folder(body["which"])
                         path.mkdir(parents=True, exist_ok=True)
@@ -305,6 +311,8 @@ class Handler(BaseHTTPRequestHandler):
             video = body["id"]
             if not re.fullmatch(r"[\w-]{11}", video):
                 raise ValueError("bad video id")
+            if self.path in ("/play", "/choose"):
+                speaking = self.language
             if self.path == "/play":
                 title, description = str(body["title"]), str(body.get("description", ""))
                 if body.get("again"):
@@ -331,7 +339,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(404, {"error": "not found"})
             self.reply(200, {**view(video), **status()})
         except (project.Problem, library.Missing) as e:
-            self.reply(200, {"problem": str(e)})
+            self.reply(200, {"problem": e.args[0]})
         except OSError as e:
             print(self.path, repr(e), file=sys.stderr, flush=True)
             self.reply(500, {"error": str(e)})
@@ -353,7 +361,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, library.view(folder))
         video = body["id"]
         if not library.parts(folder, video):
-            raise library.Missing("This beat isn't in that jam")
+            raise library.Missing(lang.say("This beat isn't in that jam"))
         part = [float(body[k]) for k in ("start", "end")] if "start" in body else []
         if self.path == "/share":
             made = share.make(folder, video, *part)
@@ -364,7 +372,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/wave":
             self.reply(200, library.wave(folder, video))
         elif self.path == "/project":
-            self.reply(200, {"project": library.to_ableton(folder, video, *part, again=body.get("again") is True)})
+            self.reply(200, {"project": library.to_ableton(folder, video, *part, again=body.get("again") is True, language=self.language)})
         else:
             length, chunks = library.audio(folder, video)
             self.send_response(200)
@@ -375,7 +383,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(chunk)
 
     def reply(self, code, data):
-        self.send("application/json", json.dumps(data).encode(), code)
+        self.send("application/json", json.dumps(lang.translate(data, self.language)).encode(), code)
 
     def send(self, kind, out, code=200):
         self.send_response(code)

@@ -8,6 +8,8 @@ import tempfile
 import threading
 from pathlib import Path
 
+from lang import say, translate
+
 FILE = Path(os.environ.get("JAMKEY_SETTINGS", Path(__file__).resolve().parent.parent / "settings.json"))
 JAMS = os.environ.get("JAMKEY_JAMS", "~/Music/jamkey")
 FOLDERS = {"jams": JAMS, "beats": os.environ.get("JAMKEY_BEATS", JAMS + "/Prods"), "projects": os.environ.get("JAMKEY_PROJECTS", JAMS + "/Projects")}
@@ -27,14 +29,14 @@ function run(argv) {
   panel.canChooseFiles = false;
   panel.canChooseDirectories = panel.canCreateDirectories = true;
   panel.message = argv[0];
-  panel.prompt = "Choose";
-  panel.directoryURL = $.NSURL.fileURLWithPath(argv[1]);
+  panel.prompt = argv[1];
+  panel.directoryURL = $.NSURL.fileURLWithPath(argv[2]);
   panel.level = $.NSFloatingWindowLevel;
   app.activateIgnoringOtherApps(true);
   return panel.runModal == $.NSModalResponseOK ? panel.URL.path.js : "";
 }
 """
-ASK = {"jams": "Where should jamkey save your jams?", "beats": "Where should jamkey keep the beats it downloads?", "projects": "Where should jamkey make Ableton projects?"}
+ASK = {"jams": say("Where should jamkey save your jams?"), "beats": say("Where should jamkey keep the beats it downloads?"), "projects": say("Where should jamkey make Ableton projects?")}
 
 lock = threading.RLock()
 panel = None  # the folder dialog on screen
@@ -85,13 +87,13 @@ def view():
                 "choosing": panel is not None, "problem": problem}
 
 
-def choose(which):
+def choose(which, language="en"):
     """Ask for a folder. Returns at once; view()["choosing"] is true until there's an answer."""
     global panel, problem
     start = folder(which)
     while not start.is_dir():
         start = start.parent
-    cmd = ["/usr/bin/osascript", "-l", "JavaScript", "-e", PANEL, ASK[which], str(start)]
+    cmd = ["/usr/bin/osascript", "-l", "JavaScript", "-e", PANEL, *translate([ASK[which], say("Choose")], language), str(start)]
     if fake := os.environ.get("JAMKEY_FAKE_CHOICE"):  # tests
         cmd = ["/bin/sh", "-c", fake]
     with lock:
@@ -107,13 +109,13 @@ def answer(which, asked):
     path, wrong = out.rstrip("\n"), None
     if asked.returncode > 0:
         print("folder:", err.strip()[-300:], file=sys.stderr, flush=True)
-        wrong = "Couldn't ask for a folder"
+        wrong = say("Couldn't ask for a folder")
     elif path:
         try:  # now, so that macOS asks for its permission now and not in the middle of a jam
             tempfile.TemporaryFile(dir=path).close()
         except OSError as e:
             print("folder:", repr(e), file=sys.stderr, flush=True)
-            wrong = f"Can't write in {nice(path)}"
+            wrong = say("Can't write in {folder}", folder=nice(path))
     with lock:
         if panel is not asked:
             return  # replaced by a newer one
