@@ -10,6 +10,11 @@ rsync -a --delete --exclude __pycache__ helper extension "$APP/"
 rsync -a --delete --exclude __pycache__ live/jamkey "$SCRIPTS/"
 [ -x "$APP/venv/bin/python" ] || python3.14 -m venv "$APP/venv"
 "$APP/venv/bin/pip" -q install --disable-pip-version-check "essentia==2.1b6.dev1438" "numpy" "sounddevice==0.5.6" || { echo "pip failed"; exit 1; }
+# Writes the lyrics. It takes macOS 26 and Apple's command line tools; without them, everything else works.
+if ! xcrun swiftc -parse-as-library -O helper/transcribe.swift -o "$APP/transcribe" 2>/dev/null; then
+  rm -f "$APP/transcribe"
+  echo "No lyrics: they need macOS 26 and the command line tools (xcode-select --install)"
+fi
 # Lets the extension open Live.
 HOSTS="$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts"
 mkdir -p "$HOSTS"

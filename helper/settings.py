@@ -15,6 +15,7 @@ OPTIONS = {  # the possible values, the default first
     "keepDays": (0, 7, 30, 90, None),  # days to keep a beat downloaded to find its key: 0 = delete it at once, None = forever
     "tempo": (False, True),  # set Live's tempo to the beat's
     "jamBeats": (True, False),  # save the beats you record over with the jam
+    "lyrics": ("fr", "en", "es", "de", "it", "pt", None),  # the language you sing in, None = don't write the lyrics
 }
 # Chrome can't tell an extension where a folder is, so the Mac asks. Floating, or it could open behind Chrome.
 PANEL = """

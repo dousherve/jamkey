@@ -21,6 +21,7 @@ import jam
 import jambeats
 import keyparse
 import library
+import lyrics
 import project
 import settings
 import share
@@ -285,6 +286,8 @@ class Handler(BaseHTTPRequestHandler):
                     settings.save(**changes)
                 if "tempo" in changes:
                     tell_tempo(again=True)
+                if "lyrics" in changes:
+                    lyrics.tried.clear()
                 if self.path == "/forget":
                     forget_all()
                 elif self.path == "/open" and "path" in body:  # a link in a message
@@ -338,7 +341,7 @@ class Handler(BaseHTTPRequestHandler):
     def browse(self, body):
         """The Jams page."""
         if self.path == "/jams":
-            return self.reply(200, {"jams": library.jams(), **status()})
+            return self.reply(200, {"jams": library.jams(), "lyrics": settings.option("lyrics"), "canWrite": lyrics.TOOL.exists(), **status()})
         if self.path == "/shared":
             return self.send("audio/mp4", share.find(str(body["name"])).read_bytes())
         folder = library.find(str(body["jam"]))
@@ -422,6 +425,7 @@ def main():
     jam.adopt()
     threading.Thread(target=beatfiles.tidy, daemon=True).start()
     threading.Thread(target=jambeats.watch, daemon=True).start()
+    threading.Thread(target=lyrics.watch, daemon=True).start()
     threading.Thread(target=jam.watch, args=(armed,), daemon=True).start()
     print("ready", flush=True)
     server.serve_forever()
