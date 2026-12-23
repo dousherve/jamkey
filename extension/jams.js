@@ -7,7 +7,7 @@ const css = (name) => getComputedStyle(document.documentElement).getPropertyValu
 async function post(path, body = {}) {
   try {
     const r = await fetch("http://127.0.0.1:47810" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    return path === "/audio" && r.headers.get("Content-Type") === "audio/wav" ? await r.blob() : await r.json();
+    return r.headers.get("Content-Type").startsWith("audio/") ? await r.blob() : await r.json();
   } catch {
     return null; // Ableton is closed, and the helper with it
   }
@@ -161,14 +161,17 @@ function drawBeat(jam, beat) {
 
   // Click to listen from there, drag to choose a passage.
   let selection = null, from = null;
-  const make = $(".make", el), again = $(".again", el);
+  let ready = null; // a file to send, when Chrome wants another click first
+  const make = $(".make", el), again = $(".again", el), share = $(".share", el);
   const place = (e) => { const box = wave.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * beat.length; };
   const choose = (value) => {
+    if (value !== selection) ready = null;
     selection = value;
     chosen.hidden = !value;
     if (value) { chosen.style.left = `${(100 * value[0]) / beat.length}%`; chosen.style.width = `${(100 * (value[1] - value[0])) / beat.length}%`; }
     make.textContent = value ? `Open ${clock(value[0])} to ${clock(value[1])} in Ableton` : beat.project ? "Open the project" : "Open in Ableton";
     again.hidden = !!value || !beat.project;
+    share.textContent = share.disabled ? "Making the file…" : ready ? "Send" : value ? "Share this part" : "Share";
   };
   wave.addEventListener("pointerdown", (e) => { if (e.button) return; from = place(e); wave.setPointerCapture(e.pointerId); });
   wave.addEventListener("pointermove", (e) => {
@@ -198,6 +201,39 @@ function drawBeat(jam, beat) {
     else problem(answer?.problem ?? (answer ? "That didn't work. Details are in helper.log." : "Open Ableton first, then try again."));
     choose(selection);
   };
+  // The Mac's own share menu: AirDrop, Messages, Mail… Chrome only opens it just after a click, so when the
+  // file took too long, the button becomes "Send". If it's refused even then, or there's no menu: the Finder.
+  const send = async ({ files, folder }, again) => {
+    ready = null;
+    choose(selection);
+    try {
+      again ||= !navigator.canShare?.({ files });
+      await navigator.share({ files });
+    } catch (e) {
+      if (e.name === "AbortError") return; // you closed the menu
+      if (again) return post("/open", { path: folder });
+      ready = { files, folder };
+      choose(selection);
+    }
+  };
+  share.addEventListener("click", async () => {
+    problem();
+    if (ready) return send(ready, true);
+    const part = selection, saved = $(".saved", el);
+    saved.hidden = share.disabled = true;
+    choose(part);
+    const made = await post("/share", { jam: jam.id, id: beat.id, ...(part && { start: part[0], end: part[1] }) });
+    const sound = made?.name && await post("/shared", { name: made.name });
+    share.disabled = false;
+    choose(selection);
+    if (!made?.name) return problem(made?.problem ?? (!made ? "Open Ableton first, then try again." : made.error === "not found" ? "Restart Ableton Live to finish updating jamkey." : "That didn't work. Details are in helper.log."));
+    saved.hidden = false;
+    writeWithLink(saved, `Saved in ${made.folder}`, (path) => post("/open", { path }));
+    if (selection !== part) return; // you're already on another passage
+    // Chrome refuses to share "audio/mp4", the usual type of an .m4a.
+    if (sound instanceof Blob) send({ files: [new File([sound], made.name, { type: "audio/x-m4a" })], folder: made.folder });
+    else post("/open", { path: made.folder });
+  });
   make.addEventListener("click", () => open(false));
   again.addEventListener("click", () => open(true));
   choose(null);

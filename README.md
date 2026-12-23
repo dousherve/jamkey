@@ -96,6 +96,7 @@ Click the last button in the recording pill, or the jamkey icon and then **Brows
 - **What you see:** your jams, latest first, with the beats you sang on. Starred ones come first, and beats nobody sang on are folded away. The voice is green in the waveform.
 - **Listen:** click the play button, or anywhere in the waveform. It sounds as you heard it live.
 - **Star:** while recording, click the star on the badge when something was good. You can also star beats on the page, name a jam and add notes.
+- **Share:** makes a small `.m4a` of what you heard, beat and voices, and opens the Mac's share menu to send it. To share only one passage, drag over it in the waveform first. If the button changes to **Send**, the file took a while to make: click it to open the menu. The files stay in `~/Music/jamkey/Shared`.
 - **Open in Ableton:** makes a project from your template and opens it. To use only one passage, drag over it in the waveform first.
 
 In the project:
@@ -181,7 +182,7 @@ rm ~/Library/"Application Support"/Google/Chrome/NativeMessagingHosts/com.jamkey
 ## How it works
 
 - `extension/`: the Chrome badge, and the settings sheet (`popup.html`) and the Jams page (`jams.html`). Reads the title and description, shows the key, lets you correct it.
-- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatfiles.py` keeps and deletes downloaded beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, and `project.py` makes the Ableton project. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log.
+- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatfiles.py` keeps and deletes downloaded beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, `project.py` makes the Ableton project, and `share.py` the files to send. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log.
 - `live/jamkey/`: the Ableton control script. Starts and stops the helper, and fills the projects, arms the singer's track, and sets Live's tempo and the Key and Scale of every AutoTune that shows them in its panel (UDP 47811).
 
 Remembered keys are in `~/Library/Application Support/jamkey/beats.json`, and settings in `settings.json` beside it.

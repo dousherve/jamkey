@@ -71,9 +71,21 @@ def test_page():
     q = urllib.request.Request("http://127.0.0.1:48120/audio", json.dumps({"jam": "three", "id": A}).encode(), {"Origin": ORIGIN}); (TMP / "a.wav").write_bytes(urllib.request.urlopen(q).read())
     with wave.open(str(TMP / "a.wav")) as f: assert (f.getnchannels(), f.getframerate()) == (2, RATE) and abs(f.getnframes() / RATE - 65) < .01; x = np.frombuffer(f.readframes(f.getnframes()), "<i2").reshape(-1, 2)[:, 0] / 32768
     i = round((30 + 1) * RATE); h = sound.Sound(TMP / "jams/three", "heard").read(41 * RATE, 41 * RATE + 100)[:, 0]; assert abs(x[i:i + 100] - h).max() < 1e-3  # the second pass follows the first
+    p, q = library.parts(TMP / "jams/three", A)[0]; i = round(q * RATE) - round(p * RATE); assert abs(x[i - 5:i + 5]).max() < 1e-3  # without a click
     r.post("/note", jam="three", id=A, star=False); r.post("/note", jam="three", id=A, note="fast verse"); s = r.post("/note", jam="three", name="Christmas"); assert s["name"] == "Christmas" and (s["beats"][0]["starred"], s["beats"][0]["note"]) == (False, "fast verse"), s
     for bad in (dict(jam="../jams/three", id=A), dict(jam="nope", id=A), dict(jam="three", id="c" * 11)): assert "problem" in r.post("/wave", **bad), bad
     r.p.terminate()
+
+def test_share():
+    fake_jam("five"); r = Rig(48140, JAMKEY_JAMS=str(TMP / "jams")).helper(); made = r.post("/share", jam="five", id=A, start=31, end=40); folder = TMP / "jams/Shared"
+    assert made == {"name": "Dark type beat (five 0.31-0.40).m4a", "folder": str(folder)} and [p.name for p in folder.iterdir()] == [made["name"]], (made, list(folder.iterdir()))
+    q = lambda **b: urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:48140/shared", json.dumps(b).encode(), {"Origin": ORIGIN})); a = q(name=made["name"]); assert a.headers["Content-Type"] == "audio/mp4" and a.read() == (folder / made["name"]).read_bytes()
+    sound.to_wav(folder / made["name"], TMP / "s.wav", RATE); x = sound.wav_samples(TMP / "s.wav"); y = sound.Sound(TMP / "jams/five", "heard").read(41 * RATE, 50 * RATE)[:, 0]
+    assert abs(len(x) / RATE - 9) < .05 and .8 < abs(x).max() < 1 and abs(x[-20:]).max() < .02, (len(x) / RATE, abs(x).max())  # loud, and fades out
+    n = min(len(x), len(y)); assert np.corrcoef(x[RATE:n - RATE], y[RATE:n - RATE])[0, 1] > .98  # the same passage: 1 s to 10 s into the second pass
+    assert r.post("/share", jam="five", id=A)["name"] == "Dark type beat (five).m4a" and r.post("/share", jam="five", id=A, start=31, end=40) == made and len(list(folder.iterdir())) == 2
+    for bad in ("../three/log.jsonl", "nope.m4a"): assert b"problem" in q(name=bad).read()
+    assert "problem" in r.post("/share", jam="five", id=A, start=500, end=600) and len(r.post("/jams")["jams"]) == len(list((TMP / "jams").glob("*/log.jsonl"))); r.p.terminate()
 
 def test_nobody_armed():
     jam = fake_jam("four", ()); assert library.describe(jam)["beats"][0]["singers"] == [] and {t["singer"] for t in project.takes(jam, A)} == {None}
