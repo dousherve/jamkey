@@ -66,8 +66,9 @@
   .tools p { margin: 0; padding: 0 8px }
   mark { border-radius: 3px; background: var(--mark); color: inherit }
   input.hit { box-shadow: 0 0 0 2px var(--mark) }
-  .foot { display: flex; align-items: center; gap: 12px }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px }
   .foot input { flex: 1; width: auto; margin: 0; padding: 4px 8px; font-size: 13px }
+  .saved { margin: 8px 0 0; overflow-wrap: anywhere }
   .problem { margin: 8px 0 0; color: var(--red); font-size: 13px }
   a { color: inherit; text-underline-offset: 2px }
   details { color: var(--soft); font-size: 13px }
@@ -97,7 +98,8 @@
   </div>
   <div class="wave" title="Click to listen from here, drag to choose a passage"><canvas></canvas><div class="chosen" hidden></div><div class="head" hidden></div></div>
   <div class="lyrics" hidden><div class="lines"></div><div class="tools"><button class="more"></button><button class="copy">Copy</button><p class="soft"></p></div></div>
-  <div class="foot"><input class="note" placeholder="Add a note" aria-label="Note"><button class="again" hidden>Make a new one</button><button class="main make">Open in Ableton</button></div>
+  <div class="foot"><input class="note" placeholder="Add a note" aria-label="Note"><button class="share">Share</button><button class="again" hidden>Make a new one</button><button class="main make">Open in Ableton</button></div>
+  <p class="soft saved" role="status" hidden></p>
   <p class="problem" role="alert" hidden></p>
 </article></template>
 <script src="shared.js"></script>
