@@ -42,14 +42,12 @@ def make(jam, video, start=None, end=None):
         x = np.memmap(wav, "<i2", "r+", offset=44).reshape(-1, 2)
         if not len(x):
             raise library.Missing("There's nothing to hear there")
-        # Loud enough to be heard on a phone, and no click where it was cut.
-        gain = min(0.89 * 32767 / max(1, int(np.abs(x[:].astype(np.int32)).max())), 4)
-        fades = np.ones(len(x), np.float32)
-        for n, at in ((round(rate * 0.01), slice(None)), (round(rate * 0.15), slice(None, None, -1))):
-            n = min(n, len(x) // 2)
-            fades[at][:n] = np.linspace(0, 1, n)
+        # Loud enough to be heard on a phone, and a soft end.
+        gain = min(0.89 * 32767 / max(1, int(x.max()), -int(x.min())), 4)
         for i in range(0, len(x), rate * 60):
-            x[i:i + rate * 60] = x[i:i + rate * 60] * (gain * fades[i:i + rate * 60, None])
+            x[i:i + rate * 60] = x[i:i + rate * 60] * gain
+        n = min(round(rate * 0.15), len(x))
+        x[-n:] = x[-n:] * np.linspace(1, 0, n)[:, None]
         x.flush()
         done = subprocess.run(["/usr/bin/afconvert", "-f", "m4af", "-d", "aac", "-b", "256000", str(wav), str(m4a)], capture_output=True)
         if done.returncode:

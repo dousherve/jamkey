@@ -96,7 +96,7 @@ Click the last button in the recording pill, or the jamkey icon and then **Brows
 - **What you see:** your jams, latest first, with the beats you sang on. Starred ones come first, and beats nobody sang on are folded away. The voice is green in the waveform.
 - **Listen:** click the play button, or anywhere in the waveform. It sounds as you heard it live.
 - **Star:** while recording, click the star on the badge when something was good. You can also star beats on the page, name a jam and add notes.
-- **Share:** makes a small `.m4a` of what you heard, beat and voices, and opens the Mac's share menu to send it. To share only one passage, drag over it in the waveform first. The files stay in `~/Music/jamkey/Shared`.
+- **Share:** makes a small `.m4a` of what you heard, beat and voices, and opens the Mac's share menu to send it. To share only one passage, drag over it in the waveform first. If the button changes to **Send**, the file took a while to make: click it to open the menu. The files stay in `~/Music/jamkey/Shared`.
 - **Open in Ableton:** makes a project from your template and opens it. To use only one passage, drag over it in the waveform first.
 
 In the project:

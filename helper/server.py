@@ -330,6 +330,7 @@ class Handler(BaseHTTPRequestHandler):
         except (project.Problem, library.Missing) as e:
             self.reply(200, {"problem": str(e)})
         except OSError as e:
+            print(self.path, repr(e), file=sys.stderr, flush=True)
             self.reply(500, {"error": str(e)})
         except (KeyError, ValueError, TypeError) as e:
             self.reply(400, {"error": str(e)})

@@ -176,6 +176,7 @@ def audio(folder, video, start=None, end=None):
                     p, q = max(p, i), min(q, j)
                     if p < q:
                         x[p - i:q - i] += voice.read(p, q)
+                x *= np.clip(np.minimum(np.arange(i - a, j - a), np.arange(b - i, b - j, -1)) / (rate * 0.01), 0, 1)[:, None]  # no click where it's cut
                 yield (np.clip(x, -1, 1) * 32767).astype("<i2").tobytes()
     return 44 + size, chunks()
 
