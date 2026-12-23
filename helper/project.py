@@ -174,13 +174,13 @@ def made_alone(video):
 @lru_cache(1000)  # the Jams page asks for all of them every few seconds
 def suggested(video, title, author):
     """What to call a project if the user doesn't say."""
-    return beatfiles.clean(beatname.guess(title or "", author or "")) if title else video
+    return title and beatfiles.clean(beatname.guess(title, author or "")) or video
 
 
 def create(base, beat, audio, language, name=None, rate=48000, jam=None, cut=lambda mono, samples: []):
     """Put a project together, then in the user's folder: nothing half-made is left there. cut() adds the voices of a jam."""
     video = beat["id"]
-    name = beatfiles.clean(name or "") or suggested(video, beat["title"], beat.get("author")) or video
+    name = beatfiles.clean(name or "") or suggested(video, beat["title"], beat.get("author"))
     projects = settings.folder("projects")
     projects.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
