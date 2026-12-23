@@ -58,14 +58,14 @@ Save the set as your default template so you only do this once.
 
 ### 5. Check that it works
 
-With your set open in Live, play a type beat on YouTube. The badge appears next to the like button: a pill to record and browse your jams, with the names of your voice tracks, and a pill with the key. Key and Scale change on every AutoTune.
+With your set open in Live, play a type beat on YouTube. The badge appears: the key on a line under the title, and next to the like button, a pill to record and browse your jams, with the names of your voice tracks. Key and Scale change on every AutoTune.
 
 ## Use
 
 - **Turn it on or off:** click the jamkey icon in Chrome's toolbar and use the switch, or press Option+Shift+K. A green icon is on, grey is off. When it's off, the badge is hidden and AutoTune keeps its current key. You can change the shortcut in `chrome://extensions/shortcuts`.
 - **Open Live:** when it's closed, click **Open Ableton** on the badge of a beat, or **Open** in the jamkey sheet. The key is set as soon as your set has loaded.
 - **Settings:** in the same sheet, under the switch. See below.
-- **Where the badge is:** next to YouTube's like button. If that row is too narrow or off screen, the badge moves to the bottom left corner. When space is tight, it shows less, and the button for your jams goes last.
+- **Where the badge is:** the key is under the video's title, and the recording pill next to YouTube's like button. If that row is too narrow, the recording buttons join the key's line. When you scroll down, both float in the bottom left corner.
 - **Change beat:** just open another one. The key follows the beat playing in the tab you're looking at.
 - **Wrong key:** click **Wrong key?** or press Option+K to try the next likely key, or pick one from the menu. jamkey remembers your choice for that beat. To undo it, choose **Forget and find again** at the bottom of the menu.
 - **No badge on a beat:** jamkey didn't detect it as one, so it left everything alone. Click the jamkey icon in the toolbar, then **Use it**.

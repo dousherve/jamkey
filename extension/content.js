@@ -29,7 +29,7 @@ root.innerHTML = `
   .light::after { content: ""; position: absolute; inset: -50% 0 50%; border-radius: inherit; background: var(--glow); filter: blur(10px) }
   .badge > span:has(select) { display: contents }
   .badge[hidden], [hidden] { display: none !important }
-  :has(> .badge[hidden]) > *, .alone .browse, .alone .jam:has(.rec[hidden]) { display: none }
+  :has(> .badge[hidden]) > * { display: none }
   /* Only when something's up with the key. */
   .dot { grid-area: dot; align-self: center; margin: 0 9.5px; width: 9px; height: 9px; border-radius: 50%; background: var(--dot, #7b818c) }
   .busy .dot { animation: pulse 1s ease-in-out infinite alternate }
@@ -64,11 +64,23 @@ root.innerHTML = `
   .mic button { max-width: 90px; overflow: hidden; text-overflow: ellipsis; background: transparent }
   .mic button:hover { background: color-mix(in srgb, currentColor 10%, transparent) }
   .mic button[aria-pressed="true"] { background: var(--ink); color: var(--page) }
-  .slim :is(.note, .bpm), .tiny .next { display: none }
-  .slim select, select[hidden] ~ .note { grid-row: 1 / -1; align-self: center }
-  /* In YouTube's own row, next to the like button. The !important ones must beat YouTube's styles. */
-  :host(.jamkey-row) { position: absolute !important; align-self: flex-start !important; color: inherit; font-family: inherit }
-  /* Floating in the corner: the same pill, on a solid page background. Under its top bar, menus and messages. */
+  select[hidden] ~ .note { grid-row: 1 / -1; align-self: center }
+  /* On the page: the key as a line of text under the title, and the jams next to the like button. The !important ones must beat YouTube's styles. */
+  :host(.jamkey-line) { display: block !important; position: relative !important; z-index: 1; color: inherit; font-family: inherit }
+  .line { height: 28px; align-items: center }
+  .line .badge { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0; background: none; font-size: 14px; line-height: 20px }
+  .line .badge > .light { display: none }
+  .line .badge > * { flex: none; margin: 0 }
+  .line select { flex: none; margin: 0 0 0 -4px } /* its text starts right under the title's */
+  .line .bpm:empty { display: none }
+  .line .note { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; order: 1 }
+  .line .badge > button { order: 2; height: 24px; margin-left: 4px; font-size: 12px }
+  .line .jam { position: absolute }
+  /* No room there: the jams join the line. */
+  .packed .jam { position: static; height: 28px; margin-left: auto; padding: 0; background: none }
+  .packed .jam > .light { display: none }
+  .packed .badge { order: -1 }
+  /* Floating in the corner: two pills, on a solid page background. Under its top bar, menus and messages. */
   .corner { position: fixed; left: 24px; bottom: 24px; z-index: 2019; animation: rise .2s ease-out }
   .corner > * { background: linear-gradient(var(--tint) 0 0) var(--page); box-shadow: 0 4px 16px rgb(0 0 0 / .25), 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent) }
   @keyframes rise { from { opacity: 0; transform: translateY(8px) } }
@@ -83,7 +95,7 @@ root.innerHTML = `
 </div><div class="badge" role="status" hidden>
   <span class="light"></span>
   <span class="dot"></span>
-  <span><select aria-label="Key sent to AutoTune"></select><div class="note"></div></span>
+  <span class="words"><select aria-label="Key sent to AutoTune"></select><div class="note"></div></span>
   <span class="bpm"></span>
   <button class="next" title="Try the next likely key (Option+K)">Wrong key?</button>
   <button class="retry">Try again</button>
@@ -104,36 +116,35 @@ function matchLight(row) {
   if (rim) host.style.setProperty("--tint", rim[0]);
   host.style.setProperty("--glow", getComputedStyle(shape.firstElementChild).backgroundColor);
 }
-// Sit between Subscribe and the like button when that row is on screen and has room, else float in the corner.
+// When they're on screen, the key goes under the title and the jams between Subscribe and the like button. Else both float in the corner.
+// The slot under the title stays while you scroll, so the page doesn't jump.
+const slot = document.createElement("div");
+slot.style.cssText = "height: 28px; margin-top: 4px";
 let placed = "";
 function place() {
-  if (badge.hidden) return;
+  if (badge.hidden) return void slot.remove();
   const row = document.querySelector("ytd-watch-metadata #top-row");
+  if (row && slot.nextSibling !== row) row.before(slot);
   matchLight(row);
-  const from = row?.querySelector("#owner"), to = row?.querySelector("#top-level-buttons-computed");
-  const box = row?.getBoundingClientRect(), left = from?.getBoundingClientRect().right, right = to?.getBoundingClientRect().left;
-  const seen = right > left && box.top > 40 && box.bottom <= innerHeight && !document.fullscreenElement;
-  const now = [seen, right - left, right - box?.left, to?.getBoundingClientRect().top - box?.top, badge.className, bpm.textContent, note.textContent, select.value, next.hidden, retry.hidden, live.hidden, star.hidden, mic.textContent, mic.hidden, jam.hidden, rec.hidden, dot.hidden, rec.textContent.length].join();
+  const from = row?.querySelector("#owner")?.getBoundingClientRect(), like = row?.querySelector("#top-level-buttons-computed")?.getBoundingClientRect();
+  const line = slot.getBoundingClientRect();
+  const seen = like?.width > 0 && line.top > 52 && row.getBoundingClientRect().bottom <= innerHeight && !document.fullscreenElement;
+  const now = [seen, line.width, from?.right, like?.left, like?.top - line.top, jam.hidden, rec.hidden, star.hidden, mic.hidden, mic.textContent, rec.textContent.length].join();
   if (now === placed && host.isConnected) return;
   placed = now;
-  if (seen) {
-    if (host.parentNode !== row) row.append(host);
-    host.className = "jamkey-row";
-    const fits = (look) => {
-      spot.className = look;
-      return spot.offsetWidth <= right - left - 24;
-    };
-    // Tight: keep only the key and the button, the tooltip has the rest. Without a key, the note is the message.
-    if (fits("") || ((!select.hidden || !live.hidden) && Date.now() > notice.until && (fits("slim") || fits("slim tiny") || fits("slim tiny alone")))) {
-      host.style.margin = 0;
-      const at = host.getBoundingClientRect(), like = to.getBoundingClientRect();
-      host.style.margin = `${like.top + like.height / 2 - 20 - at.top}px 0 0 ${right - 8 - spot.offsetWidth - at.left}px`;
-      return;
-    }
+  jam.style.cssText = "";
+  if (!seen) {
+    if (host.parentNode !== document.documentElement) document.documentElement.append(host);
+    host.className = "";
+    spot.className = "corner";
+    return;
   }
-  if (host.parentNode !== document.documentElement) document.documentElement.append(host);
-  host.className = host.style.margin = "";
-  spot.className = "corner";
+  if (host.parentNode !== slot) slot.append(host);
+  host.className = "jamkey-line";
+  spot.className = "line";
+  if (jam.offsetWidth > like.left - from.right - 24) return void (spot.className = "line packed");
+  jam.style.left = `${like.left - 8 - jam.offsetWidth - line.left}px`;
+  jam.style.top = `${like.top + like.height / 2 - 20 - line.top}px`;
 }
 let frame = 0;
 const replace = () => { frame ||= requestAnimationFrame(() => { frame = 0; place(); }); };
