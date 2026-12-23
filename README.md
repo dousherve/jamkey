@@ -4,7 +4,7 @@ Play a type beat on YouTube; AutoTune in Ableton Live follows its key, and Live'
 
 jamkey reads the key from the video's title or description. If it isn't there, it listens to the beat, which takes about 5 seconds.
 
-It can also record the whole jam: your voice, what you hear, the beats, and which one was playing when. Afterwards, find the good moments on the Jams page and open them as an Ableton project, with everything in place.
+It can also record the whole jam: your voice, what you hear, the beats, and which one was playing when. Afterwards, find the good moments on the Jams page and open them as an Ableton project, with everything in place. jamkey also writes down what you sang, so you can find back a line you half remember.
 
 ## Install
 
@@ -16,6 +16,7 @@ You need:
 - Google Chrome on the same Mac
 - to record: a Focusrite Scarlett 2i2 4th Gen, with the mic in input 1
 - [Homebrew](https://brew.sh)
+- for the lyrics: macOS 26 or later, and Apple's command line tools (Homebrew installs them). Without them, everything else works.
 
 ### 1. Install the files
 
@@ -95,6 +96,8 @@ Click the last button in the recording pill, or the jamkey icon and then **Brows
 
 - **What you see:** your jams, latest first, with the beats you sang on. Starred ones come first, and beats nobody sang on are folded away. The voice is green in the waveform.
 - **Listen:** click the play button, or anywhere in the waveform. It sounds as you heard it live.
+- **Lyrics:** what was sung is written under each beat, with the singer's name if there are several. Click a line to listen from there. See below.
+- **Search:** looks in lyrics, titles, names and notes. Accents and capitals don't matter, and the start of a word is enough. If nothing has all your words, you get the closest lines.
 - **Star:** while recording, click the star on the badge when something was good. You can also star beats on the page, name a jam and add notes.
 - **Open in Ableton:** makes a project from your template and opens it. To use only one passage, drag over it in the waveform first.
 
@@ -113,6 +116,17 @@ Good to know:
 - Moments when the beat played at another speed can be listened to, but aren't put in the project.
 - Projects go in `~/Music/jamkey/Projects`. You can change that in the settings.
 
+## Lyrics
+
+When a jam is over, jamkey listens to the voice and writes the lyrics by itself, in a few seconds for most jams. The jams you already have get theirs too, the latest first. It all happens on your Mac: nothing you sing is sent online.
+
+- **Some words will be wrong.** Expect about one in eight when the voice is clear, more when it's noisy, mumbled or very fast. It's there to find a line back, so listen to be sure.
+- **Language:** choose the one you sing in at the top of the Jams page. French at first; there's also English, Spanish, German, Italian and Portuguese. It applies to every jam: choosing another one writes them all again. macOS may download a language the first time.
+- **Turn it off:** choose **Off** in the same menu. The lyrics are hidden, but the files stay.
+- Only what's sung while a beat plays is written, not what you say in between.
+- It never works during a recording. If you start one, it waits.
+- `lyrics.txt` in the jam's folder has everything, ready to copy. jamkey writes over it if you change the language, so keep your own version under another name.
+
 ## Recording a jam
 
 Click the red dot once, then change beats as much as you like: it's one continuous recording. The time shows on the badge, and the toolbar icon says REC. Nothing is armed or recorded in Live itself.
@@ -123,7 +137,8 @@ Each jam is a folder in `~/Music/jamkey` (or the folder you chose), named after 
 - `heard.wav`: what the Mac plays through the Scarlett: the beat, and your voice with AutoTune when its track is armed
 - `prods.txt`: the beats in order, with their time, key, BPM, link and who was armed in Live
 - `Prods`: the beats themselves, as `.m4a` files (you can turn this off)
-- `log.jsonl`: the same in full detail, including the exact position in each beat
+- `lyrics.txt`: what was sung on each beat, with the time and the singer (`lyrics.json` is the same for the Jams page)
+- `log.jsonl`: the beats, in full detail, including the exact position in each beat
 
 Good to know:
 
@@ -162,6 +177,9 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | "It couldn't be opened from here" | Run `./install.sh` again. Live must be in the Applications folder, or have run jamkey once. |
 | "Restart Ableton Live to finish updating jamkey" | Quit Live and open it again: it's still running the previous version. |
 | "Can't write in…" | Choose another folder, or connect the disk it's on. If macOS asks to let Live use the folder, allow it. |
+| No **Lyrics** menu on the Jams page | They need macOS 26 and the command line tools. Run `xcode-select --install`, then `./install.sh` again, and restart Live. |
+| "Couldn't write the lyrics" | macOS may need internet to download the language the first time. Choose **Off** in the **Lyrics** menu, then your language again. The reason is in `helper.log`. |
+| "No words heard" | Somebody sang, but no word could be made out. Check the language in the **Lyrics** menu. |
 | `heard.wav` is silent | Choose the Scarlett as the Mac's sound output. In Focusrite Control 2, check that Loopback is in its default mode, Audio Capture. |
 | "Couldn't find the key, pick it here" | YouTube sometimes refuses the download. Click **Try again**, or pick the key yourself. If it keeps happening, run `brew upgrade yt-dlp`. |
 
@@ -181,12 +199,12 @@ rm ~/Library/"Application Support"/Google/Chrome/NativeMessagingHosts/com.jamkey
 ## How it works
 
 - `extension/`: the Chrome badge, and the settings sheet (`popup.html`) and the Jams page (`jams.html`). Reads the title and description, shows the key, lets you correct it.
-- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatfiles.py` keeps and deletes downloaded beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, and `project.py` makes the Ableton project. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log.
+- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatfiles.py` keeps and deletes downloaded beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, and `project.py` makes the Ableton project. `lyrics.py` writes the lyrics: it sends the sung parts to `transcribe.swift`, a small tool around the transcriber built into macOS, and cuts the words into lines where the singer breathes. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log.
 - `live/jamkey/`: the Ableton control script. Starts and stops the helper, and fills the projects, arms the singer's track, and sets Live's tempo and the Key and Scale of every AutoTune that shows them in its panel (UDP 47811).
 
 Remembered keys are in `~/Library/Application Support/jamkey/beats.json`, and settings in `settings.json` beside it.
 
-Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a pretend sound card, `test_settings.py` a pretend folder dialog):
+Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a pretend sound card, `test_settings.py` a pretend folder dialog, `test_lyrics.py` a pretend transcriber, then the real one on a spoken line):
 
 ```sh
 python3.14 tests/test_keyparse.py
@@ -194,4 +212,5 @@ python3.14 tests/test_keyparse.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_jam.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_settings.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_library.py
+~/Library/"Application Support"/jamkey/venv/bin/python tests/test_lyrics.py
 ```

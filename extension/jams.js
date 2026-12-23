@@ -13,7 +13,9 @@ async function post(path, body = {}) {
   }
 }
 
-let jams = null, onlyStarred = false;
+let jams = null, onlyStarred = false, writes = false; // writes: the helper can write lyrics, and it's on
+const FEW = 4; // lines of lyrics under a beat, before you ask for all of them
+const unfolded = new Set(), shapes = new Map(), drawn = new Map(); // what drawing a jam again has to keep
 
 // One beat plays at a time.
 const audio = new Audio();
@@ -37,37 +39,119 @@ async function load() {
     if (jams === null) message(answer ? "Restart Ableton Live to finish updating jamkey." : opening ? "Opening Ableton… Your jams show up here when it's ready." : "Open Ableton to see your jams.", !answer && !opening);
     return;
   }
-  // Only redraw what changed: a jam may be playing.
-  if (JSON.stringify(answer.jams) === JSON.stringify(jams)) return;
+  const before = writes;
+  writes = !!answer.canWrite && !!answer.lyrics;
+  $(".language").hidden = !answer.canWrite; // an older jamkey still running in Live, or an older macOS
+  $(".language select").value = answer.lyrics ?? "";
+  if (writes === before && JSON.stringify(answer.jams) === JSON.stringify(jams)) return;
   jams = answer.jams;
   draw();
 }
+$(".language select").addEventListener("change", async (e) => {
+  await post("/settings", { lyrics: e.target.value || null });
+  load();
+});
 
-function draw() {
-  const wanted = jams.map((j) => ({ ...j, beats: j.beats.filter((b) => !onlyStarred || b.starred) })).filter((j) => !onlyStarred || j.beats.length);
-  message(wanted.length ? "" : onlyStarred ? "No starred beats yet. Click a star here, or on the badge while you record." : "No jams yet. Click the red dot on a beat's badge to record one.");
-  $("main").replaceChildren(...wanted.map(drawJam));
+// Searching. Accents, capitals and punctuation don't count, and a word can be cut short.
+const folded = new Map();
+function fold(text) {
+  if (!folded.has(text)) {
+    let out = " ";
+    const from = [0]; // where each letter was in the text
+    for (let i = 0; i < text.length; i++) {
+      const letter = text[i].normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace("œ", "oe").replace("æ", "ae").replace(/[^\p{L}\p{N}]/gu, " ");
+      out += letter;
+      for (let k = 0; k < letter.length; k++) from.push(i);
+    }
+    folded.set(text, { plain: out, from });
+  }
+  return folded.get(text);
+}
+const has = (text, word) => fold(text).plain.includes(" " + word);
+const searched = () => fold($(".search").value).plain.split(" ").filter(Boolean);
+
+// Text with the searched words marked.
+function write(el, text, words) {
+  const { plain, from } = fold(text), hit = Array(text.length).fill(false);
+  for (const word of words)
+    for (let i = plain.indexOf(" " + word); i >= 0; i = plain.indexOf(" " + word, i + 1)) hit.fill(true, from[i + 1], from[i + word.length] + 1);
+  el.replaceChildren();
+  for (let i = 0, j; i < text.length; i = j) {
+    for (j = i + 1; j < text.length && hit[j] === hit[i]; j++);
+    const part = hit[i] ? document.createElement("mark") : document.createTextNode("");
+    part.textContent = text.slice(i, j);
+    el.append(part);
+  }
 }
 
-function drawJam(jam) {
+// The lines of a beat that have these words, or null if neither they nor the beat do.
+function look(jam, beat, words) {
+  const about = [jam.name, beat.title, beat.author, beat.key ? keyName(beat.key) : "", beat.note].join(" ");
+  const left = words.filter((w) => !has(about, w)), lines = beat.lyrics ?? [], hits = new Set();
+  const all = (text) => left.every((w) => has(text, w)), some = (text) => words.some((w) => has(text, w));
+  lines.forEach((l, i) => all(`${l.text} ${plain(l.singer ?? "")}`) && some(l.text) && hits.add(i));
+  // What you remember may go over two lines.
+  for (let i = 1; i < lines.length; i++) if (!hits.has(i - 1) && !hits.has(i) && all(`${lines[i - 1].text} ${lines[i].text}`)) hits.add(i - 1).add(i);
+  return hits.size || all(beat.singers.map(plain).join(" ")) ? hits : null;
+}
+
+// When nothing has all the words: some may have been written wrong, or remembered wrong.
+function closest(beats, words) {
+  const total = words.join("").length, score = (l) => words.filter((w) => has(l.text, w)).join("").length / total;
+  const best = Math.max(0, ...beats.flatMap((b) => (b.lyrics ?? []).map(score)));
+  if (best < 0.5) return [];
+  return beats.map((b) => ({ ...b, hits: new Set(b.lyrics?.flatMap((l, i) => (score(l) >= best ? [i] : []))) })).filter((b) => b.hits.size);
+}
+
+function draw() {
+  const words = searched();
+  const among = jams.map((j) => ({ ...j, beats: j.beats.filter((b) => !onlyStarred || b.starred) }));
+  const pick = (choose) => among.map((j) => ({ ...j, beats: choose(j) })).filter((j) => j.beats.length);
+  let wanted = onlyStarred ? pick((j) => j.beats) : among, near = false;
+  if (words.length) {
+    wanted = pick((j) => j.beats.map((b) => ({ ...b, hits: look(j, b, words) })).filter((b) => b.hits));
+    if (!wanted.length && words.length > 1) {
+      const found = closest(among.flatMap((j) => j.beats.map((b) => ({ ...b, jam: j.id }))), words);
+      wanted = pick((j) => found.filter((b) => b.jam === j.id));
+      near = wanted.length > 0;
+    }
+  }
+  $("#hint").hidden = !near;
+  message(wanted.length ? "" : words.length ? `Nothing found for “${$(".search").value.trim()}”${onlyStarred ? " in starred beats" : ""}.${jams.some((j) => j.lyricsState === "writing") ? " Some lyrics are still being written." : ""}`
+    : onlyStarred ? "No starred beats yet. Click a star here, or on the badge while you record." : "No jams yet. Click the red dot on a beat's badge to record one.");
+  // Only redraw what changed: you may be listening.
+  const before = new Map(drawn);
+  drawn.clear();
+  $("main").replaceChildren(...wanted.map((j) => {
+    const now = JSON.stringify([j, words, writes, j.beats.map((b) => b.hits && [...b.hits])]);
+    const same = before.get(j.id)?.now === now ? before.get(j.id) : { now, el: drawJam(j, words) };
+    drawn.set(j.id, same);
+    return same.el;
+  }));
+}
+let typing;
+$(".search").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(() => jams && draw(), 100); });
+
+function drawJam(jam, words) {
   const el = $("#jam").content.cloneNode(true).firstElementChild;
   const date = new Date(jam.start);
   const name = $(".name", el);
   name.placeholder = date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", ...(date.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
   name.value = jam.name;
+  name.classList.toggle("hit", words.some((w) => has(jam.name, w)));
   name.addEventListener("change", () => { jam.name = name.value.trim(); keep(jam, { name: jam.name }); });
   name.addEventListener("keydown", (e) => e.key === "Enter" && name.blur());
   const singers = [...new Set(jam.beats.flatMap((b) => b.singers))].map(plain);
   $(".soft", el).textContent = [(jam.name ? name.placeholder + ", " : "") + date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), clock(jam.length) + " long", singers.join(" and ")].filter(Boolean).join(" · ");
   $(".show", el).addEventListener("click", () => post("/show", { jam: jam.id }));
   // Starred first, then the ones you sang on most. The others are folded away.
-  const good = (b) => b.starred || b.sung >= 3;
+  const good = (b) => b.starred || b.sung >= 3 || words.length;
   const sorted = [...jam.beats].sort((a, b) => b.starred - a.starred || b.sung - a.sung);
-  $(".beats", el).replaceChildren(...sorted.filter(good).map((b) => drawBeat(jam, b)));
+  $(".beats", el).replaceChildren(...sorted.filter(good).map((b) => drawBeat(jam, b, words)));
   const rest = jam.beats.filter((b) => !good(b)), fold = $("details", el);
   fold.hidden = !rest.length;
   $("summary", el).textContent = `${rest.length} beat${rest.length > 1 ? "s" : ""} without singing`;
-  fold.addEventListener("toggle", () => fold.open && fold.children.length === 1 && fold.append(...rest.map((b) => drawBeat(jam, b))));
+  fold.addEventListener("toggle", () => fold.open && fold.children.length === 1 && fold.append(...rest.map((b) => drawBeat(jam, b, words))));
   return el;
 }
 
@@ -76,12 +160,13 @@ const keep = async (jam, change) => {
   if (saved?.id) jams = jams.map((j) => (j.id === saved.id ? saved : j));
 };
 
-function drawBeat(jam, beat) {
-  const el = $("#beat").content.cloneNode(true).firstElementChild;
-  $(".title", el).textContent = $(".title", el).title = beat.title;
+function drawBeat(jam, beat, words) {
+  const el = $("#beat").content.cloneNode(true).firstElementChild, key = `${jam.id} ${beat.id}`;
+  write($(".title", el), $(".title", el).title = beat.title, words);
   const who = beat.singers.map(plain).join(" and ");
-  $(".soft", el).textContent = [beat.key ? keyName(beat.key) : "Chromatic", beat.bpm && `${beat.bpm} BPM`,
-    beat.sung >= 1 ? `${who || "Voice"} for ${clock(beat.sung)}` : "", beat.author].filter(Boolean).join(" · ");
+  const author = document.createElement("span");
+  write(author, beat.author ? ` · ${beat.author}` : "", words);
+  $(".soft", el).append([beat.key ? keyName(beat.key) : "Chromatic", beat.bpm && `${beat.bpm} BPM`, beat.sung >= 1 ? `${who || "Voice"} for ${clock(beat.sung)}` : ""].filter(Boolean).join(" · "), author);
 
   const star = $(".star", el);
   star.ariaPressed = String(beat.starred);
@@ -92,6 +177,7 @@ function drawBeat(jam, beat) {
   });
   const note = $(".note", el);
   note.value = beat.note;
+  note.classList.toggle("hit", words.some((w) => has(beat.note, w)));
   note.addEventListener("change", () => { beat.note = note.value.trim(); keep(jam, { id: beat.id, note: beat.note }); });
   note.addEventListener("keydown", (e) => e.key === "Enter" && note.blur());
 
@@ -104,7 +190,7 @@ function drawBeat(jam, beat) {
     mark.innerHTML = '<svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg>';
     wave.append(mark);
   }
-  let shape = null;
+  let shape = shapes.get(key);
   const paint = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight, c = canvas.getContext("2d");
     if (!shape?.heard?.length || !w) return;
@@ -123,7 +209,8 @@ function drawBeat(jam, beat) {
   new IntersectionObserver(async ([e], watcher) => {
     if (!e.isIntersecting) return;
     watcher.disconnect();
-    shape = await post("/wave", { jam: jam.id, id: beat.id });
+    shape ??= await post("/wave", { jam: jam.id, id: beat.id });
+    if (shape?.heard) shapes.set(key, shape);
     paint();
   }).observe(el);
 
@@ -131,18 +218,19 @@ function drawBeat(jam, beat) {
   const play = $(".play", el);
   const mine = () => playing?.jam === jam.id && playing.id === beat.id;
   const show = () => {
-    const on = mine() && !audio.paused;
+    const on = mine() && !audio.paused, loaded = mine() && !playing.loading;
     $("path", play).setAttribute("d", on ? PAUSE : PLAY);
     play.ariaLabel = on ? "Pause" : "Play";
-    head.hidden = !mine();
-    if (mine()) head.style.left = `${(100 * audio.currentTime) / beat.length}%`;
-    if (on) requestAnimationFrame(show);
+    head.hidden = !loaded;
+    if (loaded) head.style.left = `${(100 * audio.currentTime) / beat.length}%`;
+    follow(loaded ? audio.currentTime : null);
+    if (on && playing.show === show) requestAnimationFrame(show); // not when it was drawn again meanwhile
   };
   const listen = async (from) => {
     if (!mine()) {
       audio.pause();
       const before = playing;
-      playing = { jam: jam.id, id: beat.id, show };
+      playing = { jam: jam.id, id: beat.id, show, loading: true };
       before?.show();
       play.disabled = true;
       const blob = await post("/audio", { jam: jam.id, id: beat.id });
@@ -151,11 +239,57 @@ function drawBeat(jam, beat) {
       if (!(blob instanceof Blob)) { playing = null; return problem(blob?.problem ?? "Open Ableton to listen to your jams."); }
       URL.revokeObjectURL(audio.src);
       audio.src = URL.createObjectURL(blob);
+      playing.loading = false;
     }
     if (from !== undefined) audio.currentTime = from;
     await audio.play().catch(() => {});
-    show();
+    playing?.show();
   };
+
+  // The lyrics: a few lines, which follow what you hear, or all of them.
+  const lines = beat.lyrics ?? [], several = new Set(lines.map((l) => l.singer)).size > 1, more = $(".more", el), copy = $(".copy", el);
+  const rows = lines.map((l) => {
+    const row = document.createElement("button"), [at, name, text] = ["soft", "who", "words"].map((c) => { const s = document.createElement("span"); s.className = c; return s; });
+    row.className = "line";
+    row.title = "Listen from here";
+    at.textContent = clock(l.at);
+    write(text, l.text, words);
+    row.append(at, ...(several ? [name] : []), text);
+    row.addEventListener("click", () => listen(Math.max(0, l.at - 0.15)));
+    return row;
+  });
+  const hits = beat.hits ?? new Set(), few = hits.size ? hits.size === lines.length : lines.length <= FEW + 1;
+  let shown = null;
+  const follow = (time) => {
+    const now = time === null ? -1 : lines.findLastIndex((l) => l.at - 0.2 <= time), all = unfolded.has(key) || few;
+    const first = Math.max(0, Math.min(now - 1, lines.length - FEW)), current = now >= 0 && time < lines[now].end + 0.4 ? now : -1;
+    if (shown === (shown = [all, first, current].join())) return;
+    let before;
+    rows.forEach((row, i) => {
+      row.ariaCurrent = i === current ? "true" : null;
+      row.hidden = !(all || (hits.size ? hits.has(i) : i >= first && i < first + FEW));
+      if (row.hidden) return;
+      if (several) $(".who", row).textContent = lines[i].singer === before ? "" : plain(lines[i].singer ?? "");
+      before = lines[i].singer;
+    });
+    more.hidden = few;
+    more.textContent = all ? "Show fewer" : `Show all ${lines.length} lines`;
+  };
+  more.addEventListener("click", () => { unfolded.delete(key) || unfolded.add(key); show(); });
+  copy.addEventListener("click", async () => {
+    const text = lines.map((l, i) => (several && l.singer !== lines[i - 1]?.singer ? `${i ? "\n" : ""}${plain(l.singer ?? "")}:\n` : "") + l.text).join("\n");
+    copy.textContent = await navigator.clipboard.writeText(text).then(() => "Copied", () => "Couldn't copy");
+    setTimeout(() => { copy.textContent = "Copy"; }, 1500);
+  });
+  const state = beat.sung < 1 || !writes ? "" : jam.lyricsState === "writing" ? "Writing the lyrics…" : jam.lyricsState === "failed" ? "Couldn't write the lyrics. Details are in helper.log." : !lines.length && beat.sung >= 3 ? "No words heard." : "";
+  $(".lyrics", el).hidden = !lines.length && !state;
+  $(".lyrics", el).classList.toggle("several", several);
+  $(".lyrics", el).style.setProperty("--who", `${Math.min(12, Math.max(...lines.map((l) => plain(l.singer ?? "").length)) + 1)}ch`);
+  $(".lines", el).append(...rows);
+  $(".tools p", el).textContent = state;
+  copy.hidden = !lines.length;
+  follow(null);
+
   play.addEventListener("click", () => (mine() && !audio.paused ? audio.pause() : listen(selection?.[0])));
   if (mine()) { playing.show = show; show(); }
 
@@ -219,5 +353,5 @@ addEventListener("keydown", (e) => {
   audio.paused ? audio.play().then(playing.show) : audio.pause();
 });
 load();
-// Another jam may have ended, or Ableton opened. Not while you're typing or choosing.
-setInterval(() => document.visibilityState === "visible" && !document.activeElement?.matches("input") && $(".chosen:not([hidden])") === null && audio.paused && load(), 3000);
+// Another jam may have ended, its lyrics be written, or Ableton opened. Not while you're typing or choosing.
+setInterval(() => document.visibilityState === "visible" && !document.activeElement?.matches(".name, .note") && $(".chosen:not([hidden])") === null && load(), 3000);
