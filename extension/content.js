@@ -14,7 +14,7 @@ root.innerHTML = `
   :host-context(html[dark]) { color: #f1f1f1; color-scheme: dark; --tint: rgb(255 255 255 / .1); --glow: rgb(255 255 255 / .05); --page: #0f0f0f }
   /* A pill like YouTube's own buttons. */
   .badge { position: relative; isolation: isolate; box-sizing: border-box; height: 40px; padding: 0 6px 0 14px; border-radius: 20px; white-space: nowrap; font-size: 12px; line-height: 16px;
-    display: grid; grid: "dot key bpm button" auto "dot note note button" auto / auto auto 1fr auto; align-content: center; gap: 0 8px;
+    display: grid; grid: "dot key bpm button rec" auto "dot note note button rec" auto / auto auto 1fr auto auto; align-content: center; gap: 0 8px;
     background: var(--tint) }
   /* The light on YouTube's buttons: a thin rim fading out downwards, and a soft glow from the top. */
   .light { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none }
@@ -37,6 +37,11 @@ root.innerHTML = `
   /* Only for the keyboard; the key menu outlines the whole pill. */
   button:focus-visible, .badge:has(select:focus-visible:not(.mouse)) { outline: 2px solid currentColor; outline-offset: 2px }
   select { outline: none }
+  .rec { grid-area: rec; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 28px; margin-left: 0; padding: 0; font-variant-numeric: tabular-nums }
+  .rec i { width: 10px; height: 10px; border-radius: 50%; background: #ff0033 }
+  .rec span:empty { display: none }
+  .rec.live { padding: 0 10px }
+  .rec.live i, .rec.wait i { animation: pulse 1s ease-in-out infinite alternate }
   .slim :is(.note, .bpm) { display: none }
   .slim select, select[hidden] ~ .note { grid-row: 1 / -1; align-self: center }
   /* In YouTube's own row, next to the like button. The !important ones must beat YouTube's styles. */
@@ -45,7 +50,7 @@ root.innerHTML = `
   .corner { position: fixed; left: 24px; bottom: 24px; z-index: 2019; border-radius: 20px; background: var(--page);
     box-shadow: 0 4px 16px rgb(0 0 0 / .25), 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent); animation: rise .2s ease-out }
   @keyframes rise { from { opacity: 0; transform: translateY(8px) } }
-  @media (prefers-reduced-motion: reduce) { .busy .dot, .corner { animation: none } }
+  @media (prefers-reduced-motion: reduce) { .busy .dot, .rec i, .corner { animation: none !important } }
 </style>
 <div class="spot corner"><div class="badge" role="status" hidden>
   <span class="light"></span>
@@ -54,9 +59,10 @@ root.innerHTML = `
   <span class="bpm"></span>
   <button class="next" title="Try the next likely key (Option+K)">Wrong key?</button>
   <button class="use">Use this video</button>
+  <button class="rec"><i></i><span></span></button>
 </div></div>`;
 const $ = (s) => root.querySelector(s);
-const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), use = $(".use");
+const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), use = $(".use"), rec = $(".rec");
 select.add(new Option("Chromatic", "chromatic"));
 for (const mode of ["minor", "major"]) NOTES.forEach((n, i) => select.add(new Option(`${n} ${mode === "minor" ? "Minor" : "Major"}`, `${mode}:${i}`)));
 document.documentElement.append(host);
@@ -78,7 +84,7 @@ function place() {
   const from = row?.querySelector("#owner"), to = row?.querySelector("#top-level-buttons-computed");
   const box = row?.getBoundingClientRect(), left = from?.getBoundingClientRect().right, right = to?.getBoundingClientRect().left;
   const seen = right > left && box.top > 40 && box.bottom <= innerHeight && !document.fullscreenElement;
-  const now = [seen, right - left, right - box?.left, to?.getBoundingClientRect().top - box?.top, badge.className, bpm.textContent, note.textContent, select.value, next.hidden, use.hidden].join();
+  const now = [seen, right - left, right - box?.left, to?.getBoundingClientRect().top - box?.top, badge.className, bpm.textContent, note.textContent, select.value, next.hidden, use.hidden, rec.hidden, rec.textContent.length].join();
   if (now === placed && host.isConnected) return;
   placed = now;
   if (seen) {
@@ -89,7 +95,7 @@ function place() {
       return badge.offsetWidth <= right - left - 24;
     };
     // Tight: keep only the key and the button, the tooltip has the rest. Without a key, the note is the message.
-    if (fits(false) || (!select.hidden && fits(true))) {
+    if (fits(false) || (!select.hidden && Date.now() > notice.until && fits(true))) {
       host.style.margin = 0;
       const at = host.getBoundingClientRect(), like = to.getBoundingClientRect();
       host.style.margin = `${like.top + like.height / 2 - 20 - at.top}px 0 0 ${right - 8 - badge.offsetWidth - at.left}px`;
@@ -105,9 +111,51 @@ const replace = () => { frame ||= requestAnimationFrame(() => { frame = 0; place
 addEventListener("scroll", replace, { passive: true });
 addEventListener("resize", replace);
 document.addEventListener("fullscreenchange", replace);
-setInterval(replace, 400); // YouTube builds and resizes this row whenever it likes
+setInterval(() => { // YouTube builds and resizes this row whenever it likes
+  if (notice.until && Date.now() > notice.until) { notice.until = 0; if (shown && !badge.hidden) render(shown); }
+  if (!badge.hidden) renderRecording();
+  replace();
+}, 400);
 
 const value = (key) => (key ? `${key.mode}:${key.root}` : "chromatic");
+
+const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":").replace(/^0:0?/, "");
+let recording = null; // when the recording started
+let notice = { text: "", until: 0 };
+
+function renderRecording() {
+  rec.classList.toggle("live", !!recording);
+  rec.lastChild.textContent = recording ? clock(Math.max(0, Date.now() - recording) / 1000) : "";
+  rec.title = recording ? "Stop recording" : "Record this jam";
+  rec.ariaLabel = rec.title;
+}
+
+// Every answer says whether we're recording, and what went wrong if we aren't any more.
+function hearRecording(b, asked = false) {
+  if (!("recording" in b)) return;
+  const problem = b.recordProblem && (asked || (recording && b.recordProblem !== notice.text));
+  if (problem) notice = { text: b.recordProblem, until: Date.now() + 10000 };
+  else if (asked && recording && !b.recording) notice = { text: "Saved in Music > jamkey", until: Date.now() + 6000 };
+  const started = b.recording && !recording;
+  recording = b.recording;
+  if (started) tellPosition();
+  if (shown) render(shown);
+}
+
+// Where the beat is, for the recording's log. Hidden tabs too: Live often covers Chrome.
+const video = () => document.querySelector("#movie_player video");
+function tellPosition(gone = false) {
+  const v = video();
+  if (!on || !recording || !beat || !v) return;
+  const ad = document.querySelector("#movie_player")?.classList.contains("ad-showing");
+  const playing = gone !== true && !ad && !v.paused && !v.ended && v.readyState > 2;
+  const body = { id: beat.id, at: Date.now(), t: v.currentTime, rate: v.playbackRate, playing };
+  chrome.runtime.sendMessage({ path: "/position", body }).then((b) => (b?.status === "offline" ? play() : b && hearRecording(b)), () => {});
+}
+for (const event of ["playing", "pause", "seeked", "ratechange", "waiting", "ended"])
+  document.addEventListener(event, (e) => e.target.matches?.("#movie_player video") && tellPosition(), true);
+addEventListener("pagehide", () => tellPosition(true));
+setInterval(tellPosition, 5000);
 
 function render(b) {
   shown = b;
@@ -121,7 +169,10 @@ function render(b) {
   next.hidden = !ready || !(b.options?.length > 1);
   use.hidden = !["notbeat", "failed"].includes(b.status);
   use.textContent = b.status === "failed" ? "Try again" : "Use this video";
+  rec.hidden = ["offline", "error"].includes(b.status);
+  renderRecording();
   note.textContent =
+    Date.now() < notice.until ? notice.text :
     b.status === "offline" ? "jamkey: open Ableton to sync the key" :
     b.status === "notbeat" ? "Not a beat?" :
     b.status === "error" ? "jamkey: reload this page" :
@@ -141,6 +192,8 @@ async function ask(path, extra = {}) {
   let b;
   try { b = await chrome.runtime.sendMessage({ path, body: { id, ...extra } }); } catch { b = { status: "error" }; }
   if (beat?.id !== id || !b || !on) return; // moved on to another beat, or turned off
+  shown = b;
+  hearRecording(b);
   render(b);
   if (b.status === "listening") timer = setTimeout(() => ask("/beat"), 700);
   // Ableton opened later, or still loading the set: keep trying while this tab is on screen.
@@ -148,7 +201,8 @@ async function ask(path, extra = {}) {
 }
 
 const play = (force = false) => {
-  if (beat && document.visibilityState === "visible") ask("/play", { title: beat.title, description: beat.description, force: force === true });
+  // Live may cover Chrome, but a playing beat is the one we hear.
+  if (beat && (document.visibilityState === "visible" || video()?.paused === false)) ask("/play", { title: beat.title, description: beat.description, force: force === true });
 };
 const choose = (v) => {
   const [mode, i] = v.split(":");
@@ -187,6 +241,17 @@ select.addEventListener("blur", () => select.classList.remove("mouse"));
 badge.addEventListener("mousedown", (e) => e.target.closest("button") && e.preventDefault());
 next.addEventListener("click", tryNext);
 use.addEventListener("click", () => play(true));
+rec.addEventListener("click", async () => {
+  if (rec.disabled) return;
+  rec.disabled = true;
+  rec.classList.add("wait");
+  let b;
+  try { b = await chrome.runtime.sendMessage({ path: "/record", body: { on: !recording } }); } catch { b = { status: "error" }; }
+  rec.disabled = false;
+  rec.classList.remove("wait");
+  if (b.recording === undefined) render(b); // no helper any more
+  else hearRecording(b, true);
+});
 const turn = (value) => {
   on = value;
   if (on) return play();

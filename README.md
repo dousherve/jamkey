@@ -4,6 +4,8 @@ Play a type beat on YouTube; AutoTune in Ableton Live follows its key.
 
 jamkey reads the key from the video's title or description. If it isn't there, it listens to the beat, which takes about 5 seconds.
 
+It can also record the whole jam: your voice, what you hear, and which beat was playing when.
+
 ## Install
 
 You need:
@@ -12,6 +14,7 @@ You need:
 - Ableton Live 12 (tested with 12.4.17 Intro; Max for Live isn't needed)
 - AutoTune or AutoTune Advanced
 - Google Chrome on the same Mac
+- to record: a Focusrite Scarlett 2i2 4th Gen, with the mic in input 1
 - [Homebrew](https://brew.sh)
 
 ### 1. Install the files
@@ -64,7 +67,26 @@ With your set open in Live, play a type beat on YouTube. A badge appears next to
 - **Change beat:** just open another one. The key follows the beat playing in the tab you're looking at.
 - **Wrong key:** click **Wrong key?** or press Option+K to try the next likely key, or pick one from the menu. jamkey remembers your choice for that beat.
 - **"Not a beat?":** the video doesn't look like a beat, so nothing was changed. Click **Use this video** to use it anyway.
+- **Record a jam:** click the red dot on the badge, and click it again to stop. See below.
 - **BPM:** it's shown for information only; Live's tempo isn't changed. `~` means it was estimated from the audio.
+
+## Recording a jam
+
+Click the red dot once, then change beats as much as you like: it's one continuous recording. The time shows on the badge, and the toolbar icon says REC. Nothing is armed or recorded in Live itself.
+
+Each jam is a folder in `Music > jamkey`, named after the date and time:
+
+- `voice.wav`: the mic on input 1, without AutoTune
+- `heard.wav`: what the Mac plays through the Scarlett: the beat, and your voice with AutoTune when its track is armed
+- `beats.txt`: the beats in order, with their time, key, BPM, link and who was armed in Live
+- `log.jsonl`: the same in full detail, including the exact position in each beat
+
+Good to know:
+
+- To hear and record the beat, the Mac's sound output must be the Scarlett.
+- It takes about 1.5 GB per hour. A jam goes to the Trash after 30 days. **To keep one, rename its folder.**
+- Opening another set in Live doesn't interrupt the recording. Closing Live stops it within about a minute, and turning jamkey off in Chrome stops it at once.
+- If the Scarlett is unplugged or something crashes, what was recorded until then is saved.
 
 ## Update
 
@@ -86,6 +108,9 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | "Ableton isn't answering" | Live is probably still loading the set, or showing a dialog. The badge keeps trying. |
 | "No AutoTune with Key and Scale in this set" | Do step 3 for each AutoTune. |
 | "reload this page" | The extension was updated or reloaded. Reload the YouTube tab. |
+| "Plug in the Scarlett to record" | Connect it, then click the red dot again. |
+| "The mic is silent" | macOS is blocking the mic. Allow Ableton Live in System Settings > Privacy & Security > Microphone, then restart Live. |
+| `heard.wav` is silent | Choose the Scarlett as the Mac's sound output. In Focusrite Control 2, check that Loopback is in its default mode, Audio Capture. |
 | "Couldn't find the key, pick it here" | YouTube sometimes refuses the download. Click **Try again**, or pick the key yourself. If it keeps happening, run `brew upgrade yt-dlp`. |
 
 Logs: `~/Library/Application Support/jamkey/helper.log`, and Live's own log in `~/Library/Preferences/Ableton/Live <version>/Log.txt` (search for jamkey).
@@ -94,7 +119,7 @@ Logs: `~/Library/Application Support/jamkey/helper.log`, and Live's own log in `
 
 1. In Live, set the jamkey Control Surface back to None, then quit Live.
 2. Remove jamkey in `chrome://extensions`.
-3. Delete the installed files. This also deletes the keys it remembers:
+3. Delete the installed files. This also deletes the keys it remembers, but not your jams in `Music > jamkey`:
 
 ```sh
 rm -rf ~/Library/"Application Support"/jamkey ~/Music/Ableton/"User Library"/"Remote Scripts"/jamkey
@@ -103,14 +128,15 @@ rm -rf ~/Library/"Application Support"/jamkey ~/Music/Ableton/"User Library"/"Re
 ## How it works
 
 - `extension/`: the Chrome badge. Reads the title and description, shows the key, lets you correct it.
-- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. Audio is deleted once analysed.
+- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. The beat's audio is deleted once analysed. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log.
 - `live/jamkey/`: the Ableton control script. Starts and stops the helper, and sets Key and Scale on every AutoTune that shows them in its panel (UDP 47811).
 
 Remembered keys are in `~/Library/Application Support/jamkey/beats.json`.
 
-Tests, after installing (the second one needs internet):
+Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a pretend sound card):
 
 ```sh
 python3.14 tests/test_keyparse.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_server.py
+~/Library/"Application Support"/jamkey/venv/bin/python tests/test_jam.py
 ```

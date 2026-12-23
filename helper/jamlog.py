@@ -1,0 +1,131 @@
+"""The log of a jam: which beat was playing, where in the beat, in which key, and who was armed in Live.
+
+log.jsonl holds one event per line, each with the clock time it happened ("wall"):
+  start, files, clock (wall time of a sample), beat (key, BPM), pos (position in the beat), armed (tracks), stop
+"""
+import json
+import time
+from bisect import bisect_right
+from pathlib import Path
+from statistics import median
+
+import keyparse
+
+GAP = 90  # a beat without news for this long (seconds) is over: its tab was closed
+
+
+def add(folder, event, wall=None, **data):
+    line = json.dumps({"event": event, "wall": round(wall or time.time(), 4), **data}, ensure_ascii=False)
+    with open(Path(folder) / "log.jsonl", "a") as f:
+        f.write(line + "\n")
+
+
+def read(folder):
+    events = []
+    try:
+        lines = (Path(folder) / "log.jsonl").read_text().splitlines()
+    except OSError:
+        return events
+    for line in lines:
+        try:
+            events.append(json.loads(line))
+        except ValueError:
+            pass  # cut short by a crash
+    return events
+
+
+def timeline(events):
+    """Returns a function: clock time -> seconds into the recording."""
+    rate = next(e["rate"] for e in events if e["event"] == "start")
+    clocks = sorted((e["wall"], e["frame"]) for e in events if e["event"] == "clock")
+    walls = [w for w, _ in clocks]
+
+    def seconds(wall):
+        i = max(0, bisect_right(walls, wall) - 1)
+        w, frame = clocks[i]
+        return frame / rate + (wall - w)
+    return seconds
+
+
+def beats(folder):
+    """The beats of a jam in order: [{id, title, key, bpm, armed, spans: [{start, end, position, rate}]}]
+
+    start and end are seconds into the recording, position is where the beat was at start.
+    """
+    events = sorted(read(folder), key=lambda e: e["wall"])
+    if not any(e["event"] == "start" for e in events) or not any(e["event"] == "clock" for e in events):
+        return []
+    seconds = timeline(events)
+    end = max(e["wall"] for e in events)
+    known, spans = {}, []
+    span = None
+
+    def close(wall):
+        nonlocal span
+        if span:
+            span["until"] = min(wall, span["last"] + GAP)
+            if span["until"] - span["wall"] > 0.5:
+                spans.append(span)
+        span = None
+
+    for e in events:
+        if e["event"] == "beat":
+            known[e["id"]] = {**known.get(e["id"], {}), **{k: e[k] for k in ("title", "key", "bpm") if k in e}}
+            for s in (span, *spans[-1:]):
+                if s and s["id"] == e["id"]:
+                    s["key"] = e.get("key")
+        elif e["event"] == "pos":
+            if span and not e["playing"] and e["id"] != span["id"]:
+                continue  # another tab, paused
+            offset = e["wall"] - e["t"] / (e["rate"] or 1)
+            if span and e["playing"] and e["id"] == span["id"] and e["rate"] == span["rate"] and abs(offset - span["offsets"][-1]) < 0.15 and e["wall"] - span["last"] < GAP:
+                span["offsets"].append(offset)
+                span["last"] = e["wall"]
+                continue
+            close(e["wall"])
+            if e["playing"]:
+                span = {"id": e["id"], "wall": e["wall"], "last": e["wall"], "rate": e["rate"], "offsets": [offset], "key": known.get(e["id"], {}).get("key")}
+    close(end)
+
+    result = []
+    for s in spans:
+        # The first news of a span can be a little off; the middle value of them all isn't.
+        position = (s["wall"] - median(s["offsets"])) * s["rate"]
+        start, stop = seconds(s["wall"]), seconds(s["until"])
+        if start < 0:  # already playing when the recording started
+            position, start = position - start * s["rate"], 0.0
+        if stop - start < 0.5:
+            continue
+        if not result or result[-1]["id"] != s["id"]:
+            result.append({"id": s["id"], **{k: known.get(s["id"], {}).get(k) for k in ("title", "bpm")}, "armed": [], "spans": []})
+        b = result[-1]
+        b["key"] = s["key"] or known.get(s["id"], {}).get("key")
+        b["spans"].append({"start": round(start, 3), "end": round(stop, 3), "position": round(position, 3), "rate": s["rate"]})
+    # Who was armed in Live during each beat.
+    armed = [(seconds(e["wall"]), e["tracks"]) for e in events if e["event"] == "armed"]
+    for i, (at, tracks) in enumerate(armed):
+        until = armed[i + 1][0] if i + 1 < len(armed) else float("inf")
+        for b in result:
+            if at < b["spans"][-1]["end"] and until > b["spans"][0]["start"]:
+                b["armed"] += [t for t in tracks if t not in b["armed"]]
+    return result
+
+
+def clock(s):
+    s = int(s)
+    return f"{s // 3600}:{s // 60 % 60:02}:{s % 60:02}" if s >= 3600 else f"{s // 60}:{s % 60:02}"
+
+
+def write_summary(folder):
+    """beats.txt, for people."""
+    events = read(folder)
+    start, stop = (next((e for e in events if e["event"] == n), None) for n in ("start", "stop"))
+    if not start:
+        return
+    length = f", {clock(stop['frame'] / start['rate'])} long" if stop else ""
+    lines = [f"Jam of {time.strftime('%Y-%m-%d, %H:%M', time.localtime(start['wall']))}{length}", ""]
+    for b in beats(folder):
+        details = [keyparse.name(b["key"]) if b["key"] else "Chromatic", f"{b['bpm']} BPM" if b["bpm"] else "", " + ".join(b["armed"])]
+        lines += [f"{clock(b['spans'][0]['start'])} to {clock(b['spans'][-1]['end'])}  {b['title'] or b['id']}",
+                  "    " + ", ".join(d for d in details if d), f"    https://youtu.be/{b['id']}", ""]
+    (Path(folder) / "beats.txt").write_text("\n".join(lines))

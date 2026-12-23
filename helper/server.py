@@ -3,6 +3,7 @@
 Started and stopped by the Ableton control script; listens on this Mac only.
 """
 import json
+import math
 import os
 import re
 import signal
@@ -15,6 +16,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import jam
 import keyparse
 
 PORT = int(os.environ.get("JAMKEY_PORT", 47810))
@@ -44,15 +46,30 @@ def save_cache():
     tmp.replace(CACHE)
 
 
-def tell_live(key):
-    """Set the key in Live (None = Chromatic). Returns the number of AutoTunes set, or None if Live didn't answer."""
+def ask_live(request, answer):
+    """Returns this part of Live's answer, or None if it didn't answer."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.settimeout(1.0)
-        s.sendto(json.dumps({"root": key and key["root"], "mode": key["mode"] if key else "chromatic"}).encode(), LIVE)
+        s.sendto(json.dumps(request).encode(), LIVE)
         try:
-            return json.loads(s.recv(1024))["voices"]
+            return json.loads(s.recv(4096))[answer]
         except (OSError, ValueError, KeyError):
             return None
+
+
+def tell_live(key):
+    """Set the key in Live (None = Chromatic). Returns the number of AutoTunes set."""
+    return ask_live({"root": key and key["root"], "mode": key["mode"] if key else "chromatic"}, "voices")
+
+
+def armed():
+    return ask_live({"ask": "armed"}, "armed")
+
+
+def note_beat(video):
+    """Write the beat being played and its key in the jam's log."""
+    if b := beats.get(video):
+        jam.log("beat", id=video, title=b["title"], key=b.get("key"), bpm=b.get("bpm"), source=b.get("source"))
 
 
 def view(video):
@@ -65,6 +82,7 @@ def apply(video):
     with lock:
         if video == current:
             beats[video]["voices"] = tell_live(beats[video].get("key"))
+            note_beat(video)
 
 
 def stop_job():
@@ -162,26 +180,41 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, {"error": "forbidden"})
         try:
             body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 200_000)))
+            if self.path == "/status":
+                return self.reply(200, jam.status())
+            if self.path == "/record":
+                if body["on"] is True:
+                    jam.start()
+                    note_beat(current)
+                else:
+                    jam.stop()
+                return self.reply(200, jam.status())
             video = body["id"]
             if not re.fullmatch(r"[\w-]{11}", video):
                 raise ValueError("bad video id")
             if self.path == "/play":
                 title, description = str(body["title"]), str(body.get("description", ""))
                 if not body.get("force") and video not in beats and not keyparse.looks_like_beat(title, description):
-                    return self.reply(200, {"id": video, "status": "notbeat"})
+                    return self.reply(200, {"id": video, "status": "notbeat", **jam.status()})
                 play(video, title, description)
             elif self.path == "/choose":
                 root, mode = body.get("root"), body["mode"]
                 if mode not in ("major", "minor", "chromatic") or (mode != "chromatic" and root not in range(12)) or video not in beats:
                     raise ValueError("bad key")
                 choose(video, None if mode == "chromatic" else {"root": root, "mode": mode})
+            elif self.path == "/position":  # where the beat is, for the jam's log
+                numbers = [float(body[k]) for k in ("at", "t", "rate")]
+                if not all(math.isfinite(n) and n >= 0 for n in numbers) or abs(numbers[0] / 1000 - time.time()) > 60:
+                    raise ValueError("bad position")
+                jam.log("pos", wall=numbers[0] / 1000, id=video, t=round(numbers[1], 3), rate=numbers[2], playing=body["playing"] is True)
+                return self.reply(200, jam.status())
             elif self.path == "/stop":  # turned off in Chrome: leave AutoTune alone from now on
                 with lock:
                     if video == current:
                         leave()
             elif self.path != "/beat":
                 return self.reply(404, {"error": "not found"})
-            self.reply(200, view(video))
+            self.reply(200, {**view(video), **jam.status()})
         except (KeyError, ValueError, TypeError) as e:
             self.reply(400, {"error": str(e)})
 
@@ -218,6 +251,8 @@ def main():
             time.sleep(0.5)
     else:
         sys.exit(f"port {PORT} is busy")
+    jam.adopt()
+    threading.Thread(target=jam.watch, args=(armed,), daemon=True).start()
     print("ready", flush=True)
     server.serve_forever()
 

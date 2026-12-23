@@ -1,0 +1,117 @@
+"""Records with a pretend sound card and a pretend Ableton. No sound, no internet, nothing written in ~/Music."""
+import json, os, pathlib, socket, subprocess, sys, tempfile, threading, time, urllib.request, wave
+ROOT = pathlib.Path(__file__).parent.parent
+sys.path[:0] = [str(ROOT / "helper"), str(ROOT / "tests")]
+import numpy as np
+import fake_card, jamlog
+ORIGIN = [l for l in (ROOT / "helper/server.py").read_text().splitlines() if l.startswith("ORIGIN")][0].split('"')[1]
+A, B = "a" * 11, "b" * 11
+armed = ["LH"]
+
+
+class Rig:
+    """A helper with its own ports, folders and Ableton."""
+    def __init__(self, port, **env):
+        self.port, self.tmp = port, pathlib.Path(tempfile.mkdtemp())
+        self.env = {**os.environ, "JAMKEY_PORT": str(port), "JAMKEY_LIVE_PORT": str(port + 1), "JAMKEY_CACHE": str(self.tmp / "b.json"), "JAMKEY_JAMS": str(self.tmp / "jams"),
+                    "JAMKEY_STATE": str(self.tmp / "recording.json"), "JAMKEY_FAKE_CARD": str(ROOT / "tests/fake_card.py"), "JAMKEY_TRASH": str(self.tmp / "trash.sh"), **env}
+        (self.tmp / "trash.sh").write_text(f'#!/bin/bash\nmv "$1" "{self.tmp}/trash/"\n'); (self.tmp / "trash.sh").chmod(0o755); (self.tmp / "trash").mkdir(); (self.tmp / "jams").mkdir()
+        self.live = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); self.live.bind(("127.0.0.1", port + 1))
+        threading.Thread(target=self.answer, daemon=True).start()
+
+    def answer(self):
+        while True:
+            d, a = self.live.recvfrom(1024)
+            self.live.sendto(json.dumps({"armed": armed} if "ask" in json.loads(d) else {"voices": 2}).encode(), a)
+
+    def helper(self):
+        self.p = subprocess.Popen([sys.executable, str(ROOT / "helper/server.py")], env=self.env, stdout=subprocess.PIPE); self.p.stdout.readline(); return self
+
+    def post(self, path, **body):
+        r = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", json.dumps(body).encode(), {"Origin": ORIGIN})
+        return json.load(urllib.request.urlopen(r, timeout=15))
+
+    def pos(self, video, t, playing=True): return self.post("/position", id=video, at=time.time() * 1000, t=t, rate=1, playing=playing)
+    def jams(self): return sorted((self.tmp / "jams").iterdir())
+
+
+def read(path):
+    with wave.open(str(path)) as w:
+        raw = np.frombuffer(w.readframes(w.getnframes()), np.uint8).reshape(-1, w.getnchannels(), 3)
+        assert w.getsampwidth() == 3 and w.getframerate() == 48000
+    return (np.concatenate([np.zeros((*raw.shape[:2], 1), np.uint8), raw], 2).copy().view("<i4")[:, :, 0] >> 8)
+
+
+def test_a_jam():
+    global armed
+    r = Rig(47920).helper()
+    assert r.post("/status") == {"recording": None, "recordProblem": None}
+    r.post("/play", id=A, title="Dark type beat", description="Key: F minor\n138 BPM")
+    s = r.post("/record", on=True); assert abs(s["recording"] / 1000 - time.time()) < 3, s
+    assert r.post("/record", on=True)["recording"] == s["recording"] and len(r.jams()) == 1  # twice changes nothing
+    t0 = time.time(); r.pos(A, 60.0); time.sleep(3); r.pos(A, 60 + time.time() - t0); r.pos(B, 5, False)  # another tab, paused
+    jump = time.time(); r.pos(A, 10.0); time.sleep(2); armed = ["Napp"]
+    r.post("/play", id=B, title="Sad type beat", description="90 / Am"); t1 = time.time(); r.pos(B, 0.0); time.sleep(3)
+    r.post("/choose", id=B, root=4, mode="minor"); time.sleep(1); r.pos(B, time.time() - t1, False); paused = time.time(); time.sleep(1)
+    # Live opens another set: the helper restarts, the recording goes on.
+    r.p.terminate(); r.p.wait(5); time.sleep(1); r.helper(); assert r.post("/status")["recording"] == s["recording"]
+    time.sleep(1); e = r.post("/record", on=False); assert e == {"recording": None, "recordProblem": None}, e
+    jam, = r.jams(); assert not (r.tmp / "recording.json").exists()
+    voice, heard = read(jam / "voice.wav"), read(jam / "heard.wav"); assert len(voice) == len(heard) and voice.shape[1] == 1 and heard.shape[1] == 2
+    assert abs(len(voice) / 48000 - (time.time() - s["recording"] / 1000)) < 1.5
+    b = jamlog.beats(jam); assert [x["id"] for x in b] == [A, B], b
+    assert b[0]["key"] == {"root": 5, "mode": "minor"} and b[0]["bpm"] == 138 and b[1]["key"] == {"root": 4, "mode": "minor"} and b[1]["bpm"] == 90
+    assert b[0]["armed"][0] == "LH" and "Napp" in b[1]["armed"], b
+    (s1, s2), (s3,) = b[0]["spans"], b[1]["spans"]
+    assert abs(s1["position"] - 60) < .02 and abs(s2["position"] - 10) < .02 and abs(s3["position"]) < .02, b
+    assert abs(s3["end"] - s3["start"] - (paused - t1)) < .05
+    # The log's times land on the right sample of the recording.
+    for wall, span in ((t0, s1), (jump, s2), (t1, s3)):
+        i = round(span["start"] * 48000); want = round(wall * 48000) % fake_card.PERIOD
+        found = next(k for k in range(-2400, 2400) if np.array_equal(heard[i:i + 64, 0], fake_card.NOISE[(want + k + np.arange(64)) % fake_card.PERIOD]))
+        assert abs(found) < 480, (found, "samples off")
+    text = (jam / "beats.txt").read_text(); assert "F Minor, 138 BPM, LH" in text and f"youtu.be/{B}" in text and "E Minor" in text, text
+    r.p.terminate(); print(text)
+
+def test_problems():
+    r = Rig(47930, JAMKEY_FAKE_MISSING="1").helper(); s = r.post("/record", on=True)
+    assert s == {"recording": None, "recordProblem": "Plug in the Scarlett to record"} and not r.jams(), s; r.p.terminate()
+    r = Rig(47940, JAMKEY_FAKE_UNPLUG="2").helper(); assert r.post("/record", on=True)["recording"]; time.sleep(6.5)
+    s = r.post("/status"); assert s["recording"] is None and "unplugged" in s["recordProblem"], s
+    assert abs(len(read(r.jams()[0] / "voice.wav")) / 48000 - 2) < .1 and (r.jams()[0] / "beats.txt").exists(); r.p.terminate()
+
+def test_quick_clicks():
+    r = Rig(47980).helper()
+    for _ in range(3): assert r.post("/record", on=True)["recording"]; assert r.post("/record", on=False)["recording"] is None
+    assert len(r.jams()) == 3; r.p.terminate()
+    r = Rig(47990); (r.tmp / "jams").rmdir(); (r.tmp / "jams").write_text(""); r.helper()
+    assert r.post("/record", on=True) == {"recording": None, "recordProblem": "Couldn't write in Music > jamkey"}; r.p.terminate()
+
+def test_live_closed_and_long_jams():
+    r = Rig(47950, JAMKEY_STALE="3", JAMKEY_MAX_BYTES="1000000").helper(); r.post("/record", on=True); time.sleep(4); r.p.kill(); time.sleep(9)
+    jam, = r.jams(); e = jamlog.read(jam); assert e[-1]["event"] == "stop" and e[-1]["reason"] == "closed", e[-1]
+    parts = sorted(jam.glob("heard*.wav")); assert len(parts) > 1, parts  # split before 4 GB, without losing a sample
+    whole = np.concatenate([read(jam / f"heard{n}.wav") for n in [""] + [f" {k}" for k in range(2, len(parts) + 1)]])[:, 0]
+    assert len(whole) == e[-1]["frame"]; k = int(np.flatnonzero(fake_card.NOISE == whole[0])[0])
+    k = next(k for k in np.flatnonzero(fake_card.NOISE == whole[0]) if np.array_equal(whole[:64], fake_card.NOISE[(k + np.arange(64)) % fake_card.PERIOD]))
+    assert np.array_equal(whole, fake_card.NOISE[(k + np.arange(len(whole))) % fake_card.PERIOD])
+
+def test_recorder_killed():
+    r = Rig(47960).helper(); r.post("/record", on=True); time.sleep(7)
+    os.kill(json.loads((r.tmp / "recording.json").read_text())["pid"], 9); time.sleep(.5); s = r.post("/status")
+    assert s["recording"] is None and "unexpectedly" in s["recordProblem"], s
+    assert len(read(r.jams()[0] / "voice.wav")) > 4 * 48000; r.p.terminate()
+
+def test_old_jams():
+    r = Rig(47970); old, new, mine, other = (r.tmp / "jams" / n for n in ("2026-01-01 20.00.00", "2026-12-20 20.00.00", "Best jam ever", "2026-01-02 20.00.00"))
+    for d in (old, new, mine, other): d.mkdir(); (d / "voice.wav").write_text("x")
+    for d in (old, new, mine): (d / "log.jsonl").write_text("{}")
+    for d in (old, mine): os.utime(d / "log.jsonl", (time.time() - 31 * 86400,) * 2)
+    r.helper(); time.sleep(1.5); assert [p.name for p in r.jams()] == [other.name, new.name, mine.name] and (r.tmp / "trash" / old.name / "voice.wav").exists(), r.jams(); r.p.terminate()
+
+if __name__ == "__main__":
+    def run(n, f):
+        try: f(); print("ok  ", n)
+        except Exception as e: failed.append(n); print("FAIL", n, repr(e)[:600])
+    failed = []; ts = [threading.Thread(target=run, args=x) for x in list(globals().items()) if x[0].startswith("test_")]
+    [t.start() for t in ts]; [t.join() for t in ts]; sys.exit(bool(failed))

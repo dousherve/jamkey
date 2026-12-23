@@ -16,7 +16,7 @@ def post(path, body, origin=ORIGIN):
 
 def main():
     threading.Thread(target=fake_live, args=(47911,), daemon=True).start()
-    tmp = tempfile.mkdtemp(); env = {**os.environ, "JAMKEY_PORT": "47910", "JAMKEY_LIVE_PORT": "47911", "JAMKEY_CACHE": tmp + "/b.json"}
+    tmp = tempfile.mkdtemp(); env = {**os.environ, "JAMKEY_PORT": "47910", "JAMKEY_LIVE_PORT": "47911", "JAMKEY_CACHE": tmp + "/b.json", "JAMKEY_JAMS": tmp + "/jams", "JAMKEY_STATE": tmp + "/recording.json"}
     p = subprocess.Popen([sys.executable, str(ROOT / "helper/server.py")], env=env, stdout=subprocess.PIPE)
     p.stdout.readline()
     try:

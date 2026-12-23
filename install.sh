@@ -9,6 +9,6 @@ mkdir -p "$APP" "$SCRIPTS"
 rsync -a --delete --exclude __pycache__ helper extension "$APP/"
 rsync -a --delete --exclude __pycache__ live/jamkey "$SCRIPTS/"
 [ -x "$APP/venv/bin/python" ] || python3.14 -m venv "$APP/venv"
-"$APP/venv/bin/pip" -q install --disable-pip-version-check "essentia==2.1b6.dev1438" "numpy" || { echo "pip failed"; exit 1; }
-"$APP/venv/bin/python" -c "import essentia.standard"
+"$APP/venv/bin/pip" -q install --disable-pip-version-check "essentia==2.1b6.dev1438" "numpy" "sounddevice==0.5.6" || { echo "pip failed"; exit 1; }
+"$APP/venv/bin/python" -c "import essentia.standard, sounddevice"
 echo "Installed in $APP"

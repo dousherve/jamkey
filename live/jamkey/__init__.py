@@ -71,8 +71,11 @@ class jamkey(ControlSurface):
                 return
             try:
                 request = json.loads(data)
-                voices = self._set_key(request["root"], request["mode"])
-                self._socket.sendto(json.dumps({"voices": voices}).encode(), sender)
+                if request.get("ask") == "armed":  # who is singing, for the jam's log
+                    answer = {"armed": [t.name for t in self.song().tracks if t.can_be_armed and t.arm]}
+                else:
+                    answer = {"voices": self._set_key(request["root"], request["mode"])}
+                self._socket.sendto(json.dumps(answer).encode(), sender)
             except Exception as e:
                 self.log_message("jamkey error: %r" % e)
 
