@@ -202,7 +202,7 @@ addEventListener("pagehide", () => { tellPosition(true); tellPhone({ gone: true 
 setInterval(tellPosition, 5000);
 
 // While a phone may control jamkey, the helper knows what this tab is playing, and may ask for something else.
-let phone = false, upNext = null, blocked = false;
+let phone = false, upNext = null, blocked = false, arriving;
 function tellPhone(more = {}) {
   if (!phone || (!on && !more.gone)) return;
   const v = video(), playing = !!v && !v.paused && !v.ended, ad = document.querySelector("#movie_player")?.classList.contains("ad-showing");
@@ -220,10 +220,12 @@ function obey({ order, id }) {
   if (order === "restart" && v && !ad) v.currentTime = 0;
   if (order === "play" || order === "restart") start();
   if (order !== "open") return;
+  const here = () => new URLSearchParams(location.search).get("v"), from = here();
+  clearTimeout(arriving); // on to another one already
   window.postMessage({ jamkeyOpen: id }, location.origin);
-  setTimeout(() => {
-    if (new URLSearchParams(location.search).get("v") !== id) location.assign(`/watch?v=${id}`);
-    else if (video()?.paused) start();
+  arriving = setTimeout(() => {
+    if (here() === id) { if (video()?.paused) start(); }
+    else if (here() === from) location.assign(`/watch?v=${id}`); // YouTube didn't move
   }, 3000);
 }
 

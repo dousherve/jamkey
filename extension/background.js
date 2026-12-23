@@ -31,7 +31,7 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     return true;
   }
   if (!PATHS.has(msg.path)) return;
-  if (msg.path === "/player") msg.body.tab = sender.tab.id;
+  if (msg.path === "/player") return void tell({ ...msg.body, tab: sender.tab.id });
   ask(msg.path, msg.body).then(respond);
   return true;
 });
@@ -39,6 +39,9 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
 // A phone can control jamkey (helper/phone.py). What it wants done on YouTube waits at the helper: one open question
 // brings it here at once, even while Live covers Chrome, and each tab does what's meant for it.
 let phone = false, listening = false, run;
+// What the tabs are playing, told one at a time: an old answer arriving last would put the previous beat back.
+let telling = Promise.resolve();
+const tell = (body) => (telling = telling.then(() => ask("/player", body)));
 const listen = async () => {
   if (listening) return;
   listening = true;
@@ -54,7 +57,7 @@ const listen = async () => {
         run = answer.run;
         for (const { id } of await chrome.tabs.query({})) chrome.tabs.sendMessage(id, { order: "tell" }).catch(() => {});
       }
-      for (const msg of answer.orders) chrome.tabs.sendMessage(msg.tab, msg).catch(() => ask("/player", { tab: msg.tab, gone: true }));
+      for (const msg of answer.orders) chrome.tabs.sendMessage(msg.tab, msg).catch(() => tell({ tab: msg.tab, gone: true }));
     } catch { // Ableton is opening another set, or it's closed: then the alarm looks again from time to time
       if (!phone || ++tries > 20) break;
       await new Promise((done) => setTimeout(done, 1500));
@@ -62,7 +65,7 @@ const listen = async () => {
   }
   listening = false;
 };
-chrome.tabs.onRemoved.addListener((tab) => phone && ask("/player", { tab, gone: true }));
+chrome.tabs.onRemoved.addListener((tab) => phone && tell({ tab, gone: true }));
 
 // The Jams page: the one already open, else a new tab next to this one.
 const browse = async () => {
