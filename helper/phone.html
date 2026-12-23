@@ -88,13 +88,18 @@
   #mute svg { display: block; width: 24px; height: 24px }
   #mute .waves, .zero #mute .cross { display: initial }
   #mute .cross, .zero #mute .waves { display: none }
-  #mic { flex: 1; min-height: 84px; padding: 6px; gap: 6px; border-radius: 28px; background: var(--card) }
-  #mic button { border-radius: 22px; color: var(--soft); font-size: 32px; line-height: 38px; font-weight: 700; overflow: hidden; text-overflow: ellipsis }
+  #mic { container-type: size; flex: 1; min-height: 84px; padding: 6px; gap: 6px; border-radius: 28px; background: var(--card) }
+  #mic button { border-radius: 22px; padding: 0 6px; color: var(--soft); font-size: var(--size, 32px); line-height: 1.18; font-weight: 700; overflow: hidden }
+  #mic span { display: block; min-width: 0; white-space: nowrap }
+  #mic.shared { grid-auto-columns: minmax(60px, auto) }
+  #mic.wrap span { white-space: normal }
+  #mic.cut-words span { overflow-wrap: anywhere }
   #mic svg { display: block; width: 26px; height: 26px; margin: 4px auto 0 }
   #mic .cut { stroke: var(--card); stroke-width: 5 }
   #mic [aria-pressed=true] :is(.cut, .slash) { display: none }
   #mic button[aria-pressed=true] { background: var(--text); color: var(--page) }
   .gap { flex: 1 }
+  .side { display: contents }
   .bottom { display: flex; gap: 10px }
   #star { width: 104px; height: 120px; border-radius: 28px; font-size: 14px; font-weight: 600 }
   #star svg { display: block; width: 44px; height: 44px; margin: 0 auto 4px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round }
@@ -161,12 +166,30 @@
   #awake { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: .01; pointer-events: none }
   /* Small iPhones */
   @media (max-width: 401px) { .beat img { width: 76px; height: 43px } } /* "Sol♯ mineur ~144 BPM Mauvaise ?" on one line */
-  @media (max-height: 600px) { main { gap: 8px } .play button { height: 52px } #star, #rec { height: 84px } #star svg { width: 34px; height: 34px } #mic { min-height: 66px }
-    #mic button { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 8px } #mic span { min-width: 0; overflow: hidden; text-overflow: ellipsis } #mic svg { margin: 0 } }
+  @media (max-height: 600px) { main { gap: 8px } .play button { height: 52px } #star, #rec { height: 84px } #star svg { width: 34px; height: 34px } #mic { min-height: 66px } }
+  @container (max-height: 74px) { #mic button { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: min(26px, var(--size, 32px)) } #mic svg { margin: 0 } #mic.wrap svg { display: none } }
+  /* On its side: volume, mics and Record on the left, the beat on the right */
+  @media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
+    main { flex-direction: row-reverse; gap: 24px; max-width: 1000px; min-height: 300px }
+    .side { flex: 4; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 8px }
+    .side:first-child { flex: 5 }
+    .play { flex: 1; max-height: 90px }
+    .play button { height: auto; min-height: 44px }
+    .live #rec time { font-size: 34px; line-height: 38px }
+    #star { width: 84px }
+    #search { min-height: 0; max-width: 720px }
+    dialog { max-width: 680px; padding-top: 14px }
+    dialog button { height: 46px }
+    dialog h2, dialog .row { margin-bottom: 8px }
+    #notes { grid-template-columns: repeat(6, 1fr) }
+    #chromatic { height: 44px }
+  }
+  @media (orientation: landscape) and (max-width: 700px) { main { gap: 20px } .beat img { width: 70px; height: 40px } #star { width: 72px } #star, #rec small { font-size: 13px } }
   @media (prefers-reduced-motion: reduce) { .busy { animation: none } }
 </style>
 <div class="edge"></div>
 <main>
+  <div class="side">
   <div class="top"><button id="logo" aria-label="Language"><img src="/icon.png" alt=""></button><button class="find"><svg class="thin" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span data-t>Search beats</span></button></div>
   <div class="beat">
     <img id="pic" alt="" hidden>
@@ -180,6 +203,8 @@
     <button id="next" aria-label="Next beat"><svg viewBox="0 0 24 24"><path d="M16.4 5H19v14h-2.6zM4 5v14l11-7z"/></svg></button>
   </div>
   <div id="up"><span data-t>Up next</span><b><span></span></b><button id="drop" aria-label="Go back to YouTube's choice"><svg class="thin" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  </div>
+  <div class="side">
   <div class="note" role="status" hidden></div>
   <div class="slide" id="volume"><button id="mute"><svg class="thin" viewBox="0 0 24 24"><path d="M11 5 6.5 9H3v6h3.5l4.5 4z" fill="currentColor"/><path class="waves" d="M15 9.2a4 4 0 0 1 0 5.6M17.8 6.4a8 8 0 0 1 0 11.2"/><path class="cross" d="m15.5 9.5 5 5m0-5-5 5"/></svg></button><input type="range" min="0" max="100" aria-label="Volume"></div>
   <div class="row" id="mic" role="group" aria-label="Who's singing"></div>
@@ -187,6 +212,7 @@
   <div class="bottom">
     <button id="star"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg><span data-t>Star</span></button>
     <button id="rec"><i></i><span><time></time><small data-t>Hold to stop</small><b data-t>Record</b></span></button>
+  </div>
   </div>
 </main>
 <section id="search" hidden>
@@ -400,6 +426,21 @@ const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i
 const picture = (id) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 const write = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
+// Singers' names, always whole: as big as the longest allows, then a wider share for the longer ones, then several lines.
+let fitted = "";
+function fit() {
+  const mic = $("#mic"), state = [mic.offsetWidth, mic.offsetHeight, mic.innerText].join();
+  if (state === fitted || !mic.offsetWidth) return;
+  fitted = state;
+  const tight = () => mic.scrollWidth > mic.clientWidth || [...mic.children].some((b) => b.scrollHeight > b.clientHeight || b.firstChild.scrollWidth > b.firstChild.clientWidth || b.scrollWidth > b.clientWidth);
+  for (const [how, most, least] of [["", 32, 20], ["shared", 28, 15], ["shared wrap", 22, 10], ["shared wrap cut-words", 12, 8]]) {
+    mic.className = `row ${how}`;
+    for (let size = most; size >= least; size--) {
+      mic.style.setProperty("--size", `${size}px`);
+      if (!tight()) return;
+    }
+  }
+}
 const MIC = '<span></span><svg class="thin" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="cut" d="m4 4 16 16"/><path class="slash" d="m4 4 16 16"/></svg>';
 function render() {
   showAway();
@@ -449,6 +490,7 @@ function render() {
     s.ariaLabel = `${who}, ${armed ? t("Mic on") : t("Mic off")}`;
     s.ariaPressed = String(armed);
   });
+  fit();
   $("#star").hidden = $("#rec small").hidden = $("#rec time").hidden = !now.recording;
   $("#rec b").hidden = !!now.recording;
   $("#rec").disabled = !inLive && !now.recording;
@@ -482,6 +524,7 @@ function roll() {
   rolling = title.animate([{ transform: "none" }, { transform: "none", offset: rest / (rest + moving), easing: "cubic-bezier(.3, .1, .7, .9)" }, { transform: `translateX(${-far}px)` }], { duration: rest + moving, iterations: Infinity });
 }
 new ResizeObserver(roll).observe($("#up")); // the phone turned
+new ResizeObserver(fit).observe($("#mic"));
 
 // ---- The buttons
 // Play and pause show at once, before the Mac has done it. If it doesn't work, back to what the Mac says.
