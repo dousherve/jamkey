@@ -98,7 +98,7 @@ stop.addEventListener("click", async () => {
   stopLabel.textContent = "Stop";
 });
 askTab();
-$("#browse").addEventListener("click", () => chrome.tabs.create({ url: "jams.html" }).then(() => close()));
+$("#browse").addEventListener("click", () => chrome.runtime.sendMessage({ path: "/browse" }).then(() => close()));
 keep.addEventListener("change", () => ask("/settings", { keepDays: JSON.parse(keep.value) }));
 for (const s of switches) s.addEventListener("change", () => ask("/settings", { [s.id]: s.checked }));
 // Keys picked by hand can't be found again, so ask twice.

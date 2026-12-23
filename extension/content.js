@@ -15,8 +15,10 @@ root.innerHTML = `
 <style>
   :host { all: initial; color: #0f0f0f; font-family: Roboto, Arial, sans-serif; color-scheme: light; --tint: rgb(0 0 0 / .05); --glow: rgb(255 255 255 / .2); --page: #fff; --ink: #0f0f0f }
   :host-context(html[dark]) { color: #f1f1f1; color-scheme: dark; --tint: rgb(255 255 255 / .1); --glow: rgb(255 255 255 / .05); --page: #0f0f0f; --ink: #f1f1f1 }
-  /* A pill like YouTube's own buttons. */
-  .badge { position: relative; isolation: isolate; box-sizing: border-box; height: 40px; padding: 0 14px 0 6px; border-radius: 20px; white-space: nowrap; font-size: 12px; line-height: 16px;
+  :has(> .badge) { display: flex; gap: 8px }
+  /* A pill like YouTube's own buttons, and a round button next to it. */
+  .badge, .browse { position: relative; isolation: isolate; flex: none; box-sizing: border-box }
+  .badge { height: 40px; padding: 0 14px 0 6px; border-radius: 20px; white-space: nowrap; font-size: 12px; line-height: 16px;
     display: grid; grid: "lead star key bpm mic button" auto "lead star note note mic button" auto / auto auto auto 1fr auto auto; align-content: center; gap: 0 8px;
     background: var(--tint) }
   .badge:has(:is(.next, .retry, .live, .mic):not([hidden])) { padding-right: 6px }
@@ -27,6 +29,7 @@ root.innerHTML = `
   .light::after { content: ""; position: absolute; inset: -50% 0 50%; border-radius: inherit; background: var(--glow); filter: blur(10px) }
   .badge > span:has(select) { display: contents }
   .badge[hidden], [hidden] { display: none !important }
+  .badge[hidden] ~ .browse, .alone .browse { display: none }
   /* On the left: the record button when all is well, else the status dot in the same place. */
   .dot { grid-area: lead; align-self: center; margin: 0 9.5px; width: 9px; height: 9px; border-radius: 50%; background: var(--dot, #7b818c) }
   .busy .dot { animation: pulse 1s ease-in-out infinite alternate }
@@ -57,13 +60,17 @@ root.innerHTML = `
   .mic button { max-width: 90px; margin: 0; overflow: hidden; text-overflow: ellipsis; background: transparent }
   .mic button:hover { background: color-mix(in srgb, currentColor 10%, transparent) }
   .mic button[aria-pressed="true"] { background: var(--ink); color: var(--page) }
+  /* Your jams. */
+  .browse { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 0; padding: 0; border-radius: 20px; background: var(--tint) }
+  .browse > svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
   .slim :is(.note, .bpm), .tiny .next { display: none }
   .slim select, select[hidden] ~ .note { grid-row: 1 / -1; align-self: center }
   /* In YouTube's own row, next to the like button. The !important ones must beat YouTube's styles. */
   :host(.jamkey-row) { position: absolute !important; align-self: flex-start !important; color: inherit; font-family: inherit }
   /* Floating in the corner: the same pill, on a solid page background. Under its top bar, menus and messages. */
-  .corner { position: fixed; left: 24px; bottom: 24px; z-index: 2019; border-radius: 20px; background: var(--page);
-    box-shadow: 0 4px 16px rgb(0 0 0 / .25), 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent); animation: rise .2s ease-out }
+  .corner { position: fixed; left: 24px; bottom: 24px; z-index: 2019; animation: rise .2s ease-out }
+  .corner > * { background: linear-gradient(var(--tint) 0 0) var(--page); box-shadow: 0 4px 16px rgb(0 0 0 / .25), 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent) }
+  .corner > .browse:hover { background: linear-gradient(color-mix(in srgb, currentColor 20%, transparent) 0 0) var(--page) }
   @keyframes rise { from { opacity: 0; transform: translateY(8px) } }
   @media (prefers-reduced-motion: reduce) { .busy .dot, .rec i, .corner, .star svg { animation: none !important } }
 </style>
@@ -78,9 +85,9 @@ root.innerHTML = `
   <button class="next" title="Try the next likely key (Option+K)">Wrong key?</button>
   <button class="retry">Try again</button>
   <button class="live">Open Ableton</button>
-</div></div>`;
+</div><button class="browse" title="Browse your jams" aria-label="Browse your jams"><span class="light"></span><svg viewBox="0 0 24 24"><rect x="7" y="3" width="14" height="14" rx="3"/><path d="M3 7.5V17a4 4 0 0 0 4 4h9.5M13.8 12V6.6l3 1.2"/><circle cx="12.2" cy="12" r="1.6"/></svg></button></div>`;
 const $ = (s) => root.querySelector(s);
-const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec"), dot = $(".dot"), live = $(".live"), star = $(".star"), mic = $(".mic");
+const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec"), dot = $(".dot"), live = $(".live"), star = $(".star"), mic = $(".mic"), browse = $(".browse");
 select.add(new Option("Chromatic", "chromatic"));
 for (const mode of ["minor", "major"]) NOTES.forEach((n, i) => select.add(new Option(`${n} ${mode === "minor" ? "Minor" : "Major"}`, `${mode}:${i}`)));
 select.append(document.createElement("hr"), new Option("Forget and find again", "again"));
@@ -103,7 +110,7 @@ function place() {
   const from = row?.querySelector("#owner"), to = row?.querySelector("#top-level-buttons-computed");
   const box = row?.getBoundingClientRect(), left = from?.getBoundingClientRect().right, right = to?.getBoundingClientRect().left;
   const seen = right > left && box.top > 40 && box.bottom <= innerHeight && !document.fullscreenElement;
-  const now = [seen, right - left, right - box?.left, to?.getBoundingClientRect().top - box?.top, badge.className, bpm.textContent, note.textContent, select.value, next.hidden, retry.hidden, live.hidden, star.hidden, mic.textContent, mic.hidden, rec.hidden, rec.textContent.length].join();
+  const now = [seen, right - left, right - box?.left, to?.getBoundingClientRect().top - box?.top, badge.className, bpm.textContent, note.textContent, select.value, next.hidden, retry.hidden, live.hidden, browse.hidden, star.hidden, mic.textContent, mic.hidden, rec.hidden, rec.textContent.length].join();
   if (now === placed && host.isConnected) return;
   placed = now;
   if (seen) {
@@ -111,13 +118,13 @@ function place() {
     host.className = "jamkey-row";
     const fits = (look) => {
       spot.className = look;
-      return badge.offsetWidth <= right - left - 24;
+      return spot.offsetWidth <= right - left - 24;
     };
     // Tight: keep only the key and the button, the tooltip has the rest. Without a key, the note is the message.
-    if (fits("") || ((!select.hidden || !live.hidden) && Date.now() > notice.until && (fits("slim") || fits("slim tiny")))) {
+    if (fits("") || ((!select.hidden || !live.hidden) && Date.now() > notice.until && (fits("slim") || fits("slim tiny") || fits("slim tiny alone")))) {
       host.style.margin = 0;
       const at = host.getBoundingClientRect(), like = to.getBoundingClientRect();
-      host.style.margin = `${like.top + like.height / 2 - 20 - at.top}px 0 0 ${right - 8 - badge.offsetWidth - at.left}px`;
+      host.style.margin = `${like.top + like.height / 2 - 20 - at.top}px 0 0 ${right - 8 - spot.offsetWidth - at.left}px`;
       return;
     }
   }
@@ -152,12 +159,12 @@ function renderRecording() {
 }
 
 // Every answer says whether we're recording, and what went wrong if we aren't any more.
-function hearRecording(b, asked = false) {
+function hearRecording(b, asked = false, before = recording) {
   if (!("recording" in b)) return;
   if (b.singers) [singers, project] = [b.singers, b.project];
   const problem = b.recordProblem && (asked || (recording && b.recordProblem !== notice.text));
   if (problem) notice = { text: b.recordProblem, until: Date.now() + 10000 };
-  else if (asked && recording && !b.recording) notice = { text: b.jams ? `Saved in ${b.jams}` : "Jam saved", until: Date.now() + 6000 };
+  else if (asked && before && !b.recording) notice = { text: b.jams ? `Saved in ${b.jams}` : "Jam saved", until: Date.now() + 6000 };
   const started = b.recording && !recording;
   recording = b.recording;
   if (started) tellPosition();
@@ -192,6 +199,7 @@ function render(b) {
   bpm.textContent = b.bpm ? `${b.bpmGuess ? "~" : ""}${b.bpm} BPM` : "";
   next.hidden = !ready || !(b.options?.length > 1);
   live.hidden = b.status !== "offline" || b.opening;
+  browse.hidden = ["offline", "error"].includes(b.status); // the jams come from the helper too
   retry.hidden = b.status !== "failed";
   // While recording, the button stays whatever happens: it's how you stop.
   rec.hidden = ["offline", "error"].includes(b.status) || !(recording || (ready && inLive));
@@ -314,16 +322,19 @@ live.addEventListener("click", async () => {
   await chrome.runtime.sendMessage({ path: "/live" }).catch(() => {});
   play(); // and again until it answers
 });
+browse.addEventListener("mousedown", (e) => e.preventDefault()); // Space stays YouTube's
+browse.addEventListener("click", () => chrome.runtime.sendMessage({ path: "/browse" }).catch(() => render({ status: "error" })));
 rec.addEventListener("click", async () => {
   if (rec.disabled) return;
   rec.disabled = true;
   rec.classList.add("wait");
+  const before = recording; // another answer may say it stopped before this one does
   let b;
   try { b = await chrome.runtime.sendMessage({ path: "/record", body: { on: !recording } }); } catch { b = { status: "error" }; }
   rec.disabled = false;
   rec.classList.remove("wait");
   if (b.recording === undefined) render(b); // no helper any more
-  else hearRecording(b, true);
+  else hearRecording(b, true, before);
 });
 const turn = (value) => {
   on = value;

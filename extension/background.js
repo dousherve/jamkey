@@ -24,10 +24,27 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     openLive().then(() => ask("/status")).then(respond);
     return true;
   }
+  if (msg.path === "/browse") {
+    browse().then(respond);
+    return true;
+  }
   if (!PATHS.has(msg.path)) return;
   ask(msg.path, msg.body).then(respond);
   return true;
 });
+
+// The Jams page: the one already open, else a new tab next to this one.
+const browse = async () => {
+  const url = chrome.runtime.getURL("jams.html");
+  const open = (await chrome.runtime.getContexts({ contextTypes: ["TAB"] })).find((c) => c.documentUrl?.startsWith(url));
+  if (open) {
+    await chrome.tabs.update(open.tabId, { active: true });
+    await chrome.windows.update(open.windowId, { focused: true });
+    return;
+  }
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  await chrome.tabs.create({ url, ...(tab && { windowId: tab.windowId, index: tab.index + 1, openerTabId: tab.id }) });
+};
 
 // Ableton is closed, and the helper with it: Chrome starts a small script that opens it (open_live.sh).
 const openLive = async () => {
