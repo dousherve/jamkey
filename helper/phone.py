@@ -40,7 +40,7 @@ helper = None  # server.py
 door = None  # the server, while it's on
 problem = None
 bell = threading.Condition(threading.RLock())  # rings when something changed
-tabs = {}  # Chrome's YouTube tabs: {tab: {id, title, author, playing, next, blocked, at}}
+tabs = {}  # Chrome's YouTube tabs: {tab: {id, title, author, playing, next, volume, blocked, at}}
 orders = []  # (time, what to do in which tab)
 asked = -1e9  # when the extension last came for orders
 turn = 0  # and how many times: only its latest question gets them
@@ -243,7 +243,7 @@ def hear(body):
         if not body.get("gone"):
             video, after = body.get("id"), body.get("next") or {}
             new = tabs[tab] = {"id": beat_id(video) if video else None, "title": str(body.get("title") or "")[:200], "author": str(body.get("author") or "")[:100],
-                               "playing": body.get("playing") is True, "blocked": body.get("blocked") is True, "next": None, "at": old.get("at", 0)}
+                               "playing": body.get("playing") is True, "blocked": body.get("blocked") is True, "next": None, "volume": level(body.get("volume")), "at": old.get("at", 0)}
             if after and after["id"] != video:
                 new["next"] = {"id": beat_id(after["id"]), "title": str(after.get("title") or "")[:200]}
             if new["id"] != old.get("id") or new["playing"] and not old.get("playing"):
@@ -282,6 +282,13 @@ def beat_id(video):
     return video
 
 
+def level(volume):
+    """A volume, from 0 to 100. None: not known."""
+    if volume is not None and (type(volume) is not int or not 0 <= volume <= 100):
+        raise ValueError("bad volume")
+    return volume
+
+
 def front():
     """The tab that matters: the one playing, else the last one that did."""
     return max(tabs, key=lambda t: (tabs[t]["playing"], tabs[t]["id"] == helper.current, tabs[t]["at"]), default=None)
@@ -292,6 +299,7 @@ def order(do, **more):
         tab = front()
         if tab is None or time.monotonic() - asked > WAIT + 10:
             raise Problem(NO_TAB)
+        orders[:] = [o for o in orders if do != "volume" or o[1]["order"] != do]  # only the latest matters
         orders.append((time.monotonic(), {"tab": tab, "order": do, **more}))
         bell.notify_all()
 
@@ -316,7 +324,7 @@ def picture():
             b = helper.beats.get(tab["id"]) or {"status": "notbeat"}
             beat = {"id": tab["id"], "title": tab["title"], "author": tab["author"], "playing": tab["playing"], "blocked": tab["blocked"],
                     **{k: b.get(k) for k in ("status", "key", "bpm", "bpmGuess", "options", "voices", "written")}}
-        return {**now, "beat": beat, "next": lined or (tab and tab["next"]), "lined": lined is not None, "youtube": tab is not None}
+        return {**now, "beat": beat, "next": lined or (tab and tab["next"]), "lined": lined is not None, "youtube": tab is not None, "volume": tab and tab["volume"]}
 
 
 def state(body):
@@ -361,6 +369,10 @@ def player(body):
     if body["do"] not in ("play", "pause", "restart", "use"):
         raise ValueError("bad order")
     order(body["do"])
+
+
+def volume(body):
+    order("volume", level=int(level(body["level"])))
 
 
 def after(body):
@@ -421,5 +433,5 @@ def search(body):
     return {"beats": beats, "words": words}
 
 
-ACTIONS = {"/state": state, "/record": record, "/star": star, "/singer": singer, "/choose": choose, "/player": player,
+ACTIONS = {"/state": state, "/record": record, "/star": star, "/singer": singer, "/choose": choose, "/player": player, "/volume": volume,
            "/next": after, "/play": play, "/line-up": line_up, "/last": last_played, "/search": search}
