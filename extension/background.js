@@ -1,7 +1,7 @@
 importScripts("lang.js");
 
 // Web pages can't reach the helper, so the badge asks through here.
-const PATHS = new Set(["/play", "/beat", "/choose", "/stop", "/position", "/record", "/status", "/singer", "/star", "/open", "/player"]);
+const PATHS = new Set(["/play", "/beat", "/choose", "/stop", "/position", "/record", "/status", "/singer", "/star", "/open", "/player", "/make", "/download"]);
 const HELPER = "http://127.0.0.1:47810";
 
 const ask = async (path, body = {}) => {

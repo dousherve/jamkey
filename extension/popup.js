@@ -34,10 +34,6 @@ function show(answer) {
     forget.disabled = !answer.remembered;
     calm();
     for (const row of folders) row.querySelector(".path").textContent = answer[row.dataset.folder];
-    // Nothing is kept: the folder doesn't matter for now.
-    const beats = $("[data-folder=beats]");
-    beats.classList.toggle("off", answer.keepDays === 0);
-    beats.inert = answer.keepDays === 0;
   }
   paint();
 }

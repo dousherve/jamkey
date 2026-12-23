@@ -46,7 +46,6 @@
   .pick button { height: 24px; border-radius: 7px; background: none; font-size: 12px }
   .pick button[aria-pressed="true"], .pick button[aria-pressed="true"]:hover { background: var(--page); box-shadow: 0 1px 2px rgb(0 0 0 / .2) }
   #language { min-height: 0; padding: 0; margin-top: 10px }
-  .off { opacity: .45 }
   .now { margin-top: 12px }
   #recording { background: color-mix(in srgb, #ff0033 14%, var(--page)); font-size: 14px; font-weight: 600 }
   #recording .row > :first-child { display: flex; align-items: center; gap: 8px }
@@ -98,16 +97,16 @@
     <div class="row"><label for="jamBeats">Save the beats too<div class="sub">In the jam's folder, after 10 seconds</div></label><input type="checkbox" role="switch" class="switch" id="jamBeats"></div>
     <div class="row" data-folder="projects"><div>Ableton projects in<a class="path" href="#" title="Open in the Finder"></a></div><button class="change">Change</button></div>
   </div>
-  <h2>Beats downloaded to find their key</h2>
+  <h2>Downloaded beats</h2>
   <div class="card">
-    <div class="row"><label for="keep">Delete</label><span class="combo"><select id="keep">
+    <div class="row" data-folder="beats"><div>Keep in<a class="path" href="#" title="Open in the Finder"></a></div><button class="change">Change</button></div>
+    <div class="row"><label for="keep">Delete<div class="sub">Never the ones you download</div></label><span class="combo"><select id="keep">
       <option value="0">Once the key is found</option>
       <option value="7">After 7 days</option>
       <option value="30">After 30 days</option>
       <option value="90">After 90 days</option>
       <option value="null">Never</option>
     </select></span></div>
-    <div class="row" data-folder="beats"><div>Keep in<a class="path" href="#" title="Open in the Finder"></a></div><button class="change">Change</button></div>
   </div>
 </main>
 <section id="phoneView" hidden>
