@@ -116,6 +116,36 @@ for (const row of folders) {
   row.querySelector(".change").addEventListener("click", () => chrome.runtime.sendMessage({ path: "/folder", body: { which } }));
   row.querySelector(".change").ariaLabel = `Change the ${which} folder`;
 }
+// The page for phones (helper/phone.py). The code hides once a phone has used it.
+const phone = $("#phone");
+let codeShown = false;
+async function askPhone(body = {}) {
+  let answer;
+  try {
+    const r = await fetch("http://127.0.0.1:47810/phone", { method: "POST", body: JSON.stringify(body) });
+    answer = await r.json();
+  } catch {}
+  if (!answer || !("on" in answer)) return;
+  phone.checked = answer.on;
+  chrome.storage.local.set({ phone: answer.on }); // the service worker and the tabs start listening
+  const count = answer.phones ?? 0, working = answer.on && !answer.problem;
+  $("#phoneCode").hidden = !working || (count > 0 && !codeShown);
+  $("#phones").hidden = !working || !count;
+  $("#phones div").textContent = `${count} connected`;
+  $("#showCode").textContent = codeShown ? "Hide code" : "Show code";
+  $("#phoneProblem").hidden = !answer.problem;
+  $("#phoneProblem").textContent = answer.problem ?? "";
+  if (!answer.code) return;
+  if ("on" in body || codeShown === "now") { codeShown &&= true; $("#phoneCode").scrollIntoView({ block: "center" }); }
+  const n = answer.code.length;
+  $("#code").setAttribute("viewBox", `0 0 ${n} ${n}`);
+  $("#code path").setAttribute("d", answer.code.flatMap((row, y) => [...row.matchAll(/1+/g)].map((m) => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`)).join(""));
+}
+phone.addEventListener("change", () => { codeShown = false; askPhone({ on: phone.checked }); });
+$("#showCode").addEventListener("click", () => { codeShown = codeShown ? false : "now"; askPhone(); });
+$("#disconnect").addEventListener("click", () => { codeShown = false; askPhone({ disconnect: true }); });
+setInterval(() => offline || askPhone(), 2000);
+askPhone();
 paint();
 ask("/settings");
 addEventListener("focus", () => ask("/settings"));

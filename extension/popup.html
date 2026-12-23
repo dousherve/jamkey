@@ -56,6 +56,8 @@
   svg { width: 10px; height: 10px; fill: currentColor }
   .out { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
   .title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+  #code { width: 124px; height: 124px; padding: 10px; border-radius: 8px; background: #fff; color: #111; flex: none }
+  #phoneCode { align-items: center; gap: 12px }
   #message { margin-top: 16px; padding: 10px 12px; border-radius: 12px; background: var(--card); color: var(--text) }
   #problem { margin-top: 12px; color: var(--red) }
   @media (prefers-reduced-motion: reduce) { .switch, .switch::before { transition: none } #recording i { animation: none } }
@@ -88,6 +90,13 @@
     <div class="row" data-folder="jams"><div>Save in<a class="path" href="#" title="Open in the Finder"></a></div><button class="change">Change</button></div>
     <div class="row"><label for="jamBeats">Save the beats too<div class="sub">In the jam's folder, after 10 seconds</div></label><input type="checkbox" role="switch" class="switch" id="jamBeats"></div>
     <div class="row" data-folder="projects"><div>Ableton projects in<a class="path" href="#" title="Open in the Finder"></a></div><button class="change">Change</button></div>
+  </div>
+  <h2>Phone</h2>
+  <div class="card">
+    <div class="row"><label for="phone">Control from a phone<div class="sub">On the same Wi-Fi. Turn it off when you're not at home.</div></label><input type="checkbox" role="switch" class="switch" id="phone"></div>
+    <div class="row" id="phoneCode" hidden><svg id="code" role="img" aria-label="QR code"><path/></svg><div>Scan with the phone's camera<div class="sub">Whoever has this code can control jamkey until you click Disconnect.</div></div></div>
+    <div class="row" id="phones" hidden><div></div><button id="showCode">Show code</button><button id="disconnect">Disconnect</button></div>
+    <div class="row" id="phoneProblem" role="alert" hidden></div>
   </div>
   <h2>Beats downloaded to find their key</h2>
   <div class="card">

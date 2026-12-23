@@ -197,9 +197,35 @@ function tellPosition(gone = false) {
   chrome.runtime.sendMessage({ path: "/position", body }).then((b) => (b?.status === "offline" ? play() : b && hearRecording(b)), () => {});
 }
 for (const event of ["playing", "pause", "seeked", "ratechange", "waiting", "ended"])
-  document.addEventListener(event, (e) => e.target.matches?.("#movie_player video") && tellPosition(), true);
-addEventListener("pagehide", () => tellPosition(true));
+  document.addEventListener(event, (e) => { if (e.target.matches?.("#movie_player video")) { tellPosition(); tellPhone(); } }, true);
+addEventListener("pagehide", () => { tellPosition(true); tellPhone({ gone: true }); });
 setInterval(tellPosition, 5000);
+
+// While a phone may control jamkey, the helper knows what this tab is playing, and may ask for something else.
+let phone = false, upNext = null, blocked = false;
+function tellPhone(more = {}) {
+  if (!phone || (!on && !more.gone)) return;
+  const v = video(), playing = !!v && !v.paused && !v.ended, ad = document.querySelector("#movie_player")?.classList.contains("ad-showing");
+  if (playing) blocked = false;
+  const body = { id: beat?.id ?? null, title: beat?.title, author: beat?.author, playing, ended: !!v?.ended && !ad, next: upNext, blocked, ...more };
+  chrome.runtime.sendMessage({ path: "/player", body }).catch(() => {});
+}
+const start = () => video()?.play().catch((e) => { if (e.name === "NotAllowedError") { blocked = true; tellPhone(); } }); // nobody has clicked in this tab yet
+function obey({ order, id }) {
+  const v = video(), ad = document.querySelector("#movie_player")?.classList.contains("ad-showing");
+  if (order === "tell") tellPhone();
+  if (order === "look" && beat) ask("/beat");
+  if (order === "use") play(true);
+  if (order === "pause") v?.pause();
+  if (order === "restart" && v && !ad) v.currentTime = 0;
+  if (order === "play" || order === "restart") start();
+  if (order !== "open") return;
+  window.postMessage({ jamkeyOpen: id }, location.origin);
+  setTimeout(() => {
+    if (new URLSearchParams(location.search).get("v") !== id) location.assign(`/watch?v=${id}`);
+    else if (video()?.paused) start();
+  }, 3000);
+}
 
 function render(b) {
   shown = b;
@@ -307,8 +333,11 @@ const tryNext = () => {
 };
 
 window.addEventListener("message", (e) => {
-  if (e.source !== window || !e.data || !("jamkey" in e.data)) return;
+  if (e.source !== window || !e.data) return;
+  if ("jamkeyNext" in e.data) { upNext = e.data.jamkeyNext; tellPhone(); }
+  if (!("jamkey" in e.data)) return;
   beat = e.data.jamkey;
+  tellPhone();
   shown = null;
   clearTimeout(timer);
   badge.hidden = true;
@@ -359,6 +388,7 @@ rec.addEventListener("click", async () => {
 });
 const turn = (value) => {
   on = value;
+  tellPhone(on ? {} : { gone: true });
   if (on) return play();
   clearTimeout(timer);
   badge.hidden = true;
@@ -366,9 +396,14 @@ const turn = (value) => {
 };
 // The settings sheet asks about this tab's video, and may say it's a beat after all.
 chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
+  if (msg.order) return void (on && obey(msg));
   if (msg.use) play(true);
   respond({ notBeat: on && !!beat && shown?.id === beat.id && shown.status === "notbeat" ? beat.title : null });
 });
-chrome.storage.onChanged.addListener((c) => c.on && turn(c.on.newValue));
+chrome.storage.onChanged.addListener((c) => {
+  if (c.on) turn(c.on.newValue);
+  if (c.phone) { phone = c.phone.newValue; tellPhone(); }
+});
+chrome.storage.local.get({ phone: false }).then((s) => { phone = s.phone; tellPhone(); });
 chrome.storage.local.get({ on: true }).then((s) => s.on && turn(true));
 window.postMessage({ jamkeyReady: true }, location.origin); // in case page.js spoke first
