@@ -1,12 +1,13 @@
 const $ = (s) => document.querySelector(s);
 const on = $("#on"), keep = $("#keep"), forget = $("#forget"), switches = [$("#tempo"), $("#jamBeats")], folders = document.querySelectorAll("[data-folder]");
 let recording = null; // when the recording started
+speak(document);
 
 // The switch is Chrome's. Everything else belongs to the helper, which runs while Ableton is open.
 async function ask(path, body = {}) {
   let answer;
   try {
-    const r = await fetch("http://127.0.0.1:47810" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await fetch("http://127.0.0.1:47810" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, lang }) });
     answer = await r.json();
   } catch {
     answer = null;
@@ -18,7 +19,7 @@ function show(answer) {
   const known = !!answer && "remembered" in answer;
   $("main").hidden = !known;
   $("#message").hidden = known || !answer;
-  $("#message").textContent = "Restart Ableton Live to finish updating jamkey.";
+  $("#message").textContent = t("Restart Ableton Live to finish updating jamkey.");
   offline = !answer;
   showLive();
   recording = answer?.recording ?? null;
@@ -28,7 +29,7 @@ function show(answer) {
     writeWithLink($("#problem"), answer.problem ?? "", (path) => ask("/open", { path }));
     keep.value = String(answer.keepDays);
     for (const s of switches) s.checked = answer[s.id];
-    $("#remembered").textContent = answer.remembered === 1 ? "1 beat" : `${answer.remembered} beats`;
+    $("#remembered").textContent = count(answer.remembered, "{n} beat", "{n} beats");
     forget.disabled = !answer.remembered;
     calm();
     for (const row of folders) row.querySelector(".path").textContent = answer[row.dataset.folder];
@@ -54,12 +55,12 @@ async function showLive() {
   const opening = !!live && !live.failed && Date.now() - live.at < 90000;
   $("#live").hidden = !offline;
   $("#live button").hidden = opening;
-  $("#liveTitle").textContent = opening ? "Opening Ableton…" : "jamkey needs Ableton";
+  $("#liveTitle").textContent = opening ? t("Opening Ableton…") : t("jamkey needs Ableton");
   $("#liveNote").textContent =
-    opening ? "The settings show up here when it's ready." :
-    live?.failed ? "It couldn't be opened from here. Open it yourself, or run install.sh again." :
-    live?.running ? "It's open, but jamkey isn't on in it. In Live, check Settings > Tempo & MIDI." :
-    "Open it to sync keys and change the settings.";
+    opening ? t("The settings show up here when it's ready.") :
+    live?.failed ? t("It couldn't be opened from here. Open it yourself, or run install.sh again.") :
+    live?.running ? t("It's open, but jamkey isn't on in it. In Live, check Settings > Tempo & MIDI.") :
+    t("Open it to sync keys and change the settings.");
 }
 $("#live button").addEventListener("click", async () => {
   $("#live button").hidden = true;
@@ -72,7 +73,9 @@ async function paint() {
   on.checked = (await chrome.storage.local.get({ on: true })).on;
   const key = (await chrome.commands.getAll()).find((c) => c.name === "toggle")?.shortcut;
   $("header img").src = `icons/${on.checked ? "on" : "off"}-128.png`;
-  $("#state").textContent = on.checked && recording ? "Turning off stops the recording" : (on.checked ? "On" : "Off") + (key ? ` · ${key} to switch` : "");
+  $("#state").textContent = on.checked && recording ? t("Turning off stops the recording") :
+    key ? on.checked ? t("On · {keys} to switch", { keys: key }) : t("Off · {keys} to switch", { keys: key }) :
+    on.checked ? t("jamkey is on") : t("jamkey is off");
 }
 
 on.addEventListener("change", async () => {
@@ -88,25 +91,26 @@ async function askTab(msg = {}) {
   $("#video .title").textContent = answer?.notBeat ?? "";
 }
 $("#video button").addEventListener("click", () => askTab({ use: true }));
-const stop = $("#recording button"), stopLabel = $("#recording span");
+const stop = $("#recording button"), sayStop = say($("#recording span"), () => (stop.disabled ? t("Saving…") : t("Stop")));
 stop.addEventListener("click", async () => {
   stop.disabled = true;
-  stopLabel.textContent = "Saving…";
+  sayStop();
   await chrome.runtime.sendMessage({ path: "/record", body: { on: false } });
   await ask("/settings");
   stop.disabled = false;
-  stopLabel.textContent = "Stop";
+  sayStop();
 });
 askTab();
 $("#browse").addEventListener("click", () => chrome.runtime.sendMessage({ path: "/browse" }).then(() => close()));
 keep.addEventListener("change", () => ask("/settings", { keepDays: JSON.parse(keep.value) }));
 for (const s of switches) s.addEventListener("change", () => ask("/settings", { [s.id]: s.checked }));
 // Keys picked by hand can't be found again, so ask twice.
-const calm = () => { forget.className = ""; forget.textContent = "Forget all"; };
+const sayForget = say(forget, () => (forget.className ? t("Sure? Forget all") : t("Forget all")));
+const calm = () => { forget.className = ""; sayForget(); };
 forget.addEventListener("click", () => {
   if (forget.className) return ask("/forget");
   forget.className = "sure";
-  forget.textContent = "Sure? Forget all";
+  sayForget();
 });
 forget.addEventListener("blur", calm);
 for (const row of folders) {
@@ -114,8 +118,13 @@ for (const row of folders) {
   row.querySelector(".path").addEventListener("click", (e) => { e.preventDefault(); ask("/open", { which }); });
   // The dialog closes this sheet, so the service worker waits for the answer and opens it again.
   row.querySelector(".change").addEventListener("click", () => chrome.runtime.sendMessage({ path: "/folder", body: { which } }));
-  row.querySelector(".change").ariaLabel = `Change the ${which} folder`;
+  say(row.querySelector(".change"), () => (which === "jams" ? t("Change the folder for your jams") : which === "projects" ? t("Change the folder for Ableton projects") : t("Change the folder for downloaded beats")), "ariaLabel");
 }
-paint();
-ask("/settings");
+// Yours, or Chrome's until you choose. Every tab follows.
+const languages = document.querySelectorAll("#language button");
+const showLanguage = () => { for (const b of languages) b.ariaPressed = String(b.lang === lang); };
+for (const b of languages) b.addEventListener("click", () => chrome.storage.local.set({ lang: b.lang }));
+onLanguage(() => { showLanguage(); ask("/settings"); }); // the helper's messages too
+showLanguage();
+languageReady.finally(() => { paint(); ask("/settings"); });
 addEventListener("focus", () => ask("/settings"));

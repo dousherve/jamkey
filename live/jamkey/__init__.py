@@ -4,6 +4,7 @@ It also arms the singer's track, and fills the projects that jamkey makes from a
 """
 import json
 import os
+import re
 import socket
 import subprocess
 import traceback
@@ -16,6 +17,34 @@ HOME = os.path.expanduser("~/Library/Application Support/jamkey")
 # Order of the first entries in the Scale menu of AutoTune and AutoTune Advanced.
 SCALES = {"chromatic": 0, "major": 1, "minor": 2}
 NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+# What Live shows. The language comes with each request, and with each project. Live's log stays in English.
+FRENCH = {
+    "jamkey could not start: {why}": "jamkey n'a pas pu démarrer : {why}",
+    "jamkey: {key} on {count} voice": "jamkey : {key} sur {count} voix",
+    "jamkey: {key} on {count} voices": "jamkey : {key} sur {count} voix",
+    "Chromatic": "Chromatique",
+    "{note} Major": "{note} majeur",
+    "{note} Minor": "{note} mineur",
+    "jamkey is adding the beat and the voices...": "jamkey ajoute la prod et les voix…",
+    "jamkey: {title}, {count} clips. Save the set to keep it.": "jamkey : {title}, {count} clips. Enregistre le set pour le garder.",
+    "jamkey couldn't finish this project. The audio is in its Samples folder.": "jamkey n'a pas pu finir ce projet. L'audio est dans son dossier Samples.",
+    "Take {number}": "Prise {number}",
+}
+
+
+def say(language, words, **values):
+    if language == "fr":
+        words = re.sub(r" (?=[?!:;»])|(?<=«) ", "\u00a0", FRENCH[words])
+    return words.format(**values)
+
+
+def mac_language():
+    """For what nobody asked for."""
+    try:
+        first = subprocess.run(["/usr/bin/defaults", "read", "-g", "AppleLanguages"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        first = ""
+    return "fr" if re.match(r'\(\s*"?fr\b', first) else "en"
 
 
 def create_instance(c_instance):
@@ -70,7 +99,7 @@ class jamkey(ControlSurface):
             self.log_message("jamkey ready, helper pid %s" % self._helper.pid)
         except Exception as e:
             self.log_message("jamkey could not start: %r" % e)
-            self.show_message("jamkey could not start: %s" % e)
+            self.show_message(say(mac_language(), "jamkey could not start: {why}", why=e))
 
     def update_display(self):
         super().update_display()
@@ -85,7 +114,7 @@ class jamkey(ControlSurface):
             except Exception:
                 self._filling = None
                 self.log_message("jamkey couldn't fill the project: " + traceback.format_exc())
-                self.show_message("jamkey couldn't finish this project. The audio is in its Samples folder.")
+                self.show_message(say(self._project_language(), "jamkey couldn't finish this project. The audio is in its Samples folder."))
         while self._socket:
             try:
                 data, sender = self._socket.recvfrom(1024)
@@ -107,7 +136,7 @@ class jamkey(ControlSurface):
                     self.log_message("jamkey set the tempo to %s" % request["tempo"])
                     answer = {"tempo": self.song().tempo}
                 else:
-                    answer = {"voices": self._set_key(request["root"], request["mode"])}
+                    answer = {"voices": self._set_key(request["root"], request["mode"], request.get("lang"))}
                 self._socket.sendto(json.dumps(answer).encode(), sender)
             except Exception as e:
                 self.log_message("jamkey error: %r" % e)
@@ -128,6 +157,9 @@ class jamkey(ControlSurface):
         except (OSError, ValueError, KeyError):
             return None
 
+    def _project_language(self):
+        return (self._project() or {}).get("lang") or mac_language()  # an older jamkey made it
+
     def _fill(self):
         """Add the beat and the voices to a project made by jamkey. One step at a time: Live needs a moment after each."""
         plan, song = self._project(), self.song()
@@ -136,11 +168,12 @@ class jamkey(ControlSurface):
         folder = os.path.dirname(song.file_path)
         if os.path.basename(song.file_path) != plan["set"] or os.path.getsize(song.file_path) != plan["size"] or any(t.arrangement_clips for t in song.tracks if t.has_audio_input):
             return  # saved since: it's the user's now
-        self.show_message("jamkey is adding the beat and the voices...")
+        language = self._project_language()
+        self.show_message(say(language, "jamkey is adding the beat and the voices..."))
         song.tempo = tempo = float(plan["bpm"] or 120)
         for _ in range(50):  # plug-ins may still be loading
             key = plan["key"]
-            if self._set_key(key and key["root"], key["mode"] if key else "chromatic"):
+            if self._set_key(key and key["root"], key["mode"] if key else "chromatic", language):
                 break
             yield
         voices = {t.name: t for t in self._voices()}
@@ -161,7 +194,7 @@ class jamkey(ControlSurface):
             # Live first guesses a tempo and a length. Set it right further away, where it can't cut other clips.
             clip = track.create_audio_clip(path, far)
             clip.warping = False
-            clip.name = "Take %d" % c["take"]
+            clip.name = say(language, "Take {number}", number=c["take"])
             yield
             yield
             track.duplicate_clip_to_arrangement(clip, at)
@@ -171,19 +204,19 @@ class jamkey(ControlSurface):
                 lane = lanes.get((track.name, c["take"]))
                 if not lane:
                     lane = lanes[track.name, c["take"]] = track.create_take_lane()
-                    lane.name = "Take %d" % c["take"]
+                    lane.name = say(language, "Take {number}", number=c["take"])
                 clip = lane.create_audio_clip(path, at)
                 clip.warping = False
-                clip.name = "Take %d" % c["take"]
+                clip.name = say(language, "Take {number}", number=c["take"])
             yield
         song.current_song_time = 0.0
         view = Live.Application.get_application().view
         view.show_view("Arranger")
         view.focus_view("Arranger")
-        self.show_message("jamkey: %s, %d clips. Save the set to keep it." % (plan["title"], len(plan["clips"]) + 1))
+        self.show_message(say(language, "jamkey: {title}, {count} clips. Save the set to keep it.", title=plan["title"], count=len(plan["clips"]) + 1))
         self.log_message("jamkey filled %s" % song.file_path)
 
-    def _set_key(self, root, mode):
+    def _set_key(self, root, mode, language=None):
         song, voices = self.song(), 0
         for track in list(song.tracks) + list(song.return_tracks):
             for device in all_devices(track.devices):
@@ -196,11 +229,11 @@ class jamkey(ControlSurface):
                 if root is not None:
                     done = set_menu(params["Key"], NAMES[root], root) and done
                 voices += bool(done)
-        label = "Chromatic" if root is None else "%s %s" % (NAMES[root], mode.capitalize())
+        key = lambda language: say(language, "Chromatic" if root is None else "{note} Minor" if mode == "minor" else "{note} Major", note=root is not None and NAMES[root])
         if root is not None:
             song.root_note, song.scale_name = root, mode.capitalize()
-        self.show_message("jamkey: %s on %d voice%s" % (label, voices, "" if voices == 1 else "s"))
-        self.log_message("jamkey set %s on %d" % (label, voices))
+        self.show_message(say(language, "jamkey: {key} on {count} voice" if voices == 1 else "jamkey: {key} on {count} voices", key=key(language), count=voices))
+        self.log_message("jamkey set %s on %d" % (key("en"), voices))
         return voices
 
     def disconnect(self):

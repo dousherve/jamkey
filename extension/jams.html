@@ -23,7 +23,7 @@
   .pick { display: flex; border-radius: 8px; background: var(--press) }
   .pick button[aria-pressed="true"] { background: var(--text); color: var(--page) }
   .soft { color: var(--soft); font-size: 13px }
-  .search { flex: 1 1 200px; width: auto; min-width: 160px; height: 32px; margin: 0; padding: 0 10px; border-radius: 8px; background: var(--card); field-sizing: fixed }
+  .search { flex: 1 1 200px; width: auto; min-width: 160px; height: 32px; margin: 0; padding: 0 10px; border-radius: 8px; background: var(--card); field-sizing: fixed; text-overflow: ellipsis }
   .language { display: flex; align-items: center; gap: 8px; position: relative }
   .language::after { content: ""; position: absolute; right: 13px; top: 11px; width: 6px; height: 6px; border: solid; border-width: 0 1.5px 1.5px 0; rotate: 45deg; pointer-events: none }
   select { appearance: none; height: 32px; padding: 0 30px 0 12px; border: 0; border-radius: 8px; background: var(--press); color: var(--text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer }
@@ -34,7 +34,7 @@
   #message p:last-of-type:has(+ [hidden]) { margin: 0 }
   .jam { margin-bottom: 40px }
   .jam > header { margin-bottom: 12px }
-  .jam > header > div { flex: 1; min-width: 0 }
+  .jam > header > div { flex: 1 1 220px; min-width: 0 }
   input { width: 100%; padding: 2px 6px; margin-left: -6px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; field-sizing: content; min-width: 180px; max-width: 100% }
   input:hover { background: var(--card) }
   input:focus { background: var(--card); outline: 2px solid var(--green) }
@@ -102,6 +102,7 @@
   <p class="soft saved" role="status" hidden></p>
   <p class="problem" role="alert" hidden></p>
 </article></template>
+<script src="lang.js"></script>
 <script src="shared.js"></script>
 <script src="jams.js"></script>
 </html>

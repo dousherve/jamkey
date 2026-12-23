@@ -7,11 +7,11 @@
     --soft: light-dark(#5c636b, #a3abb3); --line: light-dark(#e2e5e8, #363a3e); --press: light-dark(#e4e7ea, #373b40); --green: light-dark(#1fae86, #35d0a5); --red: light-dark(#d0002a, #ff6b81) }
   * { box-sizing: border-box }
   [hidden] { display: none !important }
-  body { width: 340px; margin: 0; padding: 16px 16px 12px; background: var(--page); color: var(--text); font: 13px/18px system-ui, sans-serif }
+  body { width: 340px; margin: 0; padding: 16px 16px 10px; background: var(--page); color: var(--text); font: 13px/18px system-ui, sans-serif }
   header { display: flex; align-items: center; gap: 12px }
   header img { width: 36px; height: 36px; border-radius: 9px }
   h1 { margin: 0; font-size: 16px; line-height: 20px; font-weight: 600 }
-  h2 { margin: 13px 0 6px; font-size: 13px; font-weight: 600 }
+  h2 { margin: 11px 0 6px; font-size: 13px; font-weight: 600 }
   p { margin: 0; color: var(--soft); font-size: 12px; line-height: 16px }
   header div { flex: 1 }
   .switch { appearance: none; position: relative; flex: none; width: 44px; height: 26px; margin: 0; border-radius: 13px; background: light-dark(#c3c8cd, #53595f); cursor: pointer; transition: background .15s }
@@ -42,6 +42,10 @@
   #browse:enabled:hover { background: var(--press) }
   #browse:focus-visible { outline-offset: -2px }
   #browse svg { margin-right: 4px; color: var(--soft) }
+  .pick { display: flex; padding: 2px; border-radius: 9px; background: var(--press) }
+  .pick button { height: 24px; border-radius: 7px; background: none; font-size: 12px }
+  .pick button[aria-pressed="true"], .pick button[aria-pressed="true"]:hover { background: var(--page); box-shadow: 0 1px 2px rgb(0 0 0 / .2) }
+  #language { min-height: 0; padding: 0; margin-top: 10px }
   .off { opacity: .45 }
   .now { margin-top: 12px }
   #recording { background: color-mix(in srgb, #ff0033 14%, var(--page)); font-size: 14px; font-weight: 600 }
@@ -101,6 +105,8 @@
     <div class="row" data-folder="beats"><div>Keep in<a class="path" href="#" title="Open in the Finder"></a></div><button class="change">Change</button></div>
   </div>
 </main>
+<div class="row" id="language"><div>Language</div><div class="pick" role="group" aria-label="Language" translate="no"><button lang="en">English</button><button lang="fr">Français</button></div></div>
+<script src="lang.js"></script>
 <script src="shared.js"></script>
 <script src="popup.js"></script>
 </html>
