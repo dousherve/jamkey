@@ -88,7 +88,7 @@ You're at the mic, the Mac isn't. A page on your phone has the buttons you need:
 
 Several phones can use it at the same time: each one scans the code, which stays there. **Disconnect** cuts them all off, and makes a new code.
 
-- **On the Home Screen:** with the page open in Safari, tap Share, then **Add to Home Screen**. jamkey then opens full screen, like an app, while Live is open. If you click **Disconnect** on the Mac, scan the new code, add the page again, and remove the old icon.
+- **On the Home Screen:** with the page open in Safari, tap Share, then **Add to Home Screen**. jamkey then opens full screen, like an app, while Live is open. If you click **Disconnect** on the Mac, scan the new code, add the page again, and remove the old icon. If the page has a gap when you turn the phone, the icon is an old one: delete it and add it again.
 - **Record:** one tap starts it. To stop, hold the red button for a moment, so a stray tap can't cut a jam in two.
 - **Position:** slide the bar above the buttons to go somewhere else in the beat. It jumps when you let go.
 - **Volume:** slide to set the volume of the YouTube video, the same as YouTube's own. The speaker mutes it, and brings it back. On both bars, a tap alone does nothing.
