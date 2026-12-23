@@ -11,6 +11,7 @@ import beatfiles
 import jamlog
 import library
 import settings
+from lang import say
 
 
 def folder():
@@ -20,7 +21,7 @@ def folder():
 def find(name):
     path = folder() / name
     if Path(name).name != name or not path.is_file():
-        raise library.Missing("This file isn't there any more")
+        raise library.Missing(say("This file isn't there any more"))
     return path
 
 
@@ -41,7 +42,7 @@ def make(jam, video, start=None, end=None):
             rate = f.getframerate()
         x = np.memmap(wav, "<i2", "r+", offset=44).reshape(-1, 2)
         if not len(x):
-            raise library.Missing("There's nothing to hear there")
+            raise library.Missing(say("There's nothing to hear there"))
         # Loud enough to be heard on a phone, and a soft end.
         gain = min(0.89 * 32767 / max(1, int(x.max()), -int(x.min())), 4)
         for i in range(0, len(x), rate * 60):

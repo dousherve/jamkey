@@ -1,3 +1,5 @@
+importScripts("lang.js");
+
 // Web pages can't reach the helper, so the badge asks through here.
 const PATHS = new Set(["/play", "/beat", "/choose", "/stop", "/position", "/record", "/status", "/singer", "/star", "/open"]);
 
@@ -7,7 +9,7 @@ const ask = async (path, body = {}) => {
     const r = await fetch("http://127.0.0.1:47810" + path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, lang: await language() }),
     });
     answer = await r.json();
     chrome.storage.session.remove("live");
@@ -79,7 +81,7 @@ const isOn = async () => (await chrome.storage.local.get({ on: true })).on;
 const paint = (on) => {
   const name = on ? "on" : "off";
   chrome.action.setIcon({ path: Object.fromEntries([16, 32, 48, 128].map((s) => [s, `icons/${name}-${s}.png`])) });
-  chrome.action.setTitle({ title: on ? "jamkey is on" : "jamkey is off" });
+  chrome.action.setTitle({ title: on ? t("jamkey is on") : t("jamkey is off") });
 };
 chrome.commands.onCommand.addListener(async () => chrome.storage.local.set({ on: !(await isOn()) }));
 chrome.storage.onChanged.addListener(({ on }) => {
@@ -88,5 +90,6 @@ chrome.storage.onChanged.addListener(({ on }) => {
   if (!on.newValue) ask("/record", { on: false }); // the pill is gone, and its stop button with it
 });
 chrome.runtime.onStartup.addListener(() => {}); // Chrome forgets the icon when it quits: wake up and paint it again
-isOn().then(paint);
+languageReady.then(isOn).then(paint);
+onLanguage(() => isOn().then(paint));
 ask("/status");
