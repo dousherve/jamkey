@@ -35,6 +35,11 @@ FRENCH = {
     "There's no template in Ableton's User Library > Templates": "Il n'y a pas de template dans User Library > Templates, dans Ableton",
     "The beat couldn't be downloaded from YouTube. Try again in a moment.": "Impossible de télécharger la prod depuis YouTube. Réessaie dans un instant.",
     "Ableton couldn't open the project. It's in {folder}": "Ableton n'a pas pu ouvrir le projet. Il est dans {folder}",
+    # A beat and its project, straight from YouTube
+    "Play this beat on YouTube first": "Lance d'abord cette prod sur YouTube",
+    "Another project is being made. Try again in a moment.": "Un autre projet est en cours de création. Réessaie dans un instant.",
+    "The disk is full. Make some room, then try again.": "Le disque est plein. Fais de la place, puis réessaie.",
+    "The beat couldn't be read. Details are in helper.log.": "Impossible de lire la prod. Les détails sont dans helper.log.",
     # The phone page
     "Open YouTube in Chrome on the Mac first": "Ouvre d'abord YouTube dans Chrome sur le Mac",
     "Couldn't open port {port} for phones": "Impossible d'ouvrir le port {port} pour les téléphones",

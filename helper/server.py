@@ -38,8 +38,11 @@ os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH"
 lock = threading.RLock()
 beats = {}
 current = None
-job = None  # (video id, process) of the analysis under way
+jobs = {}  # the analyses under way: {video id: process}
+making = None  # the project being made with just a beat, or the last one: {id, state, folder, problem, until}
+downloads = {}  # the beats being downloaded for the user, or that couldn't be: {video id: {state, problem, until}}
 speaking = "en"  # the language of whoever played or chose last, for what Live says about the key
+NOT_PLAYED = lang.say("Play this beat on YouTube first")
 tempo = None  # (video id, BPM) last sent to Live: a tempo changed by hand stays until the next beat
 
 
@@ -129,7 +132,7 @@ def record(on):
 
 def view(video):
     b = beats.get(video) or {"status": "unknown"}
-    return {**b, "id": video, "current": video == current}
+    return {**b, "id": video, "current": video == current, "making": project_state(video), "download": download_state(video), "made": project.made_alone(video) is not None}
 
 
 def apply(video):
@@ -142,22 +145,21 @@ def apply(video):
             note_beat(video)
 
 
-def stop_job():
-    global job
-    if job:
+def stop_job(video):
+    if p := jobs.pop(video, None):
         try:
-            os.killpg(job[1].pid, signal.SIGTERM)
+            os.killpg(p.pid, signal.SIGTERM)
         except OSError:
             pass
-        job = None
 
 
-def leave():
-    """Stop working on the current beat."""
+def leave(forget=False):
+    """Stop working on the current beat, unless its project waits for the key."""
     global current
-    stop_job()
-    if beats.get(current, {}).get("status") == "listening":
-        beats[current]["status"] = "skipped"
+    if forget or (project_state(current) or {}).get("state") != "making":
+        stop_job(current)
+        if beats.get(current, {}).get("status") == "listening":
+            beats[current]["status"] = "skipped"
     if beats.get(current, {}).get("forgotten"):
         del beats[current]
     current = None
@@ -165,17 +167,19 @@ def leave():
 
 def run(video, b, *cmd):
     """Run one step of an analysis; returns stdout, or None if it failed or the beat was skipped."""
-    global job
     with lock:
         if b["status"] != "listening":
             return None
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
-        job = (video, p)
+        jobs[video] = p
     try:
         out, err = p.communicate(timeout=90)
     except subprocess.TimeoutExpired:
         os.killpg(p.pid, signal.SIGKILL)
         out, err = p.communicate()
+    with lock:
+        if jobs.get(video) is p:
+            del jobs[video]
     if p.returncode:
         if b["status"] == "listening":  # not just skipped
             print(video, cmd[0], "failed:", err.strip()[-300:], file=sys.stderr, flush=True)
@@ -257,7 +261,7 @@ def forget(video):
     """Forget one beat's key, to find it again."""
     with lock:
         if video == current:
-            leave()
+            leave(forget=True)
         beats.pop(video, None)
         save_cache()
 
@@ -270,6 +274,97 @@ def forget_all():
         if current in remembered():
             beats[current]["forgotten"] = True
         save_cache()
+
+
+def make_project(video, language, again=False):
+    """Make a project with just this beat, or open the one made before. Returns at once: project_state() tells the rest."""
+    global making
+    with lock:
+        b = beats.get(video)
+        if not b:
+            raise project.Problem(NOT_PLAYED)
+        if making and still(making)["state"] in ("making", "opening"):
+            if making["id"] == video:
+                return
+            raise project.Problem(lang.say("Another project is being made. Try again in a moment."))
+        making = {"id": video, "state": "making"}
+    threading.Thread(target=build, args=(making, b, language, again), daemon=True).start()
+
+
+def build(mine, b, language, again):
+    video = mine["id"]
+
+    def about():
+        while (now := beats.get(video, b))["status"] == "listening":
+            time.sleep(0.2)
+        return now
+    try:
+        path = None if again else project.made_alone(video)
+        if not path:
+            path, mine["problem"] = project.make_alone(video, b["title"], about, language)
+        mine["folder"] = settings.nice(path.parent)
+        if jam.status()["recording"]:  # another set would cut AutoTune in the middle of a take
+            mine["state"] = "made"
+            return
+        mine["state"] = "opening"
+        project.open_set(path)  # Live starts another helper with it. If you cancel in Live, this one stays:
+        mine.update(until=time.monotonic() + 20, then="made")
+    except project.Problem as e:
+        fail(mine, e.args[0])
+    except Exception as e:
+        fail(mine, project.trouble(e, "projects"))
+
+
+def fail(mine, problem):
+    mine.update(state="failed", problem=problem, until=time.monotonic() + 30, then=None)
+
+
+def still(mine):
+    """Where a project or a download is now. A state may last only until some time, then become another one, or None."""
+    over = time.monotonic() > mine.get("until", math.inf)
+    return {**{k: mine[k] for k in ("folder", "problem") if mine.get(k)}, "state": mine["then"] if over else mine["state"]}
+
+
+def project_state(video):
+    """None, or {"state": "making", "opening", "made" (but not open) or "failed", "folder", "problem"}. It may be open and still have a problem: its beat isn't in the user's folder."""
+    mine = making
+    if mine and mine["id"] == video and (now := still(mine))["state"]:
+        return now
+
+
+def download_beat(video, language):
+    """Put this beat in the user's folder, for good. Returns at once: download_state() tells the rest."""
+    with lock:
+        b = beats.get(video)
+        if not b:
+            raise project.Problem(NOT_PLAYED)
+        if (download_state(video) or {}).get("state") in ("downloading", "saved"):
+            return
+        mine = downloads[video] = {"state": "downloading"}
+    threading.Thread(target=fetch, args=(mine, video, b["title"]), daemon=True).start()
+
+
+def fetch(mine, video, title):
+    try:
+        with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
+            _, wrong = project.get_beat(video, title, tmp)
+    except project.Problem as e:
+        wrong = e.args[0]
+    except Exception as e:
+        wrong = project.trouble(e, "beats")
+    if wrong:
+        fail(mine, wrong)
+    else:
+        del downloads[video]  # it's on the disk now
+
+
+def download_state(video):
+    """None, or {"state": "downloading", "saved" (for good) or "failed", "folder", "problem"}"""
+    mine = downloads.get(video)
+    if mine and (now := still(mine))["state"]:
+        return now
+    path = beatfiles.saved(video)
+    return {"state": "saved", "folder": settings.nice(Path(path).parent)} if path else None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -340,6 +435,10 @@ class Handler(BaseHTTPRequestHandler):
                 play(video, title, description, str(body.get("author") or ""))
             elif self.path == "/choose":
                 pick(video, body)
+            elif self.path == "/make":
+                make_project(video, self.language, again=body.get("again") is True)
+            elif self.path == "/download":
+                download_beat(video, self.language)
             elif self.path == "/position":  # where the beat is, for the jam's log
                 numbers = [float(body[k]) for k in ("at", "t", "rate")]
                 if not all(math.isfinite(n) and n >= 0 for n in numbers) or abs(numbers[0] / 1000 - time.time()) > 60:
@@ -420,7 +519,8 @@ def quit_with_parent():
 
 
 def leave_all():
-    stop_job()
+    for video in list(jobs):
+        stop_job(video)
     settings.close()
     os._exit(0)
 
