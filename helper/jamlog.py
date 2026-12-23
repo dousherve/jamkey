@@ -1,7 +1,8 @@
 """The log of a jam: which beat was playing, where in the beat, in which key, and who was armed in Live.
 
 log.jsonl holds one event per line, each with the clock time it happened ("wall"):
-  start, files, clock (wall time of a sample), beat (key, BPM), pos (position in the beat), armed (tracks), stop
+  start, files, clock (wall time of a sample), beat (key, BPM), pos (position in the beat), armed (tracks), stop,
+  audio (a beat was saved: its file)
 """
 import json
 import time
@@ -56,7 +57,7 @@ def beats(folder):
     if not any(e["event"] == "start" for e in events) or not any(e["event"] == "clock" for e in events):
         return []
     seconds = timeline(events)
-    end = max(e["wall"] for e in events)
+    end = max(e["wall"] for e in events if e["event"] != "audio")  # beats may be saved after the end
     known, spans = {}, []
     span = None
 

@@ -1,4 +1,4 @@
-"""The user's settings, changed from the extension: where jams and beats go, and how long beats are kept."""
+"""The user's settings, changed from the extension: where jams and beats go, how long beats are kept, and more."""
 import json
 import os
 import signal
@@ -11,7 +11,11 @@ from pathlib import Path
 FILE = Path(os.environ.get("JAMKEY_SETTINGS", Path(__file__).resolve().parent.parent / "settings.json"))
 JAMS = os.environ.get("JAMKEY_JAMS", "~/Music/jamkey")
 FOLDERS = {"jams": JAMS, "beats": os.environ.get("JAMKEY_BEATS", JAMS + "/beats")}
-KEEP = (0, 7, 30, 90, None)  # days to keep a downloaded beat: 0 = delete it once it's analysed, None = forever
+OPTIONS = {  # the possible values, the default first
+    "keepDays": (0, 7, 30, 90, None),  # days to keep a beat downloaded to find its key: 0 = delete it at once, None = forever
+    "tempo": (False, True),  # set Live's tempo to the beat's
+    "jamBeats": (True, False),  # save the beats you record over with the jam
+}
 # Chrome can't tell an extension where a folder is, so the Mac asks. Floating, or it could open behind Chrome.
 PANEL = """
 ObjC.import("AppKit");
@@ -56,9 +60,13 @@ def folder(which):
     return Path(saved if isinstance(saved, str) and saved else FOLDERS[which]).expanduser()
 
 
-def keep_days():
-    days = load().get("keepDays", 0)
-    return days if days in KEEP else 0
+def allowed(name, value):
+    return any(value == v and type(value) is type(v) for v in OPTIONS[name])  # 0 isn't False
+
+
+def option(name):
+    value = load().get(name, OPTIONS[name][0])
+    return value if allowed(name, value) else OPTIONS[name][0]
 
 
 def nice(path):
@@ -72,7 +80,7 @@ def nice(path):
 
 def view():
     with lock:
-        return {"jams": nice(folder("jams")), "beats": nice(folder("beats")), "keepDays": keep_days(),
+        return {"jams": nice(folder("jams")), "beats": nice(folder("beats")), **{name: option(name) for name in OPTIONS},
                 "choosing": panel is not None, "problem": problem}
 
 

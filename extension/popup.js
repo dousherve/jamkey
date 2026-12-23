@@ -1,5 +1,5 @@
 const $ = (s) => document.querySelector(s);
-const on = $("#on"), keep = $("#keep"), folders = document.querySelectorAll("[data-folder]");
+const on = $("#on"), keep = $("#keep"), forget = $("#forget"), switches = [$("#tempo"), $("#jamBeats")], folders = document.querySelectorAll("[data-folder]");
 let recording = false;
 
 // The switch is Chrome's. Everything else belongs to the helper, which runs while Ableton is open.
@@ -15,15 +15,20 @@ async function ask(path, body = {}) {
 }
 
 function show(answer) {
-  const known = !!answer && "keepDays" in answer;
+  const known = !!answer && "remembered" in answer;
   $("main").hidden = !known;
   $("#message").hidden = known;
   $("#message").textContent = answer ? "Restart Ableton Live to finish updating jamkey." : "Open Ableton Live to change the other settings.";
+  recording = !!answer?.recording;
+  $("#recording").hidden = !recording;
   if (known) {
-    recording = !!answer.recording;
     $("#problem").hidden = !answer.problem;
     $("#problem").textContent = answer.problem ?? "";
     keep.value = String(answer.keepDays);
+    for (const s of switches) s.checked = answer[s.id];
+    $("#remembered").textContent = answer.remembered === 1 ? "1 beat" : `${answer.remembered} beats`;
+    forget.disabled = !answer.remembered;
+    calm();
     for (const row of folders) row.querySelector(".path").textContent = answer[row.dataset.folder];
     // Nothing is kept: the folder doesn't matter for now.
     const beats = $("[data-folder=beats]");
@@ -41,11 +46,33 @@ async function paint() {
 }
 
 on.addEventListener("change", async () => {
-  if (!on.checked) recording = false;
+  if (!on.checked) { recording = false; $("#recording").hidden = true; }
   await chrome.storage.local.set({ on: on.checked });
 });
 chrome.storage.onChanged.addListener(paint);
+// A video that isn't a beat shows no badge, so it's here that you can use it anyway, or stop a recording.
+async function askTab(msg = {}) {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const answer = await chrome.tabs.sendMessage(tab.id, msg).catch(() => null); // not YouTube
+  $("#video").hidden = !answer?.notBeat || !!msg.use;
+  $("#video .title").textContent = answer?.notBeat ?? "";
+}
+$("#video button").addEventListener("click", () => askTab({ use: true }));
+$("#recording button").addEventListener("click", async () => {
+  await chrome.runtime.sendMessage({ path: "/record", body: { on: false } });
+  ask("/settings");
+});
+askTab();
 keep.addEventListener("change", () => ask("/settings", { keepDays: JSON.parse(keep.value) }));
+for (const s of switches) s.addEventListener("change", () => ask("/settings", { [s.id]: s.checked }));
+// Keys picked by hand can't be found again, so ask twice.
+const calm = () => { forget.className = ""; forget.textContent = "Forget all"; };
+forget.addEventListener("click", () => {
+  if (forget.className) return ask("/forget");
+  forget.className = "sure";
+  forget.textContent = "Sure? Forget all";
+});
+forget.addEventListener("blur", calm);
 for (const row of folders) {
   const which = row.dataset.folder;
   row.querySelector(".show").addEventListener("click", () => ask("/open", { which }));

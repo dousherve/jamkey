@@ -58,13 +58,14 @@ root.innerHTML = `
   <span><select aria-label="Key sent to AutoTune"></select><div class="note"></div></span>
   <span class="bpm"></span>
   <button class="next" title="Try the next likely key (Option+K)">Wrong key?</button>
-  <button class="use">Use this video</button>
+  <button class="retry">Try again</button>
   <button class="rec"><i></i><span></span></button>
 </div></div>`;
 const $ = (s) => root.querySelector(s);
-const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), use = $(".use"), rec = $(".rec");
+const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec");
 select.add(new Option("Chromatic", "chromatic"));
 for (const mode of ["minor", "major"]) NOTES.forEach((n, i) => select.add(new Option(`${n} ${mode === "minor" ? "Minor" : "Major"}`, `${mode}:${i}`)));
+select.append(document.createElement("hr"), new Option("Forget and find again", "again"));
 document.documentElement.append(host);
 
 // YouTube tries different colours on different people: copy the light of the buttons next door.
@@ -84,7 +85,7 @@ function place() {
   const from = row?.querySelector("#owner"), to = row?.querySelector("#top-level-buttons-computed");
   const box = row?.getBoundingClientRect(), left = from?.getBoundingClientRect().right, right = to?.getBoundingClientRect().left;
   const seen = right > left && box.top > 40 && box.bottom <= innerHeight && !document.fullscreenElement;
-  const now = [seen, right - left, right - box?.left, to?.getBoundingClientRect().top - box?.top, badge.className, bpm.textContent, note.textContent, select.value, next.hidden, use.hidden, rec.hidden, rec.textContent.length].join();
+  const now = [seen, right - left, right - box?.left, to?.getBoundingClientRect().top - box?.top, badge.className, bpm.textContent, note.textContent, select.value, next.hidden, retry.hidden, rec.hidden, rec.textContent.length].join();
   if (now === placed && host.isConnected) return;
   placed = now;
   if (seen) {
@@ -159,22 +160,22 @@ setInterval(tellPosition, 5000);
 
 function render(b) {
   shown = b;
+  if (b.status === "notbeat") return void (badge.hidden = true); // the settings sheet can still use it
   const ready = b.status === "ready", busy = b.status === "listening", inLive = b.voices > 0;
   badge.hidden = false;
   badge.classList.toggle("busy", busy);
   badge.style.setProperty("--dot", !b.voices ? "#7b818c" : ready ? "#35d0a5" : "#f0b43c");
   select.hidden = !["ready", "listening", "failed"].includes(b.status);
   select.value = value(b.key);
+  select.options[select.length - 1].disabled = !ready;
   bpm.textContent = b.bpm ? `${b.bpmGuess ? "~" : ""}${b.bpm} BPM` : "";
   next.hidden = !ready || !(b.options?.length > 1);
-  use.hidden = !["notbeat", "failed"].includes(b.status);
-  use.textContent = b.status === "failed" ? "Try again" : "Use this video";
+  retry.hidden = b.status !== "failed";
   rec.hidden = ["offline", "error"].includes(b.status);
   renderRecording();
   note.textContent =
     Date.now() < notice.until ? notice.text :
     b.status === "offline" ? "jamkey: open Ableton to sync the key" :
-    b.status === "notbeat" ? "Not a beat?" :
     b.status === "error" ? "jamkey: reload this page" :
     b.voices === null || b.voices === undefined ? "Ableton isn't answering" :
     !inLive ? "No AutoTune with Key and Scale in this set" :
@@ -200,9 +201,9 @@ async function ask(path, extra = {}) {
   else if (b.status === "offline" || (b.status === "ready" && !b.voices)) timer = setTimeout(play, 4000);
 }
 
-const play = (force = false) => {
+const play = (force = false, again = false) => {
   // Live may cover Chrome, but a playing beat is the one we hear.
-  if (beat && (document.visibilityState === "visible" || video()?.paused === false)) ask("/play", { title: beat.title, description: beat.description, force: force === true });
+  if (beat && (document.visibilityState === "visible" || video()?.paused === false)) ask("/play", { title: beat.title, description: beat.description, force: force === true, again });
 };
 const choose = (v) => {
   const [mode, i] = v.split(":");
@@ -216,6 +217,7 @@ const tryNext = () => {
 window.addEventListener("message", (e) => {
   if (e.source !== window || !e.data || !("jamkey" in e.data)) return;
   beat = e.data.jamkey;
+  shown = null;
   clearTimeout(timer);
   badge.hidden = true;
   play();
@@ -225,7 +227,11 @@ document.addEventListener("play", (e) => e.target.matches?.("#movie_player video
 document.addEventListener("keydown", (e) => {
   if (on && e.altKey && !e.shiftKey && e.code === "KeyK" && !e.metaKey && !e.ctrlKey) { e.preventDefault(); tryNext(); }
 });
-select.addEventListener("change", () => choose(select.value));
+select.addEventListener("change", () => {
+  if (select.value !== "again") return choose(select.value);
+  select.value = value(shown?.key);
+  play(true, true);
+});
 // After a click, give the keyboard back to YouTube: Space should pause the beat, not reopen this menu.
 select.addEventListener("mousedown", () => {
   select.classList.add("mouse");
@@ -240,7 +246,7 @@ select.addEventListener("mousedown", () => {
 select.addEventListener("blur", () => select.classList.remove("mouse"));
 badge.addEventListener("mousedown", (e) => e.target.closest("button") && e.preventDefault());
 next.addEventListener("click", tryNext);
-use.addEventListener("click", () => play(true));
+retry.addEventListener("click", () => play(true));
 rec.addEventListener("click", async () => {
   if (rec.disabled) return;
   rec.disabled = true;
@@ -259,6 +265,11 @@ const turn = (value) => {
   badge.hidden = true;
   if (beat) chrome.runtime.sendMessage({ path: "/stop", body: { id: beat.id } }).catch(() => {});
 };
+// The settings sheet asks about this tab's video, and may say it's a beat after all.
+chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
+  if (msg.use) play(true);
+  respond({ notBeat: on && !!beat && shown?.id === beat.id && shown.status === "notbeat" ? beat.title : null });
+});
 chrome.storage.onChanged.addListener((c) => c.on && turn(c.on.newValue));
 chrome.storage.local.get({ on: true }).then((s) => s.on && turn(true));
 window.postMessage({ jamkeyReady: true }, location.origin); // in case page.js spoke first

@@ -11,24 +11,30 @@
   header { display: flex; align-items: center; gap: 12px }
   header img { width: 36px; height: 36px; border-radius: 9px }
   h1 { margin: 0; font-size: 16px; line-height: 20px; font-weight: 600 }
-  h2 { margin: 20px 0 6px; font-size: 13px; font-weight: 600 }
+  h2 { margin: 14px 0 6px; font-size: 13px; font-weight: 600 }
   p { margin: 0; color: var(--soft); font-size: 12px; line-height: 16px }
   header div { flex: 1 }
   .switch { appearance: none; position: relative; flex: none; width: 44px; height: 26px; margin: 0; border-radius: 13px; background: light-dark(#c3c8cd, #53595f); cursor: pointer; transition: background .15s }
   .switch::before { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .3); transition: translate .15s }
   .switch:checked { background: var(--green) }
   .switch:checked::before { translate: 18px }
+  .row .switch { width: 36px; height: 22px; margin-right: 4px }
+  .row .switch::before { width: 16px; height: 16px }
+  .row .switch:checked::before { translate: 14px }
   .card { border-radius: 12px; background: var(--card) }
   .row { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 8px 8px 12px }
-  .row + .row { border-top: 1px solid var(--line) }
+  .row:not([hidden]) ~ .row { border-top: 1px solid var(--line) }
   .row > :first-child { flex: 1; min-width: 0 }
-  .path { color: var(--soft); font-size: 12px; line-height: 16px; overflow-wrap: anywhere }
+  .path, .sub { color: var(--soft); font-size: 12px; line-height: 16px; overflow-wrap: anywhere }
   button, select { height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--press); color: inherit; font: inherit; font-weight: 500; cursor: pointer }
   select { padding: 0 6px }
-  :is(button, select):hover { background: color-mix(in srgb, var(--press), currentColor 8%) }
+  button:disabled { opacity: .45; cursor: default }
+  :is(button, select):enabled:hover { background: color-mix(in srgb, var(--press), currentColor 8%) }
   :focus-visible { outline: 2px solid var(--green); outline-offset: 2px }
+  .sure, .sure:enabled:hover { background: var(--red); color: light-dark(#fff, #14171a) }
   .off { opacity: .45 }
-  .card + p { margin: 6px 12px 0 }
+  .now:has(.row:not([hidden])) { margin-top: 14px }
+  .title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
   #message { margin-top: 16px; padding: 10px 12px; border-radius: 12px; background: var(--card); color: var(--text) }
   #problem { margin-top: 12px; color: var(--red) }
   @media (prefers-reduced-motion: reduce) { .switch, .switch::before { transition: none } }
@@ -38,14 +44,24 @@
   <div><h1>jamkey</h1><p id="state"></p></div>
   <input type="checkbox" role="switch" class="switch" id="on" aria-label="jamkey">
 </header>
+<div class="card now">
+  <div class="row" id="video" hidden><div>Not detected as a beat<div class="sub title"></div></div><button>Use it</button></div>
+  <div class="row" id="recording" hidden><div>Recording this jam</div><button>Stop</button></div>
+</div>
 <p id="message" role="status" hidden></p>
 <main hidden>
   <p id="problem" role="alert" hidden></p>
+  <h2>Key and tempo</h2>
+  <div class="card">
+    <div class="row"><label for="tempo">Set Live's tempo<div class="sub">To the beat's BPM, even an estimate (~)</div></label><input type="checkbox" role="switch" class="switch" id="tempo"></div>
+    <div class="row"><div>Remembered keys<div class="sub" id="remembered"></div></div><button id="forget">Forget all</button></div>
+  </div>
   <h2>Jams</h2>
   <div class="card">
     <div class="row" data-folder="jams"><div>Save in<div class="path"></div></div><button class="show">Show</button><button class="change">Change</button></div>
+    <div class="row"><label for="jamBeats">Save the beats too<div class="sub">In the jam's folder, after 10 seconds</div></label><input type="checkbox" role="switch" class="switch" id="jamBeats"></div>
   </div>
-  <h2>Downloaded beats</h2>
+  <h2>Beats downloaded to find their key</h2>
   <div class="card">
     <div class="row"><label for="keep">Delete</label><select id="keep">
       <option value="0">Once the key is found</option>
@@ -56,7 +72,6 @@
     </select></div>
     <div class="row" data-folder="beats"><div>Keep in<div class="path"></div></div><button class="show">Show</button><button class="change">Change</button></div>
   </div>
-  <p>jamkey only downloads a beat when its key isn't written on YouTube.</p>
 </main>
 <script src="popup.js"></script>
 </html>

@@ -12,8 +12,8 @@ armed = ["LH"]
 class Rig:
     """A helper with its own ports, folders and Ableton."""
     def __init__(self, port, **env):
-        self.port, self.tmp = port, pathlib.Path(tempfile.mkdtemp())
-        self.env = {**os.environ, "JAMKEY_PORT": str(port), "JAMKEY_LIVE_PORT": str(port + 1), "JAMKEY_CACHE": str(self.tmp / "b.json"), "JAMKEY_JAMS": str(self.tmp / "jams"),
+        self.got = []; self.port, self.tmp = port, pathlib.Path(tempfile.mkdtemp())
+        self.env = {**os.environ, "JAMKEY_YT_DLP": str(ROOT / "tests/fake_yt_dlp.py"), "JAMKEY_PORT": str(port), "JAMKEY_LIVE_PORT": str(port + 1), "JAMKEY_CACHE": str(self.tmp / "b.json"), "JAMKEY_JAMS": str(self.tmp / "jams"),
                     "JAMKEY_STATE": str(self.tmp / "recording.json"), "JAMKEY_SETTINGS": str(self.tmp / "settings.json"), "JAMKEY_FAKE_CARD": str(ROOT / "tests/fake_card.py"), **env}
         (self.tmp / "jams").mkdir()
         self.live = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); self.live.bind(("127.0.0.1", port + 1))
@@ -22,7 +22,8 @@ class Rig:
     def answer(self):
         while True:
             d, a = self.live.recvfrom(1024)
-            self.live.sendto(json.dumps({"armed": armed} if "ask" in json.loads(d) else {"voices": 2}).encode(), a)
+            d = json.loads(d); self.got.append(d)
+            self.live.sendto(json.dumps({"armed": armed} if "ask" in d else d if "tempo" in d else {"voices": 2}).encode(), a)
 
     def helper(self):
         self.p = subprocess.Popen([sys.executable, str(ROOT / "helper/server.py")], env=self.env, stdout=subprocess.PIPE); self.p.stdout.readline(); return self
@@ -106,6 +107,41 @@ def test_old_jams_are_kept():
     r = Rig(47970); old = r.tmp / "jams" / "2026-01-01 20.00.00"; old.mkdir(); (old / "voice.wav").write_text("x"); (old / "log.jsonl").write_text("{}")
     os.utime(old / "log.jsonl", (time.time() - 400 * 86400,) * 2)
     r.helper(); r.post("/record", on=True); time.sleep(3); r.post("/record", on=False); assert (old / "voice.wav").exists() and len(r.jams()) == 2; r.p.terminate()
+
+def test_beats_saved_with_the_jam():
+    r = Rig(48100, JAMKEY_ENOUGH="2.5").helper(); log = r.tmp / "yt.log"; r.env["FAKE_YT_LOG"] = str(log); r.p.terminate(); r.p.wait(5); r.helper()
+    C, D = "c" * 11, "d" * 11; old = r.tmp / "jams/beats"; old.mkdir(); (old / f"Kept [{B}].m4a").write_text("kept earlier")
+    def open_beat(i): r.post("/play", id=i, title=f"{i[0]} type beat", description="100 / Am")
+    for i in (A, B, C, D): open_beat(i)
+    r.post("/record", on=True)
+    def over(i, seconds, start=0):
+        if i[0] != "e": open_beat(i)
+        r.pos(i, start); time.sleep(seconds); r.pos(i, start + seconds, False)
+    over(A, 1.5); over(C, 1.2); over(A, 1.5, 60); over("e" * 11, 3); over(B, 3)  # A in two parts, C only skipped through, E isn't a beat
+    open_beat(D); r.pos(D, 0); time.sleep(3); r.post("/record", on=False); r.p.terminate(); r.p.wait(5)  # Live closed at once: D comes next time
+    jam, = [j for j in r.jams() if j != old]; r.helper(); time.sleep(5)
+    files = {p.name: p.read_text() for p in (jam / "beats").iterdir()}
+    assert files == {f"a type beat [{A}].m4a": "audio", f"b type beat [{B}].m4a": "kept earlier", f"d type beat [{D}].m4a": "audio"}, files
+    assert {e["id"]: e["file"] for e in jamlog.read(jam) if e["event"] == "audio"} == {i: f"beats/{i[0]} type beat [{i}].m4a" for i in (A, B, D)}
+    assert jamlog.beats(jam)[-1]["spans"][-1]["end"] < 16 and sorted(log.read_text().split()) == [A, D], log.read_text()  # each once, B not at all
+    (jam / f"beats/a type beat [{A}].m4a").unlink(); r.post("/settings", jamBeats=False); r.p.terminate(); r.p.wait(5); r.helper()
+    r.post("/record", on=True); over(C, 3); r.post("/record", on=False); time.sleep(4); assert log.read_text().split().count(A) == 1 and C not in log.read_text(); r.p.terminate()
+
+def test_tempo_and_forgetting():
+    r = Rig(48110).helper(); tempos = lambda: [d["tempo"] for d in r.got if "tempo" in d]
+    beat = dict(id=A, title="Dark type beat", description="Key: F minor\n138 BPM"); other = dict(id=B, title="Sad type beat", description="90 / Am")
+    r.post("/play", **beat); assert tempos() == []  # off at first
+    assert r.post("/settings", tempo=True)["tempo"] is True and tempos() == [138]  # at once
+    r.post("/choose", id=A, root=1, mode="minor"); r.post("/play", **beat); assert tempos() == [138]  # changed by hand in Live? It stays.
+    r.post("/play", **other); r.post("/play", **beat); assert tempos() == [138, 90, 138]
+    r.post("/play", id="c" * 11, title="Type beat", description="Key: C minor"); assert tempos() == [138, 90, 138]  # no BPM: left alone
+    r.post("/settings", tempo=False); r.post("/play", **other); assert len(tempos()) == 3
+    s = r.post("/play", **beat); assert s["source"] == "you" and s["key"]["root"] == 1 and r.post("/settings")["remembered"] == 3
+    s = r.post("/play", **beat, again=True); assert s["source"] == "description" and s["key"]["root"] == 5 and s["voices"] == 2 and r.got[-1] == {"root": 5, "mode": "minor"}, s
+    r.post("/choose", id=A, root=1, mode="minor"); r.post("/choose", id=B, root=2, mode="minor"); saved = lambda: json.loads((r.tmp / "b.json").read_text())
+    assert r.post("/forget")["remembered"] == 0 and saved() == {} and r.post("/beat", id=A)["key"]["root"] == 1  # still playing
+    assert r.post("/play", **other)["key"]["root"] == 9 and r.post("/play", **beat)["key"]["root"] == 5 and set(saved()) == {A, B}
+    r.post("/forget"); r.post("/choose", id=A, root=3, mode="major"); assert saved()[A]["key"]["root"] == 3; r.p.terminate()
 
 if __name__ == "__main__":
     def run(n, f):

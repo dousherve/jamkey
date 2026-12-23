@@ -1,10 +1,10 @@
 # jamkey
 
-Play a type beat on YouTube; AutoTune in Ableton Live follows its key.
+Play a type beat on YouTube; AutoTune in Ableton Live follows its key, and Live's tempo too if you like.
 
 jamkey reads the key from the video's title or description. If it isn't there, it listens to the beat, which takes about 5 seconds.
 
-It can also record the whole jam: your voice, what you hear, and which beat was playing when.
+It can also record the whole jam: your voice, what you hear, the beats, and which one was playing when.
 
 ## Install
 
@@ -66,18 +66,21 @@ With your set open in Live, play a type beat on YouTube. A badge appears next to
 - **Settings:** in the same sheet, under the switch. See below.
 - **Where the badge is:** next to YouTube's like button. If that row is too narrow or off screen, the badge moves to the bottom left corner.
 - **Change beat:** just open another one. The key follows the beat playing in the tab you're looking at.
-- **Wrong key:** click **Wrong key?** or press Option+K to try the next likely key, or pick one from the menu. jamkey remembers your choice for that beat.
-- **"Not a beat?":** the video doesn't look like a beat, so nothing was changed. Click **Use this video** to use it anyway.
+- **Wrong key:** click **Wrong key?** or press Option+K to try the next likely key, or pick one from the menu. jamkey remembers your choice for that beat. To undo it, choose **Forget and find again** at the bottom of the menu.
+- **No badge on a beat:** jamkey didn't detect it as one, so it left everything alone. Click the jamkey icon in the toolbar, then **Use it**.
 - **Record a jam:** click the red dot on the badge, and click it again to stop. See below.
-- **BPM:** it's shown for information only; Live's tempo isn't changed. `~` means it was estimated from the audio.
+- **BPM:** `~` means it was estimated from the audio. Live's tempo only follows it if you turn that on in the settings.
 
 ## Settings
 
 Click the jamkey icon in Chrome's toolbar. Except for the switch, the settings need Live to be open.
 
+- **Set Live's tempo:** off at first. When it's on, each new beat sets Live's tempo to its BPM, so synced delays follow. If you change the tempo in Live, it stays until the next beat. An estimated BPM can be wrong.
+- **Remembered keys:** how many beats jamkey knows the key of. **Forget all** also forgets the keys you picked by hand. The beat being played keeps its key until you open another one.
 - **Jams, Save in:** where new jams go, `Music > jamkey` at first. Jams you already have stay where they are.
-- **Downloaded beats, Delete:** jamkey only downloads a beat when its key isn't written on YouTube. It deletes it once the key is found, unless you choose to keep it for 7, 30 or 90 days, or forever. This is about beats only: jams are never deleted.
-- **Downloaded beats, Keep in:** where kept beats go, `Music > jamkey > beats` at first. They're `.m4a` files named after the video, ready to drag into Live.
+- **Jams, Save the beats too:** on at first. Every beat that plays for 10 seconds or more while you record is saved in the jam's folder. jamkey never deletes these.
+- **Beats downloaded to find their key, Delete:** when a beat's key isn't written on YouTube, jamkey downloads the beat to listen to it. It deletes it once the key is found, unless you choose to keep it for 7, 30 or 90 days, or forever.
+- **Beats downloaded to find their key, Keep in:** where kept beats go, `Music > jamkey > beats` at first. They're `.m4a` files named after the video, ready to drag into Live.
 
 jamkey only deletes beats it saved itself. Rename or move one, and it's yours to keep.
 
@@ -90,6 +93,7 @@ Each jam is a folder in `Music > jamkey` (or the folder you chose), named after 
 - `voice.wav`: the mic on input 1, without AutoTune
 - `heard.wav`: what the Mac plays through the Scarlett: the beat, and your voice with AutoTune when its track is armed
 - `beats.txt`: the beats in order, with their time, key, BPM, link and who was armed in Live
+- `beats`: the beats themselves, as `.m4a` files (you can turn this off)
 - `log.jsonl`: the same in full detail, including the exact position in each beat
 
 Good to know:
@@ -97,6 +101,8 @@ Good to know:
 - To hear and record the beat, the Mac's sound output must be the Scarlett.
 - It takes about 1.5 GB per hour. jamkey never deletes a jam: remove the folders you don't want yourself. You can rename them too.
 - Opening another set in Live doesn't interrupt the recording. Closing Live stops it within about a minute, and turning jamkey off in Chrome stops it at once.
+- Beats are saved in the background, about 10 seconds each. If you close Live before it's done, jamkey finishes when you open Live again within a day.
+- On a video that isn't a beat there's no badge. To stop recording from there, click the jamkey icon, then **Stop**.
 - If the Scarlett is unplugged or something crashes, what was recorded until then is saved.
 
 ## Update
@@ -114,7 +120,7 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | What you see | What to do |
 |---|---|
 | jamkey isn't in the Control Surface menu | Restart Live. If your User Library isn't in `~/Music/Ableton/User Library`, copy `live/jamkey` into its `Remote Scripts` folder, and again after each update. |
-| No badge on YouTube | Check that the toolbar icon is green, then reload the page. Check that jamkey is turned on in `chrome://extensions`. |
+| No badge on YouTube | If the video wasn't detected as a beat, click the jamkey icon, then **Use it**. Otherwise, check that the toolbar icon is green, then reload the page. Check that jamkey is turned on in `chrome://extensions`. |
 | "open Ableton to sync the key" | Open Live and check step 2. If both are fine, look at `helper.log` (below). |
 | "Ableton isn't answering" | Live is probably still loading the set, or showing a dialog. The badge keeps trying. |
 | "No AutoTune with Key and Scale in this set" | Do step 3 for each AutoTune. |
@@ -142,8 +148,8 @@ rm -rf ~/Library/"Application Support"/jamkey ~/Music/Ableton/"User Library"/"Re
 ## How it works
 
 - `extension/`: the Chrome badge, and the settings sheet (`popup.html`). Reads the title and description, shows the key, lets you correct it.
-- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, and `beatfiles.py` keeps and deletes downloaded beats. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log.
-- `live/jamkey/`: the Ableton control script. Starts and stops the helper, and sets Key and Scale on every AutoTune that shows them in its panel (UDP 47811).
+- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatfiles.py` keeps and deletes downloaded beats, and `jambeats.py` saves the beats of a jam. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log.
+- `live/jamkey/`: the Ableton control script. Starts and stops the helper, and sets Live's tempo and the Key and Scale of every AutoTune that shows them in its panel (UDP 47811).
 
 Remembered keys are in `~/Library/Application Support/jamkey/beats.json`, and settings in `settings.json` beside it.
 

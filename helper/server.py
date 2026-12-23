@@ -18,6 +18,7 @@ from pathlib import Path
 
 import beatfiles
 import jam
+import jambeats
 import keyparse
 import settings
 
@@ -32,6 +33,7 @@ lock = threading.RLock()
 beats = {}
 current = None
 job = None  # (video id, process) of the analysis under way
+tempo = None  # (video id, BPM) last sent to Live: a tempo changed by hand stays until the next beat
 
 
 def load_cache():
@@ -41,8 +43,12 @@ def load_cache():
         pass
 
 
+def remembered():
+    return {i: b for i, b in beats.items() if b["status"] == "ready" and not b.get("forgotten")}
+
+
 def save_cache():
-    done = {i: {k: v for k, v in b.items() if k != "voices"} for i, b in beats.items() if b["status"] == "ready"}
+    done = {i: {k: v for k, v in b.items() if k != "voices"} for i, b in remembered().items()}
     tmp = CACHE.with_suffix(".tmp")
     tmp.write_text(json.dumps(done, ensure_ascii=False, indent=1))
     tmp.replace(CACHE)
@@ -62,6 +68,16 @@ def ask_live(request, answer):
 def tell_live(key):
     """Set the key in Live (None = Chromatic). Returns the number of AutoTunes set."""
     return ask_live({"root": key and key["root"], "mode": key["mode"] if key else "chromatic"}, "voices")
+
+
+def tell_tempo(again=False):
+    global tempo
+    with lock:
+        if again:
+            tempo = None
+        now = (current, beats.get(current, {}).get("bpm"))
+        if now[1] and now != tempo and settings.option("tempo") and ask_live({"tempo": now[1]}, "tempo"):
+            tempo = now
 
 
 def armed():
@@ -84,6 +100,8 @@ def apply(video):
     with lock:
         if video == current:
             beats[video]["voices"] = tell_live(beats[video].get("key"))
+            if beats[video]["voices"] is not None:
+                tell_tempo()
             note_beat(video)
 
 
@@ -103,6 +121,8 @@ def leave():
     stop_job()
     if beats.get(current, {}).get("status") == "listening":
         beats[current]["status"] = "skipped"
+    if beats.get(current, {}).get("forgotten"):
+        del beats[current]
     current = None
 
 
@@ -126,33 +146,18 @@ def run(video, b, *cmd):
     return out
 
 
-def download(video, to, choices, run):
-    """Returns the path of the audio, or None. YouTube sometimes refuses a download, then accepts it a moment later."""
-    for n, formats in enumerate(choices):
-        if run("yt-dlp", "-q", "--no-playlist", "-f", formats, "-o", f"{to}/{n}.%(ext)s", f"https://www.youtube.com/watch?v={video}") is not None:
-            return next((str(p) for p in Path(to).glob(f"{n}.*")), None)
-
-
-def quietly(*cmd):
-    """Run a step that goes on when the beat is skipped."""
-    try:
-        return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=120, check=True).stdout
-    except (OSError, subprocess.SubprocessError):
-        return None
-
-
 def listen(video, b):
     """Download the beat's audio, detect its key, then keep or delete the audio."""
     with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
         step = lambda *cmd: run(video, b, *cmd)
-        path = download(video, tmp, ("139/140/bestaudio", "140/bestaudio", "bestaudio/best"), step)
+        path = beatfiles.download(video, tmp, ("139/140/bestaudio", "140/bestaudio", "bestaudio/best"), step)
         out = step(sys.executable, str(HERE / "analyze.py"), path) if path else None
         heard(video, b, out and json.loads(out))
-        if path and b["status"] != "skipped" and settings.keep_days() != 0:
+        if path and b["status"] != "skipped" and settings.option("keepDays") != 0:
             # That was the small version, quick to get. Keep the good one, now that the key isn't waiting for it.
             better = Path(tmp, "better")
             better.mkdir()
-            beatfiles.keep(download(video, better, ("140/bestaudio",) * 3, quietly) or path, video, b["title"])
+            beatfiles.keep(beatfiles.download(video, better, beatfiles.GOOD, beatfiles.quietly) or path, video, b["title"])
 
 
 def heard(video, b, found):
@@ -191,8 +196,28 @@ def play(video, title, description):
 def choose(video, key):
     with lock:
         beats[video].update(status="ready", source="you", key=key)
+        beats[video].pop("forgotten", None)
         save_cache()
     apply(video)
+
+
+def forget(video):
+    """Forget one beat's key, to find it again."""
+    with lock:
+        if video == current:
+            leave()
+        beats.pop(video, None)
+        save_cache()
+
+
+def forget_all():
+    """The beat being played keeps its key until the next one."""
+    with lock:
+        for i in [i for i in beats if i != current]:
+            del beats[i]
+        if current in remembered():
+            beats[current]["forgotten"] = True
+        save_cache()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -211,22 +236,29 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     jam.stop()
                 return self.reply(200, {**jam.status(), "jams": settings.nice(settings.folder("jams"))})
-            if self.path in ("/settings", "/folder", "/open"):
-                if "keepDays" in body:
-                    if body["keepDays"] not in settings.KEEP:
-                        raise ValueError("bad number of days")
-                    settings.save(keepDays=body["keepDays"])
-                if self.path != "/settings":
+            if self.path in ("/settings", "/folder", "/open", "/forget"):
+                changes = {k: v for k, v in body.items() if k in settings.OPTIONS}
+                if not all(settings.allowed(k, v) for k, v in changes.items()):
+                    raise ValueError("bad setting")
+                if changes:
+                    settings.save(**changes)
+                if "tempo" in changes:
+                    tell_tempo(again=True)
+                if self.path == "/forget":
+                    forget_all()
+                elif self.path != "/settings":
                     if body["which"] not in settings.FOLDERS:
                         raise ValueError("bad folder")
                     (settings.choose if self.path == "/folder" else settings.show)(body["which"])
-                return self.reply(200, {**settings.view(), **jam.status()})
+                return self.reply(200, {**settings.view(), "remembered": len(remembered()), **jam.status()})
             video = body["id"]
             if not re.fullmatch(r"[\w-]{11}", video):
                 raise ValueError("bad video id")
             if self.path == "/play":
                 title, description = str(body["title"]), str(body.get("description", ""))
-                if not body.get("force") and video not in beats and not keyparse.looks_like_beat(title, description):
+                if body.get("again"):
+                    forget(video)
+                elif not body.get("force") and video not in beats and not keyparse.looks_like_beat(title, description):
                     return self.reply(200, {"id": video, "status": "notbeat", **jam.status()})
                 play(video, title, description)
             elif self.path == "/choose":
@@ -292,6 +324,7 @@ def main():
         sys.exit(f"port {PORT} is busy")
     jam.adopt()
     threading.Thread(target=beatfiles.tidy, daemon=True).start()
+    threading.Thread(target=jambeats.watch, daemon=True).start()
     threading.Thread(target=jam.watch, args=(armed,), daemon=True).start()
     print("ready", flush=True)
     server.serve_forever()

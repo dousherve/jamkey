@@ -1,4 +1,4 @@
-"""jamkey control script for Ableton Live: sets Key and Scale on every AutoTune in the set."""
+"""jamkey control script for Ableton Live: sets Key and Scale on every AutoTune in the set, and the tempo."""
 import json
 import os
 import socket
@@ -73,6 +73,10 @@ class jamkey(ControlSurface):
                 request = json.loads(data)
                 if request.get("ask") == "armed":  # who is singing, for the jam's log
                     answer = {"armed": [t.name for t in self.song().tracks if t.can_be_armed and t.arm]}
+                elif "tempo" in request:
+                    self.song().tempo = min(999.0, max(20.0, float(request["tempo"])))
+                    self.log_message("jamkey set the tempo to %s" % request["tempo"])
+                    answer = {"tempo": self.song().tempo}
                 else:
                     answer = {"voices": self._set_key(request["root"], request["mode"])}
                 self._socket.sendto(json.dumps(answer).encode(), sender)
