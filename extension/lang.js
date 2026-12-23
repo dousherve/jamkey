@@ -79,7 +79,7 @@ const FRENCH = {
   "Ableton projects in": "Projets Ableton dans",
   "Downloaded beats": "Prods téléchargées",
   "Delete": "Supprimer",
-  "Only those downloaded to find their key": "Seulement celles téléchargées pour trouver la tonalité",
+  "Never the ones you download": "Jamais celles que tu télécharges",
   "Once the key is found": "Dès la tonalité trouvée",
   "After 7 days": "Après 7 jours",
   "After 30 days": "Après 30 jours",
