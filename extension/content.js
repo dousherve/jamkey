@@ -16,8 +16,8 @@ root.innerHTML = `
   :host { all: initial; color: #0f0f0f; font-family: Roboto, Arial, sans-serif; color-scheme: light; --tint: rgb(0 0 0 / .05); --glow: rgb(255 255 255 / .2); --page: #fff; --ink: #0f0f0f }
   :host-context(html[dark]) { color: #f1f1f1; color-scheme: dark; --tint: rgb(255 255 255 / .1); --glow: rgb(255 255 255 / .05); --page: #0f0f0f; --ink: #f1f1f1 }
   :has(> .badge) { display: flex; gap: 8px }
-  /* Pills like YouTube's own buttons: your jams, recording, and the key. */
-  .badge, .jam, .browse { position: relative; isolation: isolate; flex: none; box-sizing: border-box }
+  /* Pills like YouTube's own buttons: one for your jams, one for the key. */
+  .badge, .jam { position: relative; isolation: isolate; flex: none; box-sizing: border-box }
   .badge { height: 40px; padding: 0 14px 0 6px; border-radius: 20px; white-space: nowrap; font-size: 12px; line-height: 16px;
     display: grid; grid: "dot key bpm button" auto "dot note note button" auto / auto auto 1fr auto; align-content: center;
     background: var(--tint) }
@@ -29,7 +29,7 @@ root.innerHTML = `
   .light::after { content: ""; position: absolute; inset: -50% 0 50%; border-radius: inherit; background: var(--glow); filter: blur(10px) }
   .badge > span:has(select) { display: contents }
   .badge[hidden], [hidden] { display: none !important }
-  :has(> .badge[hidden]) > *, .alone .browse { display: none }
+  :has(> .badge[hidden]) > *, .alone .browse, .alone .jam:has(.rec[hidden]) { display: none }
   /* Only when something's up with the key. */
   .dot { grid-area: dot; align-self: center; margin: 0 9.5px; width: 9px; height: 9px; border-radius: 50%; background: var(--dot, #7b818c) }
   .busy .dot { animation: pulse 1s ease-in-out infinite alternate }
@@ -45,7 +45,7 @@ root.innerHTML = `
   /* Only for the keyboard; the key menu outlines the whole pill. */
   button:focus-visible, .badge:has(select:focus-visible:not(.mouse)) { outline: 2px solid currentColor; outline-offset: 2px }
   select { outline: none }
-  /* Everything for a take. */
+  /* Record, who sings, the star, and the jams you have. */
   .jam { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px; border-radius: 20px; white-space: nowrap; font-size: 12px; line-height: 16px; background: var(--tint) }
   .jam button { margin: 0 }
   .rec { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 28px; padding: 0; font-variant-numeric: tabular-nums }
@@ -54,6 +54,8 @@ root.innerHTML = `
   .rec.live { padding: 0 10px }
   .rec.live i, .rec.wait i { animation: pulse 1s ease-in-out infinite alternate }
   .star { display: flex; align-items: center; justify-content: center; width: 28px; padding: 0 }
+  .browse { display: flex; align-items: center; justify-content: center; width: 28px; padding: 0 }
+  .browse svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
   .star svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round }
   .star.done svg { fill: #ffb300; stroke: #ffb300; animation: pop .3s ease-out }
   @keyframes pop { 50% { transform: scale(1.35) } }
@@ -62,9 +64,6 @@ root.innerHTML = `
   .mic button { max-width: 90px; overflow: hidden; text-overflow: ellipsis; background: transparent }
   .mic button:hover { background: color-mix(in srgb, currentColor 10%, transparent) }
   .mic button[aria-pressed="true"] { background: var(--ink); color: var(--page) }
-  /* Your jams. */
-  .browse { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 0; padding: 0; border-radius: 20px; background: var(--tint) }
-  .browse > svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
   .slim :is(.note, .bpm), .tiny .next { display: none }
   .slim select, select[hidden] ~ .note { grid-row: 1 / -1; align-self: center }
   /* In YouTube's own row, next to the like button. The !important ones must beat YouTube's styles. */
@@ -72,15 +71,15 @@ root.innerHTML = `
   /* Floating in the corner: the same pill, on a solid page background. Under its top bar, menus and messages. */
   .corner { position: fixed; left: 24px; bottom: 24px; z-index: 2019; animation: rise .2s ease-out }
   .corner > * { background: linear-gradient(var(--tint) 0 0) var(--page); box-shadow: 0 4px 16px rgb(0 0 0 / .25), 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent) }
-  .corner > .browse:hover { background: linear-gradient(color-mix(in srgb, currentColor 20%, transparent) 0 0) var(--page) }
   @keyframes rise { from { opacity: 0; transform: translateY(8px) } }
   @media (prefers-reduced-motion: reduce) { .busy .dot, .rec i, .corner, .star svg { animation: none !important } }
 </style>
-<div class="spot corner"><button class="browse" title="Browse your jams" aria-label="Browse your jams"><span class="light"></span><svg viewBox="0 0 24 24"><rect x="7" y="3" width="14" height="14" rx="3"/><path d="M3 7.5V17a4 4 0 0 0 4 4h9.5M13.8 12V6.6l3 1.2"/><circle cx="12.2" cy="12" r="1.6"/></svg></button><div class="jam" role="group" aria-label="Recording">
+<div class="spot corner"><div class="jam" role="group" aria-label="Jams">
   <span class="light"></span>
   <button class="rec"><i></i><span></span></button>
   <span class="mic" role="group" aria-label="Who's singing"></span>
   <button class="star" title="That was good: find it again in your jams"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg></button>
+  <button class="browse" title="Browse your jams" aria-label="Browse your jams"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="14" height="14" rx="3"/><path d="M3 7.5V17a4 4 0 0 0 4 4h9.5M13.8 12V6.6l3 1.2"/><circle cx="12.2" cy="12" r="1.6"/></svg></button>
 </div><div class="badge" role="status" hidden>
   <span class="light"></span>
   <span class="dot"></span>
@@ -114,7 +113,7 @@ function place() {
   const from = row?.querySelector("#owner"), to = row?.querySelector("#top-level-buttons-computed");
   const box = row?.getBoundingClientRect(), left = from?.getBoundingClientRect().right, right = to?.getBoundingClientRect().left;
   const seen = right > left && box.top > 40 && box.bottom <= innerHeight && !document.fullscreenElement;
-  const now = [seen, right - left, right - box?.left, to?.getBoundingClientRect().top - box?.top, badge.className, bpm.textContent, note.textContent, select.value, next.hidden, retry.hidden, live.hidden, browse.hidden, star.hidden, mic.textContent, mic.hidden, jam.hidden, dot.hidden, rec.textContent.length].join();
+  const now = [seen, right - left, right - box?.left, to?.getBoundingClientRect().top - box?.top, badge.className, bpm.textContent, note.textContent, select.value, next.hidden, retry.hidden, live.hidden, star.hidden, mic.textContent, mic.hidden, jam.hidden, rec.hidden, dot.hidden, rec.textContent.length].join();
   if (now === placed && host.isConnected) return;
   placed = now;
   if (seen) {
@@ -203,10 +202,10 @@ function render(b) {
   bpm.textContent = b.bpm ? `${b.bpmGuess ? "~" : ""}${b.bpm} BPM` : "";
   next.hidden = !ready || !(b.options?.length > 1);
   live.hidden = b.status !== "offline" || b.opening;
-  browse.hidden = ["offline", "error"].includes(b.status); // the jams come from the helper too
+  jam.hidden = ["offline", "error"].includes(b.status); // the jams come from the helper too
   retry.hidden = b.status !== "failed";
-  // While recording, the pill stays whatever happens: it's how you stop.
-  jam.hidden = ["offline", "error"].includes(b.status) || !(recording || inLive);
+  // While recording, the button stays whatever happens: it's how you stop.
+  rec.hidden = !(recording || inLive);
   dot.hidden = ready && inLive;
   star.hidden = !recording;
   renderMic();
@@ -226,7 +225,7 @@ function render(b) {
 }
 
 function renderMic() {
-  mic.hidden = !singers.length || singers.length > 4 || !!project;
+  mic.hidden = !singers.length || singers.length > 4 || !!project || rec.hidden;
   if (mic.children.length !== singers.length) mic.replaceChildren(...singers.map(() => document.createElement("button")));
   singers.forEach(({ name, armed }, i) => {
     const button = mic.children[i], who = name.replace(/^\d+\s+/, ""); // Live shows "2 LH" for the second track
