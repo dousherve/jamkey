@@ -17,7 +17,7 @@ def answered(r):
 def test_folders():
     tmp = pathlib.Path(tempfile.mkdtemp()); say = tmp / "say"; new = tmp / "Été é jams"; new.mkdir(); locked = tmp / "locked"; locked.mkdir(); locked.chmod(0o500)
     r = Rig(48010, JAMKEY_FAKE_CHOICE=f'sleep .5; cat "{say}"').helper(); s = r.post("/settings")
-    assert s == {"jams": str(r.tmp / "jams"), "beats": os.environ["JAMKEY_BEATS"], "projects": str(r.tmp / "projects"), "singers": s["singers"], "project": None, "keepDays": 0, "tempo": False, "jamBeats": True, "remembered": 0, "choosing": False, "problem": None, "recording": None, "recordProblem": None}, s
+    assert s == {"jams": str(r.tmp / "jams"), "beats": os.environ["JAMKEY_BEATS"], "projects": str(r.tmp / "projects"), "singers": s["singers"], "project": None, "keepDays": 0, "tempo": False, "jamBeats": True, "lyrics": "fr", "remembered": 0, "choosing": False, "problem": None, "recording": None, "recordProblem": None}, s
     say.write_text("\n"); assert r.post("/folder", which="jams")["choosing"]; assert answered(r) == s  # cancelled
     say.write_text(f"{locked}\n"); r.post("/folder", which="jams"); a = answered(r); assert a["problem"] == f"Can't write in {locked}" and a["jams"] == s["jams"], a
     say.write_text(f"{new}\n"); r.post("/folder", which="beats"); r.post("/folder", which="jams"); a = answered(r)  # clicked twice: the last one counts

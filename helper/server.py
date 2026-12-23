@@ -285,6 +285,8 @@ class Handler(BaseHTTPRequestHandler):
                     settings.save(**changes)
                 if "tempo" in changes:
                     tell_tempo(again=True)
+                if "lyrics" in changes:
+                    lyrics.tried.clear()
                 if self.path == "/forget":
                     forget_all()
                 elif self.path == "/open" and "path" in body:  # a link in a message

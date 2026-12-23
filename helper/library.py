@@ -102,7 +102,7 @@ def describe(folder):
         b["length"] = sum(j - i for i, j in b["pieces"])
         b["stars"] = [round(at, 2) for s in stars if (at := along(b["pieces"], s)) is not None]
         b["sung"] = round(b["sung"], 1)
-    return {"id": folder.name, "start": round(start["wall"] * 1000), "length": sound.Sound(folder, "voice").frames / start["rate"], "beats": list(beats.values())}
+    return {"id": folder.name, "start": round(start["wall"] * 1000), "length": sound.Sound(folder, "voice").frames / start["rate"], "turns": turns, "beats": list(beats.values())}
 
 
 def view(folder):
@@ -117,14 +117,14 @@ def view(folder):
     mine = notes(folder)
     about = mine.get("beats", {})
     beats = []
-    found = lyrics.written(folder) if lyrics.wanted() else []
-    lines = lyrics.with_singers(folder, found or [])
+    lines, state = lyrics.view(folder)
+    lines = lyrics.with_singers(lines, jam["turns"])
     for b in jam["beats"]:
         n = about.get(b["id"], {})
         words = [{**x, "at": round(at, 2), "end": round(at + x["end"] - x["at"], 2)} for x in lines if (at := along(b["pieces"], x["at"])) is not None]
         beats.append({**{k: v for k, v in b.items() if k != "pieces"}, "lyrics": words, "starred": n.get("star", bool(b["stars"])), "note": n.get("note", ""),
                       "project": bool(n.get("project")) and Path(n["project"]).exists()})
-    return {**jam, "name": mine.get("name", ""), "beats": beats, "writing": found is None and (folder, lyrics.wanted()) not in lyrics.tried}
+    return {**{k: v for k, v in jam.items() if k != "turns"}, "name": mine.get("name", ""), "beats": beats, "lyricsState": state}
 
 
 def jams():
