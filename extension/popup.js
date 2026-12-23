@@ -135,7 +135,7 @@ async function askPhone(body = {}) {
   const phones = answer.phones ?? 0, working = answer.on && !answer.problem;
   $("#phoneCode").hidden = !working || (phones > 0 && !codeShown);
   $("#phones").hidden = !working || !phones;
-  $("#phones div").textContent = count(phones, "{n} phone connected", "{n} phones connected");
+  $("#phones div").textContent = count(phones, "{n} phone", "{n} phones");
   $("#showCode").textContent = codeShown ? t("Hide code") : t("Show code");
   $("#phoneProblem").hidden = !answer.problem;
   $("#phoneProblem").textContent = answer.problem ?? "";

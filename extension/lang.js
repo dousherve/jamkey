@@ -86,10 +86,10 @@ const FRENCH = {
   "Scan with the phone's camera": "Scanne avec l'appareil photo du téléphone",
   "Whoever has this code can control jamkey until you click Disconnect.": "Avec ce code, on peut contrôler jamkey jusqu'à ce que tu cliques sur Déconnecter.",
   "QR code": "Code QR",
-  "{n} phone connected": "{n} téléphone connecté",
-  "{n} phones connected": "{n} téléphones connectés",
+  "{n} phone": "{n} téléphone",
+  "{n} phones": "{n} téléphones",
   "Show code": "Voir le code",
-  "Hide code": "Cacher le code",
+  "Hide code": "Cacher",
   "Disconnect": "Déconnecter",
   // The Jams page
   "Jams · jamkey": "Jams · jamkey",
