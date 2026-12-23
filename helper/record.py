@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 import jamlog
+from lang import say
 
 DEVICE = os.environ.get("JAMKEY_DEVICE", "Scarlett")
 VOICE, HEARD = [0], [2, 3]  # Scarlett 4th Gen: 1-2 are the inputs, 3-4 the loopback
@@ -55,7 +56,7 @@ def sound_card(put):
     import sounddevice as sd
     found = [d for d in sd.query_devices() if DEVICE.lower() in d["name"].lower() and d["max_input_channels"]]
     if not found:
-        raise LookupError(f"Plug in the {DEVICE} to record")
+        raise LookupError(say("Plug in the {device} to record", device=DEVICE))
     device, channels = found[0], min(found[0]["max_input_channels"], 4)
 
     def callback(data, _frames, at, status):
@@ -84,7 +85,7 @@ def main(folder, heartbeat):
         return jamlog.add(folder, "error", message=str(e))
     except Exception as e:
         print("recorder:", repr(e), file=sys.stderr, flush=True)
-        return jamlog.add(folder, "error", message="The sound card couldn't be opened")
+        return jamlog.add(folder, "error", message=say("The sound card couldn't be opened"))
 
     wanted = {"voice": VOICE, "heard": HEARD} if channels >= 4 else {"voice": VOICE}
     files, part, frame, saved, heard_mic = {}, 0, 0, 0.0, False

@@ -1,5 +1,5 @@
 """The phone page's door, with a pretend phone, extension and Ableton. No internet, nothing on the network."""
-import hashlib, hmac, html.parser, http.client, json, os, pathlib, re, secrets, stat, sys, threading, time, urllib.error
+import hashlib, hmac, html.parser, http.client, json, os, pathlib, re, secrets, socket, stat, sys, threading, time, urllib.error
 from test_jam import Rig, A, B, ROOT
 import phone
 
@@ -48,6 +48,8 @@ def test_french():
 
 def test_door():
     r = rig(48600); assert closed(48602) and r.post("/phone") == {"on": False} and not (r.tmp / "phone.json").exists()  # off until turned on
+    with socket.create_server(("127.0.0.1", 48602)): assert [r.post("/phone", **x)["problem"] for x in ({"on": True, "lang": "fr"}, {})] == ["Impossible d'ouvrir le port 48602 pour les téléphones", "Couldn't open port 48602 for phones"]
+    r.post("/phone", on=False)
     s = r.post("/phone", on=True); assert s["on"] and s["phones"] == 0 and s["problem"] is None and len(s["code"]) == len(s["code"][0]) >= 29, s
     key = secret(r); assert len(key) == 22 and stat.S_IMODE(os.stat(r.tmp / "phone.json").st_mode) == 0o600
     p = Phone(48602, key); code, page, headers = p.send("GET", "/"); assert code == 200 and b"Search beats" in page and key.encode() not in page and "default-src 'none'" in headers["Content-Security-Policy"]
@@ -73,6 +75,7 @@ def test_door():
 def test_buttons():
     log = pathlib.Path(__import__("tempfile").mkdtemp()) / "log"; r = rig(48610, FAKE_YT_LOG=str(log)); r.post("/phone", on=True); p = Phone(48612, secret(r)); no = "Open YouTube in Chrome on the Mac first"
     assert p.ask("/player", do="pause")["problem"] == p.ask("/next")["problem"] == no
+    seen = p.ask("/state")["seen"]; t = time.time(); assert p.ask("/next", lang="fr")["problem"] == "Ouvre d'abord YouTube dans Chrome sur le Mac" and p.ask("/state", lang="fr", seen=seen)["seen"] != seen and time.time() - t < 2  # each phone has its own language
     tab = lambda n, video, **k: r.post("/player", tab=n, id=video, title=f"Beat {video[:1] if video else ''}", author="Me", **k)
     r.post("/play", id=A, title="Dark type beat", description="Key: F minor\n138 BPM"); tab(1, A, playing=True, next={"id": B, "title": "Next one"}); tab(2, B, playing=False); tab(3, None)
     s = p.ask("/state"); assert s["beat"]["key"] == {"root": 5, "mode": "minor"} and s["beat"]["playing"] and s["next"] == {"id": B, "title": "Next one"} and not s["lined"] and [x["name"] for x in s["singers"]] == ["LH", "Napp"], s
@@ -94,7 +97,8 @@ def test_buttons():
     assert not any("arm" in g for g in r.got if g != {"arm": "LH"}); n = sum("arm" in g for g in r.got); assert p.ask("/record", on=True)["recording"] and sum("arm" in g for g in r.got) == n  # recording arms nobody
     assert p.ask("/star")["starred"] and p.ask("/record", on=False)["recording"] is None and len(r.jams()) == 1 and '"star"' in (r.jams()[0] / "log.jsonl").read_text()
     r.post("/player", tab=1, gone=True); r.post("/player", tab=2, gone=True); r.post("/player", tab=3, gone=True); assert p.ask("/state")["youtube"] is False and p.ask("/player", do="play")["problem"] == no
-    r.p.terminate(); r.p.wait(5)
+    r.p.terminate(); r.p.wait(5); r.env["JAMKEY_FAKE_MISSING"] = "1"; r.helper(); time.sleep(.3)
+    assert [p.ask("/record", on=True, lang=x)["recordProblem"] for x in ("fr", "en")] == ["Branche la Scarlett pour enregistrer", "Plug in the Scarlett to record"]; r.p.terminate(); r.p.wait(5)
 
 if __name__ == "__main__":
     want = sys.argv[1:]

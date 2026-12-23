@@ -1,0 +1,4 @@
+{
+  "description": { "message": "Sets AutoTune in Ableton Live to the key of the YouTube beat you're playing." },
+  "toggle": { "message": "Turn jamkey on or off" }
+}

@@ -24,7 +24,9 @@ from pathlib import Path
 import beatfiles
 import jam
 import keyparse
+import lang
 import qr
+from lang import say
 
 HERE = Path(__file__).resolve().parent
 PORT = int(os.environ.get("JAMKEY_PHONE_PORT", 47812))
@@ -32,7 +34,7 @@ HOST = os.environ.get("JAMKEY_PHONE_HOST", "0.0.0.0")
 FILE = Path(os.environ.get("JAMKEY_PHONE", HERE.parent / "phone.json"))  # {on, secret}: survives restarts
 RUN = secrets.token_hex(8)  # signed too: a request overheard before a restart can't be sent again after it
 WAIT = 20  # seconds a question may stay open until there's news
-NO_TAB = "Open YouTube in Chrome on the Mac first"
+NO_TAB = say("Open YouTube in Chrome on the Mac first")
 
 helper = None  # server.py
 door = None  # the server, while it's on
@@ -102,6 +104,7 @@ class Server(ThreadingHTTPServer):
 
 class Door(BaseHTTPRequestHandler):
     timeout = 10
+    language = "en"  # of the phone that asks
     server_version, sys_version = "jamkey", ""
 
     def expected(self):
@@ -137,6 +140,7 @@ class Door(BaseHTTPRequestHandler):
                     return self.reply(403, {})
                 used.add(right)
             body = json.loads(body)
+            self.language = lang.wanted(body)
             act = ACTIONS.get(self.path)
             if not act:
                 return self.reply(404, {})
@@ -148,14 +152,14 @@ class Door(BaseHTTPRequestHandler):
                 return self.reply(200, {**answer, "now": round(time.time() * 1000)})
             self.reply(403, {})
         except Problem as e:
-            self.reply(200, {"problem": str(e)})
+            self.reply(200, {"problem": e.args[0]})
         except (KeyError, ValueError, TypeError, AttributeError):
             self.reply(400, {})
         except OSError as e:
             print("phone:", self.path, repr(e), file=sys.stderr, flush=True)
 
     def reply(self, code, data):
-        self.send("application/json", json.dumps(data).encode(), code)
+        self.send("application/json", json.dumps(lang.translate(data, self.language)).encode(), code)
 
     def send(self, kind, out, code=200):
         self.send_response(code)
@@ -189,7 +193,7 @@ def open_door(tries=1):
                 threading.Thread(target=door.serve_forever, daemon=True).start()
                 return
             except OSError as e:
-                problem = f"Couldn't open port {PORT} for phones"
+                problem = say("Couldn't open port {port} for phones", port=PORT)
                 left or print("phone:", repr(e), file=sys.stderr, flush=True)
         time.sleep(0.5)
 
@@ -316,7 +320,7 @@ def state(body):
     before, end = (door, load()["secret"]), time.monotonic() + WAIT
     while True:
         shown = picture()
-        seen = hashlib.sha256(json.dumps(shown).encode()).hexdigest()[:16]
+        seen = hashlib.sha256(json.dumps([shown, lang.wanted(body)]).encode()).hexdigest()[:16]
         if seen != body.get("seen") or time.monotonic() >= end or (door, load()["secret"]) != before:  # turned off or disconnected
             return {**shown, "seen": seen}
         with bell:
@@ -338,11 +342,12 @@ def singer(body):
     helper.give_mic(None if body["name"] is None else str(body["name"]))
     look()
     if body["name"] is not None and helper.mic["singers"] and not any(s["armed"] for s in helper.mic["singers"]):
-        raise Problem("No mic in Ableton. Is the sound card connected?")
+        raise Problem(say("No mic in Ableton. Is the sound card connected?"))
     return picture()
 
 
 def choose(body):
+    helper.speaking = lang.wanted(body)  # for what Live says about it
     helper.pick(beat_id(body["id"]), body)
     look()
     return picture()
@@ -359,7 +364,7 @@ def after(body):
         tab = tabs.get(front())
         beat = lined or (tab and tab["next"])
         if tab and not beat:
-            raise Problem("YouTube has nothing up next")
+            raise Problem(say("YouTube has nothing up next"))
         order("open", id=beat and beat["id"])
 
 
@@ -399,7 +404,7 @@ def search(body):
         try:
             entries = json.loads(out)["entries"]
         except (TypeError, ValueError, KeyError):
-            raise Problem("The search didn't work. Is the Mac online?")
+            raise Problem(say("The search didn't work. Is the Mac online?"))
         while len(found) > 20:
             found.pop(next(iter(found)))
         found[words] = [e for e in entries if re.fullmatch(r"[\w-]{11}", str(e.get("id")), re.ASCII) and 30 < (e.get("duration") or 0) < 900]  # no mixes, no live streams

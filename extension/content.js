@@ -1,4 +1,4 @@
-const SOURCE = { description: "from the description", audio: "heard in the audio", you: "picked by you" };
+const source = (b) => (b.source === "description" ? t("from the description") : b.source === "audio" ? t("heard in the audio") : b.source === "you" ? t("picked by you") : "");
 
 // The helper decides what's a beat (keyparse.py). While Ableton is closed, the title has to do.
 const BEAT = /\btype\s*beat|\binstru(?:mental)?s?\b|\b(?:free|rap|trap|drill)\s+beat|\briddim\b|\bbeat\s+(?:instrumental|rap)|\bprod(?:\.|\s+by)/i;
@@ -104,9 +104,12 @@ root.innerHTML = `
 </div></div>`;
 const $ = (s) => root.querySelector(s);
 const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec"), dot = $(".dot"), live = $(".live"), star = $(".star"), mic = $(".mic"), browse = $(".browse"), jam = $(".jam");
-select.add(new Option("Chromatic", "chromatic"));
+select.add(new Option("", "chromatic"));
+say(select.options[0], () => t("Chromatic"));
 for (const mode of ["minor", "major"]) NOTES.forEach((_, i) => select.add(new Option(keyName({ root: i, mode }), `${mode}:${i}`)));
-select.append(document.createElement("hr"), new Option("Forget and find again", "again"));
+select.append(document.createElement("hr"), new Option("", "again"));
+say(select.options[select.length - 1], () => t("Forget and find again"));
+speak(root);
 document.documentElement.append(host);
 
 // YouTube tries different colours on different people: copy the light of the buttons next door.
@@ -164,12 +167,13 @@ const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i
 let recording = null; // when the recording started
 let singers = []; // the voice tracks in Live, and who is armed
 let project = null; // the jamkey project open in Live, whose key stays as it is
-let notice = { text: "", until: 0 };
+let changed = -Infinity; // when the language did
+let notice = { say: () => "", until: 0 }; // problem: what the helper said, if it's from there
 
 function renderRecording() {
   rec.classList.toggle("live", !!recording);
   rec.lastChild.textContent = recording ? clock(Math.max(0, Date.now() - recording) / 1000) : "";
-  rec.title = recording ? "Stop recording" : "Record this jam";
+  rec.title = recording ? t("Stop recording") : t("Record this jam");
   rec.ariaLabel = rec.title;
 }
 
@@ -177,9 +181,10 @@ function renderRecording() {
 function hearRecording(b, asked = false, before = recording) {
   if (!("recording" in b)) return;
   if (b.singers) [singers, project] = [b.singers, b.project];
-  const problem = b.recordProblem && (asked || (recording && b.recordProblem !== notice.text));
-  if (problem) notice = { text: b.recordProblem, until: Date.now() + 10000 };
-  else if (asked && before && !b.recording) notice = { text: b.jams ? `Saved in ${b.jams}` : "Jam saved", until: Date.now() + 10000 };
+  if (notice.problem && b.recordProblem && Date.now() < changed + 1500) notice.problem = b.recordProblem; // the same one, in the other language
+  const problem = b.recordProblem && (asked || (recording && b.recordProblem !== notice.problem));
+  if (problem) notice = { say: () => notice.problem, problem: b.recordProblem, until: Date.now() + 10000 };
+  else if (asked && before && !b.recording) notice = { say: () => (b.jams ? t("Saved in {folder}", { folder: b.jams }) : t("Jam saved")), until: Date.now() + 10000 };
   const started = b.recording && !recording;
   recording = b.recording;
   if (started) tellPosition();
@@ -255,19 +260,19 @@ function render(b) {
   star.hidden = !recording;
   renderMic();
   renderRecording();
-  const words =
-    Date.now() < notice.until ? notice.text :
-    b.status === "offline" ? b.opening ? "Opening Ableton…" : "jamkey needs Ableton" :
-    b.status === "error" ? "jamkey: reload this page" :
-    b.voices === null || b.voices === undefined ? "Ableton isn't answering" :
-    project ? "A project is open in Ableton: its key stays" :
-    !inLive ? "No AutoTune with Key and Scale in this set" :
-    busy ? "Finding the key…" :
-    b.status === "failed" ? "Couldn't find the key, pick it here" :
-    SOURCE[b.source];
+  const problem =
+    Date.now() < notice.until ? notice.say() :
+    b.status === "offline" ? b.opening ? t("Opening Ableton…") : t("jamkey needs Ableton") :
+    b.status === "error" ? t("jamkey: reload this page") :
+    b.voices === null || b.voices === undefined ? t("Ableton isn't answering") :
+    project ? t("A project is open in Ableton: its key stays") :
+    !inLive ? t("No AutoTune with Key and Scale in this set") :
+    busy ? t("Finding the key…") :
+    b.status === "failed" ? t("Couldn't find the key, pick it here") :
+    "";
   // A key written on YouTube needs no comment. The tooltip still says where it's from.
-  writeWithLink(note, words === SOURCE.description ? "" : words, (path) => chrome.runtime.sendMessage({ path: "/open", body: { path } }).catch(() => {}));
-  badge.title = [bpm.textContent, words].filter(Boolean).join(" · ");
+  writeWithLink(note, problem || (b.source === "description" ? "" : source(b)), (path) => chrome.runtime.sendMessage({ path: "/open", body: { path } }).catch(() => {}));
+  badge.title = [bpm.textContent, problem || source(b)].filter(Boolean).join(" · ");
   place();
 }
 
@@ -278,7 +283,7 @@ function renderMic() {
     const button = mic.children[i], who = name.replace(/^\d+\s+/, ""); // Live shows "2 LH" for the second track
     if (button.textContent !== who) button.textContent = who;
     button.ariaPressed = String(armed);
-    button.title = armed ? `${who} is singing. Click to turn the mic off in Ableton.` : `Give the mic to ${who}`;
+    button.title = armed ? t("{who} is singing. Click to turn the mic off in Ableton.", { who }) : t("Give the mic to {who}", { who });
   });
 }
 mic.addEventListener("click", async (e) => {
@@ -289,7 +294,7 @@ mic.addEventListener("click", async (e) => {
   renderMic();
   const b = (await chrome.runtime.sendMessage({ path: "/singer", body: { name } }).catch(() => null)) ?? {};
   // Without a sound card, Live doesn't arm anything.
-  if (name && b.singers && !b.singers.some((s) => s.armed)) notice = { text: "No mic in Ableton. Is the sound card connected?", until: Date.now() + 6000 };
+  if (name && b.singers && !b.singers.some((s) => s.armed)) notice = { say: () => t("No mic in Ableton. Is the sound card connected?"), until: Date.now() + 6000 };
   hearRecording(b);
 });
 star.addEventListener("click", async () => {
@@ -407,5 +412,11 @@ chrome.storage.onChanged.addListener((c) => {
   if (c.phone) { phone = c.phone.newValue; tellPhone(); }
 });
 chrome.storage.local.get({ phone: false }).then((s) => { phone = s.phone; tellPhone(); });
-chrome.storage.local.get({ on: true }).then((s) => s.on && turn(true));
+onLanguage(() => {
+  if (!on) return;
+  changed = Date.now();
+  if (shown && !badge.hidden) render(shown);
+  if (notice.problem) chrome.runtime.sendMessage({ path: "/status" }).then((b) => b && hearRecording(b), () => {});
+});
+languageReady.finally(() => chrome.storage.local.get({ on: true }).then((s) => s.on && turn(true)));
 window.postMessage({ jamkeyReady: true }, location.origin); // in case page.js spoke first

@@ -1,0 +1,100 @@
+"""What jamkey's helper says, in English and in French.
+
+English is in the code: say("Can't write in {folder}", folder=...). It's an ordinary string, so it can be kept,
+compared and sent as it is. translate(answer, language) puts everything said in an answer in the reader's language,
+just before it's sent: two people may read the same problem in two languages.
+"""
+import re
+
+LANGUAGES = ("en", "fr")
+# Ordinary spaces here: the ones French wants before ? ! : ; and inside « » are made non-breaking below.
+FRENCH = {
+    # Recording
+    "The sound card was unplugged. The jam is saved up to there.": "La carte son a été débranchée. La jam est sauvegardée jusque-là.",
+    "The disk is almost full. The jam is saved up to there.": "Le disque est presque plein. La jam est sauvegardée jusque-là.",
+    "The recorder stopped unexpectedly. The jam is saved up to there.": "L'enregistrement s'est arrêté tout seul. La jam est sauvegardée jusque-là.",
+    "The mic is silent. Allow Ableton Live in System Settings > Privacy & Security > Microphone.": "Le micro ne capte rien. Autorise Ableton Live dans Réglages Système > Confidentialité et sécurité > Microphone.",
+    "Not enough free space on the disk to record": "Pas assez de place sur le disque pour enregistrer",
+    "Couldn't write in {folder}": "Impossible d'écrire dans {folder}",
+    "The sound card isn't answering": "La carte son ne répond pas",
+    "Plug in the {device} to record": "Branche la {device} pour enregistrer",
+    "The sound card couldn't be opened": "Impossible d'utiliser la carte son",
+    # Folders
+    "Where should jamkey save your jams?": "Où veux-tu enregistrer tes jams ?",
+    "Where should jamkey keep the beats it downloads?": "Où veux-tu garder les prods téléchargées ?",
+    "Where should jamkey make Ableton projects?": "Où veux-tu créer les projets Ableton ?",
+    "Choose": "Choisir",
+    "Couldn't ask for a folder": "Impossible de te demander le dossier",
+    "Can't write in {folder}": "Impossible d'écrire dans {folder}",
+    # The Jams page
+    "This jam isn't there any more": "Cette jam n'est plus là",
+    "This beat isn't in that jam": "Cette prod n'est pas dans cette jam",
+    "This file isn't there any more": "Ce fichier n'est plus là",
+    "There's nothing to hear there": "Il n'y a rien à écouter à cet endroit",
+    # Ableton projects
+    "There's no template in Ableton's User Library > Templates": "Il n'y a pas de template dans User Library > Templates, dans Ableton",
+    "The beat couldn't be downloaded from YouTube. Try again in a moment.": "Impossible de télécharger la prod depuis YouTube. Réessaie dans un instant.",
+    "Ableton couldn't open the project. It's in {folder}": "Ableton n'a pas pu ouvrir le projet. Il est dans {folder}",
+    # The phone page
+    "Open YouTube in Chrome on the Mac first": "Ouvre d'abord YouTube dans Chrome sur le Mac",
+    "Couldn't open port {port} for phones": "Impossible d'ouvrir le port {port} pour les téléphones",
+    "No mic in Ableton. Is the sound card connected?": "Pas de micro dans Ableton. Carte son branchée ?",
+    "YouTube has nothing up next": "YouTube n'a rien à suivre",
+    "The search didn't work. Is the Mac online?": "La recherche n'a pas marché. Le Mac est bien connecté à Internet ?",
+    "By {author}": "Par {author}",
+    "Key: {key}": "Tonalité : {key}",
+    "BPM: {bpm}": "BPM : {bpm}",
+    "From the jam of {jam}": "Jam : {jam}",
+    "Made {date} by jamkey": "Créé par jamkey le {date}",
+    "{note} Major": "{note} majeur",
+    "{note} Minor": "{note} mineur",
+}
+
+
+class Text(str):
+    """Something said: the English text, which remembers how to say it in another language."""
+
+    def __new__(cls, words, values):
+        text = super().__new__(cls, words.format(**values))
+        text.words, text.values = words, values
+        return text
+
+    def translated(self, language):
+        if language != "fr" or self.words not in FRENCH:
+            return str(self)
+        return french(FRENCH[self.words]).format(**{k: translate(v, language) for k, v in self.values.items()})
+
+
+def say(words, **values):
+    return Text(words, values)
+
+
+def french(words):
+    return re.sub(r" (?=[?!:;»])|(?<=«) ", "\u00a0", words)
+
+
+def translate(answer, language):
+    """The same answer (a text, or lists and dicts with texts in them), in this language."""
+    if language == "en":
+        return answer
+    if isinstance(answer, Text):
+        return answer.translated(language)
+    if isinstance(answer, dict):
+        return {k: translate(v, language) for k, v in answer.items()}
+    if isinstance(answer, (list, tuple)):
+        return [translate(v, language) for v in answer]
+    return answer
+
+
+def wanted(request):
+    """The language a request asks for: {"lang": "fr"}. English without it."""
+    return request["lang"] if isinstance(request, dict) and request.get("lang") in LANGUAGES else "en"
+
+
+def recognize(text):
+    """A text that was said in another process, and kept in a file in English."""
+    for words in FRENCH:
+        names = re.findall(r"\{(\w+)\}", words)
+        if found := re.fullmatch(re.sub(r"\\\{\w+\\\}", "(.+)", re.escape(words)), text, re.S):
+            return say(words, **dict(zip(names, found.groups())))
+    return text

@@ -1,6 +1,8 @@
 """Read the key and BPM a beatmaker wrote in a YouTube title or description."""
 import re
 
+from lang import say
+
 NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 _SEMI = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 _FR = {"do": "C", "ré": "D", "re": "D", "mi": "E", "fa": "F", "sol": "G", "la": "A", "si": "B"}
@@ -90,4 +92,4 @@ def looks_like_beat(title, description=""):
 
 
 def name(key):
-    return f"{key.get('note') or NAMES[key['root']]} {key['mode'].capitalize()}"
+    return say("{note} Minor" if key["mode"] == "minor" else "{note} Major", note=key.get("note") or NAMES[key["root"]])

@@ -6,6 +6,8 @@ jamkey reads the key from the video's title or description. If it isn't there, i
 
 It can also record the whole jam: your voice, what you hear, the beats, and which one was playing when. Afterwards, find the good moments on the Jams page and open them as an Ableton project, with everything in place. jamkey also writes down what you sang, so you can find back a line you half remember.
 
+It speaks English and French. The names in this README are the English ones.
+
 ## Install
 
 You need:
@@ -98,8 +100,9 @@ What it means for safety: the phone can do what's on the page and nothing else. 
 
 ## Settings
 
-Click the jamkey icon in Chrome's toolbar. Except for the switch, the settings need Live to be open. Click a folder's path to open it in the Finder.
+Click the jamkey icon in Chrome's toolbar. Except for the switch and the language, the settings need Live to be open. Click a folder's path to open it in the Finder.
 
+- **Language** (at the bottom)**:** English or Français. At first, it's Chrome's own language if that's French, and English otherwise. The YouTube tabs and the Jams page follow at once, and so do the messages in Live, from the next beat or project. It has nothing to do with the language you sing in, which is on the Jams page. Folder and file names stay the same in both.
 - **Set Live's tempo:** off at first. When it's on, each new beat sets Live's tempo to its BPM, so synced delays follow. If you change the tempo in Live, it stays until the next beat. An estimated BPM can be wrong.
 - **Remembered keys:** how many beats jamkey knows the key of. **Forget all** also forgets the keys you picked by hand. The beat being played keeps its key until you open another one.
 - **Jams, Save in:** where new jams go, `~/Music/jamkey` at first. Jams you already have stay where they are.
@@ -223,13 +226,13 @@ rm ~/Library/"Application Support"/Google/Chrome/NativeMessagingHosts/com.jamkey
 
 ## How it works
 
-- `extension/`: the Chrome badge, and the settings sheet (`popup.html`) and the Jams page (`jams.html`). Reads the title and description, shows the key, lets you correct it.
-- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatfiles.py` keeps and deletes downloaded beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, `project.py` makes the Ableton project, and `share.py` the files to send. `lyrics.py` writes the lyrics: it sends the sung parts to `transcribe.swift`, a small tool around the transcriber built into macOS, and cuts the words into lines where the singer breathes. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `phone.py` serves the page for phones (`phone.html`) on port 47812 of the local network, only while it's turned on, with its own short list of actions; every request is signed with the secret from the QR code (`qr.py`), which is never sent. What it wants done on YouTube goes through the extension. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log.
+- `extension/`: the Chrome badge, and the settings sheet (`popup.html`) and the Jams page (`jams.html`). Reads the title and description, shows the key, lets you correct it. `lang.js` has every text in French; the English is in the code. The two texts Chrome shows itself are in `_locales`.
+- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatfiles.py` keeps and deletes downloaded beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, `project.py` makes the Ableton project, and `share.py` the files to send. `lyrics.py` writes the lyrics: it sends the sung parts to `transcribe.swift`, a small tool around the transcriber built into macOS, and cuts the words into lines where the singer breathes. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `phone.py` serves the page for phones (`phone.html`) on port 47812 of the local network, only while it's turned on, with its own short list of actions; every request is signed with the secret from the QR code (`qr.py`), which is never sent. What it wants done on YouTube goes through the extension. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log. `lang.py` has the helper's messages in French: each request says which language it wants, so the Mac and each phone can have their own.
 - `live/jamkey/`: the Ableton control script. Starts and stops the helper, and fills the projects, arms the singer's track, and sets Live's tempo and the Key and Scale of every AutoTune that shows them in its panel (UDP 47811).
 
 Remembered keys are in `~/Library/Application Support/jamkey/beats.json`, and settings in `settings.json` beside it. `phone.json` holds the phones' secret.
 
-Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a pretend sound card, `test_settings.py` a pretend folder dialog, `test_phone.py` a pretend phone, `test_lyrics.py` a pretend transcriber, then the real one on a spoken line):
+Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a pretend sound card, `test_settings.py` a pretend folder dialog, `test_phone.py` a pretend phone, `test_lyrics.py` a pretend transcriber, then the real one on a spoken line, `test_lang.py` checks that every text has its French):
 
 ```sh
 python3.14 tests/test_keyparse.py
@@ -239,4 +242,5 @@ python3.14 tests/test_keyparse.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_library.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_lyrics.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_phone.py
+~/Library/"Application Support"/jamkey/venv/bin/python tests/test_lang.py
 ```

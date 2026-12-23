@@ -12,6 +12,7 @@ import lyrics
 import project
 import settings
 import sound
+from lang import say
 
 lock = threading.RLock()
 known = {}  # what listing a jam gave, until its files change
@@ -24,7 +25,7 @@ class Missing(Exception):
 def find(name):
     path = settings.folder("jams") / name
     if Path(name).name != name or not (path / "log.jsonl").is_file():
-        raise Missing("This jam isn't there any more")
+        raise Missing(say("This jam isn't there any more"))
     return path
 
 
@@ -185,13 +186,13 @@ def audio(folder, video, start=None, end=None):
     return 44 + size, chunks()
 
 
-def to_ableton(folder, video, start=None, end=None, again=False):
+def to_ableton(folder, video, start=None, end=None, again=False, language="en"):
     """Make the project (or find the one made before) and open it."""
     path = Path(notes(folder).get("beats", {}).get(video, {}).get("project", ""))
     if start is not None:
-        path = project.make(folder, video, back(parts(folder, video), start, end))
+        path = project.make(folder, video, back(parts(folder, video), start, end), language)
     elif again or path.suffix != ".als" or not path.exists():
-        path = project.make(folder, video)
+        path = project.make(folder, video, language=language)
     note(folder, video, project=str(path))
     project.open_set(path)
     return settings.nice(path.parent)

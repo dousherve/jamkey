@@ -10,11 +10,13 @@ import time
 from pathlib import Path
 
 import jamlog
+import lang
 import settings
+from lang import say
 
 HERE = Path(__file__).resolve().parent
 STATE = Path(os.environ.get("JAMKEY_STATE", HERE.parent / "recording.json"))  # also the recorder's heartbeat
-WHY = {"unplugged": "The sound card was unplugged. The jam is saved up to there.", "full": "The disk is almost full. The jam is saved up to there."}
+WHY = {"unplugged": say("The sound card was unplugged. The jam is saved up to there."), "full": say("The disk is almost full. The jam is saved up to there.")}
 
 lock = threading.RLock()
 folder = pid = since = problem = None
@@ -44,15 +46,15 @@ def follow():
         if e["event"] == "start":
             since = e["wall"]
         elif e["event"] == "error":
-            problem = e["message"]
+            problem = lang.recognize(e["message"])
         elif e["event"] == "silent":
-            problem = "The mic is silent. Allow Ableton Live in System Settings > Privacy & Security > Microphone."
+            problem = say("The mic is silent. Allow Ableton Live in System Settings > Privacy & Security > Microphone.")
         elif e["event"] == "stop":
             problem = WHY.get(e["reason"])
     seen = len(events)
     if not alive:
         if not any(e["event"] in ("stop", "error") for e in events):
-            problem = "The recorder stopped unexpectedly. The jam is saved up to there."
+            problem = say("The recorder stopped unexpectedly. The jam is saved up to there.")
             jamlog.write_summary(folder)
         if since is None:
             shutil.rmtree(folder, ignore_errors=True)  # nothing was recorded
@@ -77,7 +79,7 @@ def start():
         try:
             jams.mkdir(parents=True, exist_ok=True)
             if shutil.disk_usage(jams).free < 5_000_000_000:
-                problem = "Not enough free space on the disk to record"
+                problem = say("Not enough free space on the disk to record")
                 return
             new = jams / time.strftime("%Y-%m-%d %H.%M.%S")
             while new.exists():  # stopped and started again within a second
@@ -86,7 +88,7 @@ def start():
             new.mkdir()
         except OSError as e:
             print("jam:", repr(e), file=sys.stderr, flush=True)
-            problem = f"Couldn't write in {settings.nice(jams)}"
+            problem = say("Couldn't write in {folder}", folder=settings.nice(jams))
             return
         folder = new
         STATE.touch()
@@ -100,7 +102,7 @@ def start():
             if since or not folder:
                 return
         stop()
-        problem = "The sound card isn't answering"
+        problem = say("The sound card isn't answering")
 
 
 def stop():

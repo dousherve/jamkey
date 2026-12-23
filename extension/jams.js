@@ -2,11 +2,12 @@ const $ = (s, from = document) => from.querySelector(s);
 const PLAY = "M4 2.2v11.6L13.5 8z", PAUSE = "M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z";
 const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":").replace(/^0:0?/, "");
 const plain = (track) => track.replace(/^\d+\s+/, ""); // Live shows "2 LH" for the second track
+speak(document);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name);
 
 async function post(path, body = {}) {
   try {
-    const r = await fetch("http://127.0.0.1:47810" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await fetch("http://127.0.0.1:47810" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, lang }) });
     return r.headers.get("Content-Type").startsWith("audio/") ? await r.blob() : await r.json();
   } catch {
     return null; // Ableton is closed, and the helper with it
@@ -21,13 +22,13 @@ const unfolded = new Set(), shapes = new Map(), drawn = new Map(); // what drawi
 const audio = new Audio();
 let playing = null; // { jam, id } of what's loaded, and its card's functions
 
-function message(text, button = false) {
-  $("#message").hidden = !text;
-  $("#message p").textContent = text;
+function message(words, button = false) { // words() gives the text, none hides it
+  say($("#message p"), words);
+  $("#message").hidden = !$("#message p").textContent;
   $("#message button").hidden = !button;
 }
 $("#message button").addEventListener("click", async () => {
-  message("Opening Ableton… Your jams show up here when it's ready.");
+  message(() => t("Opening Ableton… Your jams show up here when it's ready."));
   await chrome.runtime.sendMessage({ path: "/live" });
 });
 
@@ -36,7 +37,7 @@ async function load() {
   if (!answer?.jams) {
     const { live } = await chrome.storage.session.get("live");
     const opening = live && !live.failed && Date.now() - live.at < 90000;
-    if (jams === null) message(answer ? "Restart Ableton Live to finish updating jamkey." : opening ? "Opening Ableton… Your jams show up here when it's ready." : "Open Ableton to see your jams.", !answer && !opening);
+    if (jams === null) message(() => (answer ? t("Restart Ableton Live to finish updating jamkey.") : opening ? t("Opening Ableton… Your jams show up here when it's ready.") : t("Open Ableton to see your jams.")), !answer && !opening);
     return;
   }
   const before = writes;
@@ -86,7 +87,7 @@ function write(el, text, words) {
 
 // The lines of a beat that have these words, or null if neither they nor the beat do.
 function look(jam, beat, words) {
-  const about = [jam.name, beat.title, beat.author, beat.key ? keyName(beat.key) : "", beat.note].join(" ");
+  const about = [jam.name, beat.title, beat.author, beat.key ? `${keyName(beat.key, "en")} ${keyName(beat.key, "fr")}` : "", beat.note].join(" ");
   const left = words.filter((w) => !has(about, w)), lines = beat.lyrics ?? [], hits = new Set();
   const all = (text) => left.every((w) => has(text, w)), some = (text) => words.some((w) => has(text, w));
   lines.forEach((l, i) => all(`${l.text} ${plain(l.singer ?? "")}`) && some(l.text) && hits.add(i));
@@ -117,8 +118,9 @@ function draw() {
     }
   }
   $("#hint").hidden = !near;
-  message(wanted.length ? "" : words.length ? `Nothing found for “${$(".search").value.trim()}”${onlyStarred ? " in starred beats" : ""}.${jams.some((j) => j.lyricsState === "writing") ? " Some lyrics are still being written." : ""}`
-    : onlyStarred ? "No starred beats yet. Click a star here, or on the badge while you record." : "No jams yet. Click the red dot on a beat's badge to record one.");
+  const found = wanted.length > 0, asked = { words: $(".search").value.trim() }, starred = onlyStarred, writing = jams.some((j) => j.lyricsState === "writing");
+  message(() => (found ? "" : words.length ? (starred ? t("Nothing found for “{words}” in starred beats.", asked) : t("Nothing found for “{words}”.", asked)) + (writing ? ` ${t("Some lyrics are still being written.")}` : "")
+    : starred ? t("No starred beats yet. Click a star here, or on the badge while you record.") : t("No jams yet. Click the red dot on a beat's badge to record one.")));
   // Only redraw what changed: you may be listening.
   const before = new Map(drawn);
   drawn.clear();
@@ -132,17 +134,25 @@ function draw() {
 let typing;
 $(".search").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(() => jams && draw(), 100); });
 
+// "Wednesday 23 December", "Mercredi 23 décembre"
+function day(date) {
+  const text = date.toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { weekday: "long", day: "numeric", month: "long", ...(date.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
+  return text[0].toUpperCase() + text.slice(1);
+}
+const hour = (date) => date.toLocaleTimeString(lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+
 function drawJam(jam, words) {
   const el = $("#jam").content.cloneNode(true).firstElementChild;
+  translate(el);
   const date = new Date(jam.start);
   const name = $(".name", el);
-  name.placeholder = date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", ...(date.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
+  say(name, () => day(date), "placeholder");
   name.value = jam.name;
   name.classList.toggle("hit", words.some((w) => has(jam.name, w)));
   name.addEventListener("change", () => { jam.name = name.value.trim(); keep(jam, { name: jam.name }); });
   name.addEventListener("keydown", (e) => e.key === "Enter" && name.blur());
   const singers = [...new Set(jam.beats.flatMap((b) => b.singers))].map(plain);
-  $(".soft", el).textContent = [(jam.name ? name.placeholder + ", " : "") + date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), clock(jam.length) + " long", singers.join(" and ")].filter(Boolean).join(" · ");
+  say($(".soft", el), () => [(jam.name ? `${day(date)}, ` : "") + hour(date), t("{time} long", { time: clock(jam.length) }), listed(singers)].filter(Boolean).join(" · "));
   $(".show", el).addEventListener("click", () => post("/show", { jam: jam.id }));
   // Starred first, then the ones you sang on most. The others are folded away.
   const good = (b) => b.starred || b.sung >= 3 || words.length;
@@ -150,7 +160,7 @@ function drawJam(jam, words) {
   $(".beats", el).replaceChildren(...sorted.filter(good).map((b) => drawBeat(jam, b, words)));
   const rest = jam.beats.filter((b) => !good(b)), fold = $("details", el);
   fold.hidden = !rest.length;
-  $("summary", el).textContent = `${rest.length} beat${rest.length > 1 ? "s" : ""} without singing`;
+  say($("summary", el), () => count(rest.length, "{n} beat without singing", "{n} beats without singing"));
   fold.addEventListener("toggle", () => fold.open && fold.children.length === 1 && fold.append(...rest.map((b) => drawBeat(jam, b, words))));
   return el;
 }
@@ -162,11 +172,13 @@ const keep = async (jam, change) => {
 
 function drawBeat(jam, beat, words) {
   const el = $("#beat").content.cloneNode(true).firstElementChild, key = `${jam.id} ${beat.id}`;
+  translate(el);
   write($(".title", el), $(".title", el).title = beat.title, words);
-  const who = beat.singers.map(plain).join(" and ");
+  const about = document.createTextNode("");
+  say(about, () => [beat.key ? keyName(beat.key) : t("Chromatic"), beat.bpm && `${beat.bpm} BPM`, beat.sung >= 1 ? t("{who} for {time}", { who: listed(beat.singers.map(plain)) || t("Voice"), time: clock(beat.sung) }) : ""].filter(Boolean).join(" · "), "data");
   const author = document.createElement("span");
   write(author, beat.author ? ` · ${beat.author}` : "", words);
-  $(".soft", el).append([beat.key ? keyName(beat.key) : "Chromatic", beat.bpm && `${beat.bpm} BPM`, beat.sung >= 1 ? `${who || "Voice"} for ${clock(beat.sung)}` : ""].filter(Boolean).join(" · "), author);
+  $(".soft", el).append(about, author);
 
   const star = $(".star", el);
   star.ariaPressed = String(beat.starred);
@@ -217,10 +229,11 @@ function drawBeat(jam, beat, words) {
   // Listening.
   const play = $(".play", el);
   const mine = () => playing?.jam === jam.id && playing.id === beat.id;
+  const sayPlay = say(play, () => (mine() && !audio.paused ? t("Pause") : t("Play")), "ariaLabel");
   const show = () => {
     const on = mine() && !audio.paused, loaded = mine() && !playing.loading;
     $("path", play).setAttribute("d", on ? PAUSE : PLAY);
-    play.ariaLabel = on ? "Pause" : "Play";
+    sayPlay();
     head.hidden = !loaded;
     if (loaded) head.style.left = `${(100 * audio.currentTime) / beat.length}%`;
     follow(loaded ? audio.currentTime : null);
@@ -236,7 +249,7 @@ function drawBeat(jam, beat, words) {
       const blob = await post("/audio", { jam: jam.id, id: beat.id });
       play.disabled = false;
       if (!mine()) return; // another one was clicked meanwhile
-      if (!(blob instanceof Blob)) { playing = null; return problem(blob?.problem ?? "Open Ableton to listen to your jams."); }
+      if (!(blob instanceof Blob)) { playing = null; return problem(() => blob?.problem ?? t("Open Ableton to listen to your jams.")); }
       URL.revokeObjectURL(audio.src);
       audio.src = URL.createObjectURL(blob);
       playing.loading = false;
@@ -251,7 +264,7 @@ function drawBeat(jam, beat, words) {
   const rows = lines.map((l) => {
     const row = document.createElement("button"), [at, name, text] = ["soft", "who", "words"].map((c) => { const s = document.createElement("span"); s.className = c; return s; });
     row.className = "line";
-    row.title = "Listen from here";
+    say(row, () => t("Listen from here"), "title");
     at.textContent = clock(l.at);
     write(text, l.text, words);
     row.append(at, ...(several ? [name] : []), text);
@@ -259,6 +272,7 @@ function drawBeat(jam, beat, words) {
     return row;
   });
   const hits = beat.hits ?? new Set(), few = hits.size ? hits.size === lines.length : lines.length <= FEW + 1;
+  const sayMore = say(more, () => (unfolded.has(key) ? t("Show fewer") : t("Show all {n} lines", { n: lines.length })));
   let shown = null;
   const follow = (time) => {
     const now = time === null ? -1 : lines.findLastIndex((l) => l.at - 0.2 <= time), all = unfolded.has(key) || few;
@@ -273,20 +287,23 @@ function drawBeat(jam, beat, words) {
       before = lines[i].singer;
     });
     more.hidden = few;
-    more.textContent = all ? "Show fewer" : `Show all ${lines.length} lines`;
+    sayMore();
   };
   more.addEventListener("click", () => { unfolded.delete(key) || unfolded.add(key); show(); });
   copy.addEventListener("click", async () => {
     const text = lines.map((l, i) => (several && l.singer !== lines[i - 1]?.singer ? `${i ? "\n" : ""}${plain(l.singer ?? "")}:\n` : "") + l.text).join("\n");
-    copy.textContent = await navigator.clipboard.writeText(text).then(() => "Copied", () => "Couldn't copy");
-    setTimeout(() => { copy.textContent = "Copy"; }, 1500);
+    copied = await navigator.clipboard.writeText(text).then(() => true, () => false);
+    sayCopy();
+    setTimeout(() => { copied = null; sayCopy(); }, 1500);
   });
-  const state = beat.sung < 1 || !writes ? "" : jam.lyricsState === "writing" ? "Writing the lyrics…" : jam.lyricsState === "failed" ? "Couldn't write the lyrics. Details are in helper.log." : !lines.length && beat.sung >= 3 ? "No words heard." : "";
-  $(".lyrics", el).hidden = !lines.length && !state;
+  let copied = null; // for a moment: whether it worked
+  const sayCopy = say(copy, () => (copied === null ? t("Copy") : copied ? t("Copied") : t("Couldn't copy")));
+  const sings = beat.sung >= 1 && writes, state = $(".tools p", el);
+  say(state, () => !sings ? "" : jam.lyricsState === "writing" ? t("Writing the lyrics…") : jam.lyricsState === "failed" ? t("Couldn't write the lyrics. Details are in helper.log.") : !lines.length && beat.sung >= 3 ? t("No words heard.") : "");
+  $(".lyrics", el).hidden = !lines.length && !state.textContent;
   $(".lyrics", el).classList.toggle("several", several);
   $(".lyrics", el).style.setProperty("--who", `${Math.min(12, Math.max(...lines.map((l) => plain(l.singer ?? "").length)) + 1)}ch`);
   $(".lines", el).append(...rows);
-  $(".tools p", el).textContent = state;
   copy.hidden = !lines.length;
   follow(null);
 
@@ -298,14 +315,18 @@ function drawBeat(jam, beat, words) {
   let ready = null; // a file to send, when Chrome wants another click first
   const make = $(".make", el), again = $(".again", el), share = $(".share", el);
   const place = (e) => { const box = wave.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * beat.length; };
+  let making = null; // the project: "new", or "old" when it only has to open
+  const sayMake = say(make, () => (making ? making === "old" ? t("Opening…") : t("Making the project…") :
+    selection ? t("Open {from} to {to} in Ableton", { from: clock(selection[0]), to: clock(selection[1]) }) : beat.project ? t("Open the project") : t("Open in Ableton")));
+  const sayShare = say(share, () => (share.disabled ? t("Making the file…") : ready ? t("Send") : selection ? t("Share this part") : t("Share")));
   const choose = (value) => {
     if (value !== selection) ready = null;
     selection = value;
     chosen.hidden = !value;
     if (value) { chosen.style.left = `${(100 * value[0]) / beat.length}%`; chosen.style.width = `${(100 * (value[1] - value[0])) / beat.length}%`; }
-    make.textContent = value ? `Open ${clock(value[0])} to ${clock(value[1])} in Ableton` : beat.project ? "Open the project" : "Open in Ableton";
+    sayMake();
     again.hidden = !!value || !beat.project;
-    share.textContent = share.disabled ? "Making the file…" : ready ? "Send" : value ? "Share this part" : "Share";
+    sayShare();
   };
   wave.addEventListener("pointerdown", (e) => { if (e.button) return; from = place(e); wave.setPointerCapture(e.pointerId); });
   wave.addEventListener("pointermove", (e) => {
@@ -323,16 +344,19 @@ function drawBeat(jam, beat, words) {
   });
   wave.addEventListener("pointercancel", () => { from = null; });
 
-  const problem = (text) => { $(".problem", el).hidden = !text; writeWithLink($(".problem", el), text ?? "", (path) => post("/open", { path })); };
+  const linked = (node, words) => say(node, words, "link", (text) => writeWithLink(node, text, (path) => post("/open", { path })));
+  const problem = (words) => { $(".problem", el).hidden = !words; linked($(".problem", el), words ?? (() => "")); };
   const open = async (fresh) => {
     problem();
     audio.pause();
     make.disabled = again.disabled = true;
-    make.textContent = beat.project && !fresh && !selection ? "Opening…" : "Making the project…";
+    making = beat.project && !fresh && !selection ? "old" : "new";
+    sayMake();
     const answer = await post("/project", { jam: jam.id, id: beat.id, ...(selection && { start: selection[0], end: selection[1] }), ...(fresh && { again: true }) });
     make.disabled = again.disabled = false;
+    making = null;
     if (answer?.project) beat.project = true;
-    else problem(answer?.problem ?? (answer ? "That didn't work. Details are in helper.log." : "Open Ableton first, then try again."));
+    else problem(() => answer?.problem ?? (answer ? t("That didn't work. Details are in helper.log.") : t("Open Ableton first, then try again.")));
     choose(selection);
   };
   // The Mac's own share menu: AirDrop, Messages, Mail… Chrome only opens it just after a click, so when the
@@ -360,9 +384,9 @@ function drawBeat(jam, beat, words) {
     const sound = made?.name && await post("/shared", { name: made.name });
     share.disabled = false;
     choose(selection);
-    if (!made?.name) return problem(made?.problem ?? (!made ? "Open Ableton first, then try again." : made.error === "not found" ? "Restart Ableton Live to finish updating jamkey." : "That didn't work. Details are in helper.log."));
+    if (!made?.name) return problem(() => made?.problem ?? (!made ? t("Open Ableton first, then try again.") : made.error === "not found" ? t("Restart Ableton Live to finish updating jamkey.") : t("That didn't work. Details are in helper.log.")));
     saved.hidden = false;
-    writeWithLink(saved, `Saved in ${made.folder}`, (path) => post("/open", { path }));
+    linked(saved, () => t("Saved in {folder}", { folder: made.folder }));
     if (selection !== part) return; // you're already on another passage
     // Chrome refuses to share "audio/mp4", the usual type of an .m4a.
     if (sound instanceof Blob) send({ files: [new File([sound], made.name, { type: "audio/x-m4a" })], folder: made.folder });
@@ -388,6 +412,6 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
   audio.paused ? audio.play().then(playing.show) : audio.pause();
 });
-load();
+languageReady.finally(load);
 // Another jam may have ended, its lyrics be written, or Ableton opened. Not while you're typing or choosing, or a file is being made.
 setInterval(() => document.visibilityState === "visible" && !document.activeElement?.matches(".name, .note") && $(".chosen:not([hidden]), .foot button:disabled") === null && load(), 3000);

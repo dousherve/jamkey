@@ -189,7 +189,7 @@ const FR = {
   "Who's singing": "Qui est au micro",
   "Mic on": "Micro allumé",
   "Mic off": "Micro coupé",
-  "Star": "Étoile",
+  "Star": "Favorite",
   "Starred": "Ajoutée",
   "Hold to stop": "Maintiens pour arrêter",
   "Record": "Enregistrer",
@@ -209,7 +209,7 @@ const FR = {
   "Chrome wants a click first: click anywhere on the YouTube page on the Mac. Once is enough.": "Chrome attend un clic : sur le Mac, clique une fois sur la page YouTube.",
   "A project is open in Ableton: its key stays": "Un projet est ouvert dans Ableton : il garde sa tonalité",
   "Ableton isn't answering": "Ableton ne répond pas",
-  "No AutoTune with Key and Scale in this set": "Aucun AutoTune avec Key et Scale dans ce set",
+  "No AutoTune with Key and Scale in this set": "Pas d'AutoTune avec Key et Scale dans ce set",
   "Couldn't find the key, choose it here": "Tonalité introuvable, choisis-la ici",
   "Jam saved": "Jam enregistrée",
   "The Mac didn't answer. Try again.": "Le Mac n'a pas répondu. Réessaie.",
@@ -270,7 +270,7 @@ function sign(text) {
 // ---- Talking to the Mac
 let run = "", gone = false;
 async function ask(path, body = {}) {
-  const text = JSON.stringify({ ...body, me, lang });
+  const asked = lang, text = JSON.stringify({ ...body, me, lang });
   for (let again = 0; again < 2; again++) {
     const once = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16)).join("");
     const r = await fetch(path, { method: "POST", headers: { "X-Jamkey": `${run} ${once} ${sign(`${run}\n${once}\n${path}\n${text}`)}` }, body: text, signal: AbortSignal.timeout(30000) });
@@ -278,7 +278,7 @@ async function ask(path, body = {}) {
     if (r.status === 401) { run = answer.run; continue; } // jamkey restarted, as it does with every set
     if (r.status === 403) { gone = true; showAway(); }
     if (!r.ok) throw Error(r.status);
-    return answer;
+    return { ...answer, lang: asked };
   }
   throw Error("restarting");
 }
@@ -306,7 +306,7 @@ function hear(answer) {
   const before = now;
   now = { seen: before?.seen, ...answer };
   if (before?.recording && !now.recording) say(now.recordProblem ?? t("Jam saved"), !now.recordProblem);
-  else if (now.recordProblem && now.recordProblem !== before?.recordProblem && before) say(now.recordProblem);
+  else if (now.recordProblem && now.recordProblem !== before?.recordProblem && now.lang === before?.lang) say(now.recordProblem);
   render();
 }
 // A new set takes a few seconds to open: no need to alarm anyone at once.

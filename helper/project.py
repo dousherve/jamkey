@@ -17,6 +17,7 @@ import jamlog
 import keyparse
 import settings
 import sound
+from lang import say, translate
 
 PLAN = "jamkey.json"
 
@@ -35,7 +36,7 @@ def template():
     folder = Path("~/Music/Ableton/User Library/Templates").expanduser()
     sets = [p for p in folder.glob("*.als") if "backup" not in p.name.lower()]
     if not sets:
-        raise Problem("There's no template in Ableton's User Library > Templates")
+        raise Problem(say("There's no template in Ableton's User Library > Templates"))
     return max(sets, key=lambda p: p.stat().st_mtime)
 
 
@@ -45,7 +46,7 @@ def beat_file(jam, video, title, tmp):
             return jam / e["file"]
     path = beatfiles.find(video) or beatfiles.download(video, tmp, beatfiles.GOOD, beatfiles.quietly)
     if not path:
-        raise Problem("The beat couldn't be downloaded from YouTube. Try again in a moment.")
+        raise Problem(say("The beat couldn't be downloaded from YouTube. Try again in a moment."))
     return Path(path)
 
 
@@ -73,12 +74,12 @@ def takes(jam, video, parts=None):
     return sorted(result, key=lambda t: t["start"])
 
 
-def make(jam, video, parts=None):
-    """Returns the path of the new set."""
+def make(jam, video, parts=None, language="en"):
+    """Returns the path of the new set. language: for what Live says about it, and Beat.txt."""
     jam = Path(jam)
     beat = next((b for b in jamlog.beats(jam) if b["id"] == video), None)
     if not beat:
-        raise Problem("This beat isn't in that jam")
+        raise Problem(say("This beat isn't in that jam"))
     base = template()
     title = beatfiles.file_name(beat["title"] or video, video, "").removesuffix(f" [{video}]").strip() or video
     projects = settings.folder("projects")
@@ -118,12 +119,12 @@ def make(jam, video, parts=None):
         shutil.copyfile(base, live_set)
         # Live's script only fills a set that hasn't been saved since: after that, it's the user's.
         plan = {"set": live_set.name, "size": live_set.stat().st_size, "title": beat["title"], "id": video, "key": beat["key"], "bpm": beat["bpm"],
-                "beat": "Samples/Imported/Beat.wav", "beatSeconds": round(len(mono) / rate, 5), "clips": clips}
+                "beat": "Samples/Imported/Beat.wav", "beatSeconds": round(len(mono) / rate, 5), "clips": clips, "lang": language}
         (new / PLAN).write_text(json.dumps(plan, ensure_ascii=False, indent=1))
-        (new / "Beat.txt").write_text("\n".join(line for line in [
-            beat["title"], f"By {beat['author']}" if beat.get("author") else None, f"https://youtu.be/{video}", "",
-            f"Key: {keyparse.name(beat['key'])}" if beat["key"] else None, f"BPM: {beat['bpm']}" if beat["bpm"] else None,
-            f"From the jam of {jam.name}", f"Made {time.strftime('%Y-%m-%d')} by jamkey", ""] if line is not None))
+        (new / "Beat.txt").write_text("\n".join(line for line in translate([
+            beat["title"], say("By {author}", author=beat["author"]) if beat.get("author") else None, f"https://youtu.be/{video}", "",
+            say("Key: {key}", key=keyparse.name(beat["key"])) if beat["key"] else None, say("BPM: {bpm}", bpm=beat["bpm"]) if beat["bpm"] else None,
+            say("From the jam of {jam}", jam=jam.name), say("Made {date} by jamkey", date=time.strftime("%Y-%m-%d")), ""], language) if line is not None))
         shutil.move(new, to)
     return to / live_set.name
 
@@ -132,4 +133,4 @@ def open_set(path):
     app = settings.FILE.with_name("live-app")
     cmd = [os.environ.get("JAMKEY_OPEN", "/usr/bin/open")] + (["-a", app.read_text().strip()] if app.exists() else []) + [str(path)]
     if subprocess.run(cmd, capture_output=True).returncode:
-        raise Problem("Ableton couldn't open the project. It's in " + settings.nice(path.parent))
+        raise Problem(say("Ableton couldn't open the project. It's in {folder}", folder=settings.nice(path.parent)))
