@@ -1,0 +1,108 @@
+"""The phone page's door, with a pretend phone, extension and Ableton. No internet, nothing on the network."""
+import hashlib, hmac, html.parser, http.client, json, os, pathlib, re, secrets, socket, stat, sys, threading, time, urllib.error
+from test_jam import Rig, A, B, ROOT
+import lang, phone
+
+def name(): return phone.name()
+
+class Phone:
+    def __init__(self, port, secret): self.port, self.secret, self.run, self.last = port, secret, "", None
+    def send(self, method, path, body=b"", **headers):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=25); c.request(method, path, body, headers); r = c.getresponse(); return r.status, r.read(), dict(r.getheaders())
+    def raw(self, path, body, signature=None, host=None):
+        once = secrets.token_hex(4); signature = signature or hmac.new(self.secret.encode(), f"{self.run}\n{once}\n{path}\n".encode() + body, hashlib.sha256).hexdigest()
+        self.last = {"X-Jamkey": f"{self.run} {once} {signature}", **({"Host": host} if host else {})}
+        code, out, _ = self.send("POST", path, body, **self.last); return code, json.loads(out)
+    def ask(self, path, /, **body):
+        body = json.dumps({"me": "phone", **body}).encode(); code, out = self.raw(path, body)
+        if code == 401: self.run = out["run"]; code, out = self.raw(path, body)
+        return out if code == 200 else code
+
+def rig(port, **env):
+    r = Rig(port, JAMKEY_PHONE_HOST="127.0.0.1", JAMKEY_PHONE_PORT=str(port + 2), **env); r.env["JAMKEY_PHONE"] = str(r.tmp / "phone.json"); return r.helper()
+def secret(r): return json.loads((r.tmp / "phone.json").read_text())["secret"]
+def closed(port):
+    try: Phone(port, "").send("GET", "/")
+    except ConnectionRefusedError: return True
+def later(f, *a, **k):
+    out = []
+    def go():
+        try: out.append(f(*a, **k))
+        except OSError as e: out.append(e)  # the helper stopped
+    t = threading.Thread(target=go, daemon=True); t.start(); return lambda: (t.join(25), out[0])[1]
+
+def test_french():
+    page = (ROOT / "helper/phone.html").read_text(); table = re.search(r"const FR = (\{.*?\n\});", page, re.S); french = json.loads(table[1]); script = page.replace(table[0], "").split("<script>")[1]
+    said = set(re.findall(r'"((?:[^"\\]|\\.)*)"', " ".join(re.findall(r"\bt\(([^()]*)", script)))) - {"minor"}; bare = []  # t(a ? "x" : "y") counts for both
+    class Texts(html.parser.HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            self.tag, attrs = tag, dict(attrs); self.t = "data-t" in attrs or "lang" in attrs; said.update(attrs[a] for a in ("aria-label", "placeholder") if a in attrs)
+        def handle_data(self, text):
+            if text.strip() and self.tag not in ("style", "script", "title"): said.add(text) if self.t else bare.append(text)
+    Texts().feed(page.split("<script>")[0]); said.difference_update({"English", "Français"})
+    assert not bare, bare  # words on the page that nobody translates
+    assert said == set(french), (said - set(french), set(french) - said)
+    rest = re.sub(r"\bt\([^()]*\)", "", re.sub(r"//.*|const DO_RE_MI.*", "", script)); left = [x for x in re.findall(r'"([A-Z][a-z]+[^"]*)"', rest) + re.findall(r"`([A-Z][a-z]+ [^`]*)`", rest) if x not in ("English", "Français", "X-Jamkey", "NotAllowedError")]; assert not left, left
+    assert json.loads(re.search(r"const DO_RE_MI = (.*?);", page)[1]) == lang.NOTES  # the same notes as on the Mac
+    for en, fr in french.items():
+        assert fr and re.findall(r"\{\w+\}", en) == re.findall(r"\{\w+\}", fr) and not re.search(r"[^ ][?!:;»]|«[^ ]|\b(vous|votre|beats?)\b", fr), fr
+
+def test_door():
+    r = rig(48600); assert closed(48602) and r.post("/phone") == {"on": False} and not (r.tmp / "phone.json").exists()  # off until turned on
+    with socket.create_server(("127.0.0.1", 48602)): assert [r.post("/phone", **x)["problem"] for x in ({"on": True, "lang": "fr"}, {})] == ["Impossible d'ouvrir le port 48602 pour les téléphones", "Couldn't open port 48602 for phones"]
+    r.post("/phone", on=False)
+    s = r.post("/phone", on=True); assert s["on"] and s["phones"] == 0 and s["problem"] is None and len(s["code"]) == len(s["code"][0]) >= 29, s
+    key = secret(r); assert len(key) == 22 and stat.S_IMODE(os.stat(r.tmp / "phone.json").st_mode) == 0o600
+    p = Phone(48602, key); code, page, headers = p.send("GET", "/"); assert code == 200 and b"Search beats" in page and key.encode() not in page and "default-src 'none'" in headers["Content-Security-Policy"]
+    assert [p.send("GET", x)[0] for x in ("/icon.png", "/phone.json", "/../phone.json", "/settings", "//etc/passwd")] == [200, 404, 404, 404, 404]
+    assert p.send("GET", "/", Host="evil.example")[0] == p.send("GET", "/", Host="127.0.0.1.evil.example:48602")[0] == 403 and p.send("GET", "/", Host=f"{name().upper()}:48602")[0] == 200
+    assert p.raw("/state", b"{}")[0] == 401; assert p.ask("/state")["beat"] is None
+    assert p.raw("/state", b"{}", "0" * 64)[0] == p.raw("/state", b"{}", "\u00e9")[0] == p.raw("/state", b"{}", host="evil.example")[0] == Phone(48602, "").send("POST", "/state", b"{}", **{"X-Jamkey": f"{p.run} x {hmac.new(b'', f'{p.run}\nx\n/state\n{{}}'.encode(), hashlib.sha256).hexdigest()}"})[0] == 403
+    assert p.raw("/star", b"{}")[0] == 200; assert p.send("POST", "/star", b"{}", **p.last)[0] == 403  # overheard and sent again
+    assert p.raw("/star", b"{}")[0] == 200; assert p.send("POST", "/record", b"{}", **p.last)[0] == p.send("POST", "/star", b'{"a":1}', **p.last)[0] == 403  # or changed on the way
+    for path in ("/settings", "/folder", "/open", "/forget", "/jams", "/audio", "/share", "/lyrics", "/show", "/note", "/project", "/phone", "/player/", "/orders", "/position", "/"): assert p.ask(path, id=A, which="jams", jam="x", on=True) == 404, path
+    assert p.send("POST", "/state", b"x" * 5000)[0] == 403 and p.ask("/record") == p.ask("/player", do="quit") == p.ask("/play", id=A) == p.ask("/line-up", id="../../etc") == p.ask("/search", words=" ") == 400
+    try: r.post("/state"); assert False
+    except urllib.error.HTTPError as e: assert e.code == 400  # nothing for phones on the Mac's own door
+    print("ok   only what's signed, once, and only the page's buttons")
+    # Live opens another set: the helper restarts, the phone goes on.
+    old = p.last; waiting = later(p.ask, "/state", seen=p.ask("/state")["seen"]); time.sleep(.3); assert r.post("/phone")["phones"] == 1
+    r.p.terminate(); r.p.wait(5); r.helper(); time.sleep(.3); assert p.send("POST", "/star", b"{}", **old)[0] == 401 and p.ask("/state")["youtube"] is False
+    seen = p.ask("/state")["seen"]; waiting = later(p.ask, "/state", seen=seen); time.sleep(.5); t = time.time(); r.post("/phone", disconnect=True)
+    assert waiting() == 403 and time.time() - t < 2 and p.ask("/state") == 403 and secret(r) != key; assert Phone(48602, secret(r)).ask("/state")["beat"] is None
+    assert r.post("/phone", on=False) == {"on": False} and closed(48602); r.post("/phone", on=True); assert Phone(48602, secret(r)).ask("/state") and not closed(48602)
+    r.p.terminate(); r.p.wait(5)
+
+def test_buttons():
+    log = pathlib.Path(__import__("tempfile").mkdtemp()) / "log"; r = rig(48610, FAKE_YT_LOG=str(log)); r.post("/phone", on=True); p = Phone(48612, secret(r)); no = "Open YouTube in Chrome on the Mac first"
+    assert p.ask("/player", do="pause")["problem"] == p.ask("/next")["problem"] == no
+    seen = p.ask("/state")["seen"]; t = time.time(); assert p.ask("/next", lang="fr")["problem"] == "Ouvre d'abord YouTube dans Chrome sur le Mac" and p.ask("/state", lang="fr", seen=seen)["seen"] != seen and time.time() - t < 2  # each phone has its own language
+    tab = lambda n, video, **k: r.post("/player", tab=n, id=video, title=f"Beat {video[:1] if video else ''}", author="Me", **k)
+    r.post("/play", id=A, title="Dark type beat", description="Key: F minor\n138 BPM"); tab(1, A, playing=True, next={"id": B, "title": "Next one"}); tab(2, B, playing=False); tab(3, None)
+    s = p.ask("/state"); assert s["beat"]["key"] == {"root": 5, "mode": "minor"} and s["beat"]["playing"] and s["next"] == {"id": B, "title": "Next one"} and not s["lined"] and [x["name"] for x in s["singers"]] == ["LH", "Napp"], s
+    t = time.time(); run = r.post("/orders")["run"]; assert time.time() - t < 1  # a helper the extension doesn't know answers at once
+    orders = lambda: r.post("/orders", run=run)["orders"]
+    def does(path, /, **body): o = later(orders); time.sleep(.2); assert "problem" not in (a := p.ask(path, **body)), a; return o()
+    assert does("/player", do="pause") == [{"tab": 1, "order": "pause"}] and does("/next") == [{"tab": 1, "order": "open", "id": B}]
+    first = later(orders); time.sleep(.2); second = later(orders); time.sleep(.2); p.ask("/player", do="play"); assert first() == [] and second()[0]["order"] == "play"  # Chrome restarted the extension
+    assert does("/choose", id=A, root=3, mode="minor") == [{"tab": 1, "order": "look"}] and r.post("/beat", id=A)["key"]["root"] == 3 and p.ask("/choose", id=A, root=99, mode="minor") == 400
+    seen = p.ask("/state")["seen"]; w = later(p.ask, "/state", seen=seen); time.sleep(.3); t = time.time(); tab(1, A, playing=False, next={"id": B, "title": "Next one"}); assert w()["beat"]["playing"] is False and time.time() - t < .5  # told at once
+    print("ok   playing, next, key")
+    found = p.ask("/search", words="  sad   piano "); assert found["words"] == "sad piano type beat" and [(b["title"][:3], b["key"], b["bpm"]) for b in found["beats"]] == [("Sad", {"root": 6, "mode": "minor"} | ({"note": "F#"} if "note" in found["beats"][0]["key"] else {}), 82), ("Ano", None, None)], found
+    p.ask("/search", words="sad piano"); p.ask("/search", words="--exec evil beat"); assert log.read_text().splitlines()[-2:] == ["ytsearch20:sad piano type beat", "ytsearch20:--exec evil beat"]
+    S, T = "s" * 11, "t" * 11; assert p.ask("/line-up", id=T)["next"] == {"id": T, "title": "Another type beat"} and does("/next")[0]["id"] == T and does("/play", id=S)[0]["id"] == S
+    o = later(orders); time.sleep(.2); tab(1, A, playing=False, ended=True, next={"id": B, "title": "x"}); assert o() == [{"tab": 1, "order": "open", "id": T}]  # the beat ended
+    tab(1, T, playing=True, next={"id": B, "title": "x"}); s = p.ask("/state"); assert not s["lined"] and s["next"]["id"] == B and s["beat"]["status"] == "notbeat", s
+    r.post("/play", id=B, title="Second type beat", description="Key: A minor"); r.post("/play", id=A, title="Dark type beat", description="Key: F minor"); assert [b["id"] for b in p.ask("/last")["beats"]] == [A, B]
+    print("ok   search, Play next, last played")
+    assert p.ask("/singer", name="LH")["singers"]; assert r.got[-1] == {"arm": "LH"} or {"arm": "LH"} in r.got; assert p.ask("/star") ["starred"] is False
+    assert not any("arm" in g for g in r.got if g != {"arm": "LH"}); n = sum("arm" in g for g in r.got); assert p.ask("/record", on=True)["recording"] and sum("arm" in g for g in r.got) == n  # recording arms nobody
+    assert p.ask("/star")["starred"] and p.ask("/record", on=False)["recording"] is None and len(r.jams()) == 1 and '"star"' in (r.jams()[0] / "log.jsonl").read_text()
+    r.post("/player", tab=1, gone=True); r.post("/player", tab=2, gone=True); r.post("/player", tab=3, gone=True); assert p.ask("/state")["youtube"] is False and p.ask("/player", do="play")["problem"] == no
+    r.p.terminate(); r.p.wait(5); r.env["JAMKEY_FAKE_MISSING"] = "1"; r.helper(); time.sleep(.3)
+    assert [p.ask("/record", on=True, lang=x)["recordProblem"] for x in ("fr", "en")] == ["Branche la carte son pour enregistrer", "Plug in the Scarlett to record"]; r.p.terminate(); r.p.wait(5)
+
+if __name__ == "__main__":
+    want = sys.argv[1:]
+    for n, f in list(globals().items()):
+        if n.startswith("test_") and (not want or n in want): f(); print("ok  ", n)

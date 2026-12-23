@@ -23,6 +23,7 @@ import keyparse
 import lang
 import library
 import lyrics
+import phone
 import project
 import settings
 import share
@@ -50,7 +51,7 @@ def load_cache():
 
 
 def remembered():
-    return {i: b for i, b in beats.items() if b["status"] == "ready" and not b.get("forgotten")}
+    return {i: b for i, b in list(beats.items()) if b["status"] == "ready" and not b.get("forgotten")}
 
 
 def save_cache():
@@ -116,6 +117,14 @@ def note_beat(video):
     """Write the beat being played and its key in the jam's log."""
     if b := beats.get(video):
         jam.log("beat", id=video, title=b["title"], author=b.get("author"), key=b.get("key"), bpm=b.get("bpm"), source=b.get("source"))
+
+
+def record(on):
+    if on:
+        jam.start()
+        note_beat(current)
+    else:
+        jam.stop()
 
 
 def view(video):
@@ -214,14 +223,21 @@ def play(video, title, description, author=""):
         # A written key also replaces one we had to guess from the audio.
         if not b or b["status"] in ("failed", "skipped") or (key and b["source"] == "audio"):
             b = beats[video] = {"title": title[:200], "author": author[:100], "status": "ready" if key else "listening", "source": "description", "key": key, "bpm": keyparse.parse_bpm(title, description)}
-            if key:
-                save_cache()
-            else:
+            if not key:
                 threading.Thread(target=listen, args=(video, b), daemon=True).start()
         elif key and b["source"] == "description" and key != b["key"]:  # remembered by an older jamkey, or rewritten since
             b["key"] = key
-            save_cache()
+        beats[video] = beats.pop(video)  # the last one played is last
+        save_cache()
     apply(video)
+
+
+def pick(video, wanted):
+    """The key chosen by hand: {root, mode}"""
+    root, mode = wanted.get("root"), wanted["mode"]
+    if mode not in ("major", "minor", "chromatic") or (mode != "chromatic" and root not in range(12)) or video not in beats:
+        raise ValueError("bad key")
+    choose(video, None if mode == "chromatic" else {"root": root, "mode": mode})
 
 
 def choose(video, key):
@@ -277,12 +293,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, status())
             if self.path in ("/jams", "/wave", "/audio", "/note", "/project", "/show", "/share", "/shared"):
                 return self.browse(body)
+            if self.path == "/phone":  # the settings sheet
+                return self.reply(200, phone.settle(body))
+            if self.path == "/player":  # a YouTube tab, for the phones
+                return self.reply(200, phone.hear(body) or {})
+            if self.path == "/orders":
+                return self.reply(200, phone.wait_for_orders(body))
             if self.path == "/record":
-                if body["on"] is True:
-                    jam.start()
-                    note_beat(current)
-                else:
-                    jam.stop()
+                record(body["on"] is True)
                 return self.reply(200, {**status(), "jams": settings.nice(settings.folder("jams"))})
             if self.path in ("/settings", "/folder", "/open", "/forget"):
                 changes = {k: v for k, v in body.items() if k in settings.OPTIONS}
@@ -321,10 +339,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, {"id": video, "status": "notbeat", **status()})
                 play(video, title, description, str(body.get("author") or ""))
             elif self.path == "/choose":
-                root, mode = body.get("root"), body["mode"]
-                if mode not in ("major", "minor", "chromatic") or (mode != "chromatic" and root not in range(12)) or video not in beats:
-                    raise ValueError("bad key")
-                choose(video, None if mode == "chromatic" else {"root": root, "mode": mode})
+                pick(video, body)
             elif self.path == "/position":  # where the beat is, for the jam's log
                 numbers = [float(body[k]) for k in ("at", "t", "rate")]
                 if not all(math.isfinite(n) and n >= 0 for n in numbers) or abs(numbers[0] / 1000 - time.time()) > 60:
@@ -431,6 +446,7 @@ def main():
     else:
         sys.exit(f"port {PORT} is busy")
     jam.adopt()
+    phone.start(sys.modules[__name__])
     threading.Thread(target=beatfiles.tidy, daemon=True).start()
     threading.Thread(target=jambeats.watch, daemon=True).start()
     threading.Thread(target=lyrics.watch, daemon=True).start()

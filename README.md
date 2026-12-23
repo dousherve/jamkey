@@ -78,6 +78,26 @@ With your set open in Live, play a type beat on YouTube. The badge appears: the 
 - **Grey or orange dot next to the key:** the key isn't set in Live yet. The text next to it says why.
 - **BPM:** `~` means it was estimated from the audio. Live's tempo only follows it if you turn that on in the settings.
 
+## Control it from a phone
+
+You're at the mic, the Mac isn't. A page on your phone has the buttons you need: record, star, who's singing, the key, play, restart, next beat, and a search for new ones.
+
+1. On the Mac, click the jamkey icon in Chrome's toolbar and then **Control from a phone**, and turn it on. If the Mac asks to accept incoming connections, allow it.
+2. Scan the code with the phone's camera. The phone must be on the same Wi-Fi.
+3. Keep the page open. It reconnects by itself, even after you restart Live.
+
+Several phones can use it at the same time: each one scans the code, which stays there. **Disconnect** cuts them all off, and makes a new code.
+
+- **Record:** one tap starts it. To stop, hold the red button for a moment, so a stray tap can't cut a jam in two.
+- **Mic:** only a tap on a name turns it on. Opening the page or recording never does.
+- **Search beats:** type an artist, a mood or a style; jamkey adds "type beat". Tap a beat to play it now, or **Play next** to line it up: it starts when this one ends, or when you tap **Next beat**. Before you type, you see the beats you played last.
+- **Up next:** what YouTube plays next, or the beat you lined up. The cross goes back to YouTube's.
+- **YouTube must be open** in Chrome on the Mac. The page plays beats in that tab.
+- **The screen stays on** after your first tap, as long as the page is open.
+- **English or French:** the page follows the phone's language. To change it, tap the jamkey logo. Each phone keeps its own.
+
+What it means for safety: the phone can do what's on the page and nothing else. It can't reach your files, recordings or settings. Without the code, nobody can use it. But the connection isn't encrypted: others on the same Wi-Fi could see which beat you're playing and what you tap, and someone able to tamper with the network could do more. Use it at home, and turn it off elsewhere.
+
 ## Settings
 
 Click the jamkey icon in Chrome's toolbar. Except for the switch and the language, the settings need Live to be open. Click a folder's path to open it in the Finder.
@@ -184,6 +204,10 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | No **Lyrics** menu on the Jams page | They need macOS 26 and the command line tools. Run `xcode-select --install`, then `./install.sh` again, and restart Live. |
 | "Couldn't write the lyrics" | macOS may need internet to download the language the first time. Choose **Off** in the **Lyrics** menu, then your language again. The reason is in `helper.log`. |
 | "No words heard" | Somebody sang, but no word could be made out. Check the language in the **Lyrics** menu. |
+| The phone doesn't find the page | Check that it's on the same Wi-Fi as the Mac, not on mobile data or a guest network, and that Live is open. If the Mac's firewall is on, allow incoming connections for Python or Ableton Live in System Settings > Network > Firewall. |
+| "Waiting for Ableton" on the phone | Live is closed or opening a set, or the phone left the Wi-Fi. The page comes back by itself. |
+| "Chrome wants a click first" on the phone | Chrome doesn't let a tab play sound until you've clicked in it. Click anywhere on the YouTube page, once. |
+| "Not connected" on the phone | The code changed. Scan the new one. |
 | `heard.wav` is silent | Choose the Scarlett as the Mac's sound output. In Focusrite Control 2, check that Loopback is in its default mode, Audio Capture. |
 | "Couldn't find the key, pick it here" | YouTube sometimes refuses the download. Click **Try again**, or pick the key yourself. If it keeps happening, run `brew upgrade yt-dlp`. |
 
@@ -203,12 +227,12 @@ rm ~/Library/"Application Support"/Google/Chrome/NativeMessagingHosts/com.jamkey
 ## How it works
 
 - `extension/`: the Chrome badge, and the settings sheet (`popup.html`) and the Jams page (`jams.html`). Reads the title and description, shows the key, lets you correct it. `lang.js` has every text in French; the English is in the code. The two texts Chrome shows itself are in `_locales`.
-- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatfiles.py` keeps and deletes downloaded beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, `project.py` makes the Ableton project, and `share.py` the files to send. `lyrics.py` writes the lyrics: it sends the sung parts to `transcribe.swift`, a small tool around the transcriber built into macOS, and cuts the words into lines where the singer breathes. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log. `lang.py` has the helper's messages in French: each request says which language it wants, so two people can use jamkey in two languages.
+- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatfiles.py` keeps and deletes downloaded beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, `project.py` makes the Ableton project, and `share.py` the files to send. `lyrics.py` writes the lyrics: it sends the sung parts to `transcribe.swift`, a small tool around the transcriber built into macOS, and cuts the words into lines where the singer breathes. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `phone.py` serves the page for phones (`phone.html`) on port 47812 of the local network, only while it's turned on, with its own short list of actions; every request is signed with the secret from the QR code (`qr.py`), which is never sent. What it wants done on YouTube goes through the extension. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log. `lang.py` has the helper's messages in French: each request says which language it wants, so the Mac and each phone can have their own.
 - `live/jamkey/`: the Ableton control script. Starts and stops the helper, and fills the projects, arms the singer's track, and sets Live's tempo and the Key and Scale of every AutoTune that shows them in its panel (UDP 47811).
 
-Remembered keys are in `~/Library/Application Support/jamkey/beats.json`, and settings in `settings.json` beside it.
+Remembered keys are in `~/Library/Application Support/jamkey/beats.json`, and settings in `settings.json` beside it. `phone.json` holds the phones' secret.
 
-Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a pretend sound card, `test_settings.py` a pretend folder dialog, `test_lyrics.py` a pretend transcriber, then the real one on a spoken line, `test_lang.py` checks that every text has its French):
+Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a pretend sound card, `test_settings.py` a pretend folder dialog, `test_phone.py` a pretend phone, `test_lyrics.py` a pretend transcriber, then the real one on a spoken line, `test_lang.py` checks that every text has its French):
 
 ```sh
 python3.14 tests/test_keyparse.py
@@ -217,5 +241,6 @@ python3.14 tests/test_keyparse.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_settings.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_library.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_lyrics.py
+~/Library/"Application Support"/jamkey/venv/bin/python tests/test_phone.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_lang.py
 ```

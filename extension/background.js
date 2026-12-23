@@ -1,18 +1,20 @@
 importScripts("lang.js");
 
 // Web pages can't reach the helper, so the badge asks through here.
-const PATHS = new Set(["/play", "/beat", "/choose", "/stop", "/position", "/record", "/status", "/singer", "/star", "/open"]);
+const PATHS = new Set(["/play", "/beat", "/choose", "/stop", "/position", "/record", "/status", "/singer", "/star", "/open", "/player"]);
+const HELPER = "http://127.0.0.1:47810";
 
 const ask = async (path, body = {}) => {
   let answer;
   try {
-    const r = await fetch("http://127.0.0.1:47810" + path, {
+    const r = await fetch(HELPER + path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...body, lang: await language() }),
     });
     answer = await r.json();
     chrome.storage.session.remove("live");
+    if (phone) listen();
   } catch {
     const { live } = await chrome.storage.session.get("live");
     answer = { status: "offline", opening: !!live && !live.failed && Date.now() - live.at < 90000 };
@@ -31,9 +33,41 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     return true;
   }
   if (!PATHS.has(msg.path)) return;
+  if (msg.path === "/player") return void tell({ ...msg.body, tab: sender.tab.id });
   ask(msg.path, msg.body).then(respond);
   return true;
 });
+
+// A phone can control jamkey (helper/phone.py). What it wants done on YouTube waits at the helper: one open question
+// brings it here at once, even while Live covers Chrome, and each tab does what's meant for it.
+let phone = false, listening = false, run;
+// What the tabs are playing, told one at a time: an old answer arriving last would put the previous beat back.
+let telling = Promise.resolve();
+const tell = (body) => (telling = telling.then(() => ask("/player", body)));
+const listen = async () => {
+  if (listening) return;
+  listening = true;
+  let tries = 0;
+  while (await isOn()) {
+    try {
+      const answer = await (await fetch(HELPER + "/orders", { method: "POST", body: JSON.stringify({ run }) })).json();
+      tries = 0;
+      phone = !!answer.on;
+      await chrome.storage.local.set({ phone });
+      if (!phone) break;
+      if (answer.run !== run) { // a new helper doesn't know the tabs yet
+        run = answer.run;
+        for (const { id } of await chrome.tabs.query({})) chrome.tabs.sendMessage(id, { order: "tell" }).catch(() => {});
+      }
+      for (const msg of answer.orders) chrome.tabs.sendMessage(msg.tab, msg).catch(() => tell({ tab: msg.tab, gone: true }));
+    } catch { // Ableton is opening another set, or it's closed: then the alarm looks again from time to time
+      if (!phone || ++tries > 20) break;
+      await new Promise((done) => setTimeout(done, 1500));
+    }
+  }
+  listening = false;
+};
+chrome.tabs.onRemoved.addListener((tab) => phone && tell({ tab, gone: true }));
 
 // The Jams page: the one already open, else a new tab next to this one.
 const browse = async () => {
@@ -84,7 +118,14 @@ const paint = (on) => {
   chrome.action.setTitle({ title: on ? t("jamkey is on") : t("jamkey is off") });
 };
 chrome.commands.onCommand.addListener(async () => chrome.storage.local.set({ on: !(await isOn()) }));
-chrome.storage.onChanged.addListener(({ on }) => {
+const watchPhone = () => {
+  if (phone) chrome.alarms.get("phone").then((a) => a || chrome.alarms.create("phone", { periodInMinutes: 0.5 }));
+  else chrome.alarms.clear("phone");
+  listen();
+};
+chrome.storage.onChanged.addListener(({ on, phone: turned }) => {
+  if (turned) { phone = !!turned.newValue; watchPhone(); }
+  if (on?.newValue && phone) listen();
   if (!on) return;
   paint(on.newValue);
   if (!on.newValue) ask("/record", { on: false }); // the pill is gone, and its stop button with it
@@ -92,4 +133,5 @@ chrome.storage.onChanged.addListener(({ on }) => {
 chrome.runtime.onStartup.addListener(() => {}); // Chrome forgets the icon when it quits: wake up and paint it again
 languageReady.then(isOn).then(paint);
 onLanguage(() => isOn().then(paint));
+chrome.storage.local.get({ phone: false }).then((s) => { phone = s.phone; watchPhone(); });
 ask("/status");
