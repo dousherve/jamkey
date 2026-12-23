@@ -40,7 +40,7 @@ def main():
         while r["status"] == "listening" and time.time() - t < 60: time.sleep(.3); r = post("/beat", {"id": beat["id"]})
         assert r["status"] == "ready" and r["key"] == {"root": 3, "mode": "minor"} and got[-1] == r["key"], r
         print(f"ok   heard {r['key']} ~{r['bpm']} BPM in {time.time()-t:.1f}s, options {len(r['options'])}")
-        t = time.time(); folder = pathlib.Path(tmp, "jams/beats"); post("/play", {"id": "b" * 11, "title": "Trap type beat"})  # kept even after moving on
+        t = time.time(); folder = pathlib.Path(tmp, "jams/Prods"); post("/play", {"id": "b" * 11, "title": "Trap type beat"})  # kept even after moving on
         while not os.path.exists(tmp + "/downloads.json") and time.time() - t < 40: time.sleep(.3)
         kept, = folder.iterdir()
         assert kept.name == "Melodic Type Beat [OISWVLo9_8o].m4a" and kept.stat().st_size > 2e6 and json.load(open(tmp + "/downloads.json"))[0]["path"] == str(kept), kept

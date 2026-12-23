@@ -84,7 +84,7 @@ Click the jamkey icon in Chrome's toolbar. Except for the switch, the settings n
 - **Jams, Ableton projects in:** where **Open in Ableton** makes its projects, `Music > jamkey > Projects` at first.
 - **Jams, Save the beats too:** on at first. Every beat that plays for 10 seconds or more while you record is saved in the jam's folder. jamkey never deletes these.
 - **Beats downloaded to find their key, Delete:** when a beat's key isn't written on YouTube, jamkey downloads the beat to listen to it. It deletes it once the key is found, unless you choose to keep it for 7, 30 or 90 days, or forever.
-- **Beats downloaded to find their key, Keep in:** where kept beats go, `Music > jamkey > beats` at first. They're `.m4a` files named after the video, ready to drag into Live.
+- **Beats downloaded to find their key, Keep in:** where kept beats go, `Music > jamkey > Prods` at first. They're `.m4a` files named after the video, ready to drag into Live.
 
 jamkey only deletes beats it saved itself. Rename or move one, and it's yours to keep.
 

@@ -10,7 +10,7 @@ from pathlib import Path
 
 FILE = Path(os.environ.get("JAMKEY_SETTINGS", Path(__file__).resolve().parent.parent / "settings.json"))
 JAMS = os.environ.get("JAMKEY_JAMS", "~/Music/jamkey")
-FOLDERS = {"jams": JAMS, "beats": os.environ.get("JAMKEY_BEATS", JAMS + "/beats"), "projects": os.environ.get("JAMKEY_PROJECTS", JAMS + "/Projects")}
+FOLDERS = {"jams": JAMS, "beats": os.environ.get("JAMKEY_BEATS", JAMS + "/Prods"), "projects": os.environ.get("JAMKEY_PROJECTS", JAMS + "/Projects")}
 OPTIONS = {  # the possible values, the default first
     "keepDays": (0, 7, 30, 90, None),  # days to keep a beat downloaded to find its key: 0 = delete it at once, None = forever
     "tempo": (False, True),  # set Live's tempo to the beat's

@@ -111,7 +111,7 @@ def test_old_jams_are_kept():
 
 def test_beats_saved_with_the_jam():
     r = Rig(48100, JAMKEY_ENOUGH="2.5").helper(); log = r.tmp / "yt.log"; r.env["FAKE_YT_LOG"] = str(log); r.p.terminate(); r.p.wait(5); r.helper()
-    C, D = "c" * 11, "d" * 11; old = r.tmp / "jams/beats"; old.mkdir(); (old / f"Kept [{B}].m4a").write_text("kept earlier")
+    C, D = "c" * 11, "d" * 11; old = r.tmp / "jams/Prods"; old.mkdir(); (old / f"Kept [{B}].m4a").write_text("kept earlier")
     def open_beat(i): r.post("/play", id=i, title=f"{i[0]} type beat", description="100 / Am")
     for i in (A, B, C, D): open_beat(i)
     r.post("/record", on=True)
