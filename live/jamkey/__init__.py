@@ -1,6 +1,6 @@
 """jamkey control script for Ableton Live: sets Key and Scale on every AutoTune in the set, and the tempo.
 
-It also arms the singer's track, and fills the projects that jamkey makes from a jam or a beat.
+Only in a new set, never saved: a saved one is someone's work, and jamkey changes nothing in it. It also arms the singer's track, and fills the projects that jamkey makes from a jam or a beat.
 """
 import json
 import os
@@ -110,7 +110,10 @@ class jamkey(ControlSurface):
     def update_display(self):
         super().update_display()
         self._ticks += 1
+        if self._ticks < 10:
+            return
         if self._ticks == 10:  # a second after the set has opened
+            self.log_message("jamkey changes nothing in the saved set %s" % self.song().file_path if self._saved() else "jamkey follows YouTube in this new set")
             self._filling = self._fill()
         if self._filling:
             try:
@@ -129,14 +132,13 @@ class jamkey(ControlSurface):
             try:
                 request = json.loads(data)
                 if request.get("ask") == "singers":
-                    project = self._project()
-                    answer = {"singers": self._singers(), "project": project and project["title"]}
+                    answer = {"singers": self._singers(), "project": self._saved()}
+                elif self._saved():  # it has its own key and tempo, and its own tracks to record on
+                    answer = {"singers": self._singers(), "voices": 0, "tempo": 0, "project": self._saved()}
                 elif "arm" in request:
                     for track in self._voices():
                         track.arm = track.name == request["arm"]
                     answer = {"singers": self._singers()}
-                elif self._project():  # a finished project has its own key and tempo
-                    answer = {"voices": 0, "tempo": 0, "project": self._project()["title"]}
                 elif "tempo" in request:
                     self.song().tempo = min(999.0, max(20.0, float(request["tempo"])))
                     self.log_message("jamkey set the tempo to %s" % request["tempo"])
@@ -152,6 +154,10 @@ class jamkey(ControlSurface):
 
     def _singers(self):
         return [{"name": t.name, "armed": bool(t.arm)} for t in self._voices()]
+
+    def _saved(self):
+        """The name of the open set, or None if it's a new one that was never saved."""
+        return os.path.splitext(os.path.basename(self.song().file_path or ""))[0] or None
 
     def _project(self):
         """What jamkey.json says, if the open set is in a project that jamkey made."""

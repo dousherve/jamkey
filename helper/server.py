@@ -70,7 +70,7 @@ def ask_live(request):
         s.settimeout(1.0)
         s.sendto(json.dumps(request).encode(), LIVE)
         try:
-            return json.loads(s.recv(4096))
+            return json.loads(s.recv(65535))
         except (OSError, ValueError):
             return {}
 
@@ -90,7 +90,7 @@ def tell_tempo(again=False):
             tempo = now
 
 
-mic = {"at": 0, "singers": [], "project": None}  # who can sing and who does, and the jamkey project that's open, if any
+mic = {"at": 0, "singers": [], "project": None}  # who can sing and who does, and the saved set that's open, if any: jamkey leaves it alone
 
 
 def status():

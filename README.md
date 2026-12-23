@@ -63,7 +63,9 @@ Save the set as your default template so you only do this once.
 
 ### 5. Check that it works
 
-With your set open in Live, play a type beat on YouTube. The badge appears: the key on a line under the title, and next to the like button, a pill to record and browse your jams, with the names of your voice tracks. Key and Scale change on every AutoTune.
+With a new set open in Live, play a type beat on YouTube. The badge appears: the key on a line under the title, and next to the like button, a pill to record and browse your jams, with the names of your voice tracks. Key and Scale change on every AutoTune.
+
+jamkey only changes a new set, one that was never saved. Once a set is saved, it's a project: jamkey leaves its keys, its tempo and its tracks alone, and the badge says so. To jam again, open a new set with **File > New Live Set**.
 
 ## Use
 
@@ -165,7 +167,7 @@ In the project:
 Good to know:
 
 - **Save the project in Live to keep your changes.** If you close it without saving, jamkey fills it again the next time you open it. Once saved, jamkey never touches it.
-- While a project is open, playing beats on YouTube doesn't change its key or tempo.
+- While a project is open, playing beats on YouTube doesn't change its key or tempo. That's true of every saved set, not only those jamkey made.
 - The template is the latest set in Live's `User Library > Templates` whose name doesn't contain "backup".
 - Moments when the beat played at another speed can be listened to, but aren't put in the project.
 - Projects go in `~/Music/jamkey/Projects`. You can change that in the settings.
@@ -264,7 +266,7 @@ rm ~/Library/"Application Support"/Google/Chrome/NativeMessagingHosts/com.jamkey
 
 Remembered keys are in `~/Library/Application Support/jamkey/beats.json`, and settings in `settings.json` beside it. `phone.json` holds the phones' secret.
 
-Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a pretend sound card, `test_settings.py` a pretend folder dialog, `test_project.py` a pretend YouTube, `test_phone.py` a pretend phone, `test_lyrics.py` a pretend transcriber, then the real one on a spoken line, `test_lang.py` checks that every text has its French):
+Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a pretend sound card, `test_settings.py` a pretend folder dialog, `test_project.py` a pretend YouTube, `test_phone.py` a pretend phone, `test_lyrics.py` a pretend transcriber, then the real one on a spoken line, `test_live.py` a pretend Live, `test_lang.py` checks that every text has its French):
 
 ```sh
 python3.14 tests/test_keyparse.py
@@ -276,5 +278,6 @@ python3.14 tests/test_beatname.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_project.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_lyrics.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_phone.py
+python3.14 tests/test_live.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_lang.py
 ```

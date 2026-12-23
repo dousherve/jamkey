@@ -185,7 +185,7 @@ const value = (key) => (key ? `${key.mode}:${key.root}` : "chromatic");
 const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":").replace(/^0:0?/, "");
 let recording = null; // when the recording started
 let singers = []; // the voice tracks in Live, and who is armed
-let project = null; // the jamkey project open in Live, whose key stays as it is
+let project = null; // the saved set open in Live, if any: jamkey changes nothing in it
 let changed = -Infinity; // when the language did
 let notice = { say: () => "", until: 0 }; // problem: what the helper said, if it's from there
 
