@@ -157,10 +157,11 @@ const CHROME = chrome.i18n.getUILanguage().startsWith("fr") ? "fr" : "en";
 const language = async () => (await chrome.storage.local.get({ lang: CHROME })).lang;
 let lang = CHROME;
 
-// A value called {note} is a key's: G# is Sol# in French, Bb is Sib.
+// A value called {note} is a key's. In the code it's "G#" or "Bb"; people see G♯ and B♭, or Sol♯ and Si♭ in French.
 const NOTE_NAMES = { C: "Do", D: "Ré", E: "Mi", F: "Fa", G: "Sol", A: "La", B: "Si" };
+const noteName = (note, to) => (to === "fr" ? NOTE_NAMES[note[0]] : note[0]) + note.slice(1).replace("#", "♯").replace("b", "♭");
 const french = (words) => words.replace(/ (?=[?!:;»])|(?<=«) /g, "\u00a0");
-const t = (words, values = {}, to = lang) => (to === "fr" ? french(FRENCH[words] ?? words) : words).replace(/\{(\w+)\}/g, (_, name) => (to === "fr" && name === "note" ? values.note.replace(/^[A-G]/, (letter) => NOTE_NAMES[letter]) : values[name]));
+const t = (words, values = {}, to = lang) => (to === "fr" ? french(FRENCH[words] ?? words) : words).replace(/\{(\w+)\}/g, (_, name) => (name === "note" ? noteName(values.note, to) : values[name]));
 // "1 beat", "2 beats". French says "0 prod".
 const count = (n, one, many) => t(new Intl.PluralRules(lang).select(n) === "one" ? one : many, { n });
 const listed = (names) => new Intl.ListFormat(lang === "fr" ? "fr" : "en-GB").format(names);

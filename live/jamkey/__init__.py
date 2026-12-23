@@ -30,14 +30,15 @@ FRENCH = {
     "jamkey couldn't finish this project. The audio is in its Samples folder.": "jamkey n'a pas pu finir ce projet. L'audio est dans son dossier Samples.",
     "Take {number}": "Prise {number}",
 }
-FRENCH_NOTES = {"C": "Do", "D": "Ré", "E": "Mi", "F": "Fa", "G": "Sol", "A": "La", "B": "Si"}  # G# is Sol#
+FRENCH_NOTES = {"C": "Do", "D": "Ré", "E": "Mi", "F": "Fa", "G": "Sol", "A": "La", "B": "Si"}
 
 
 def say(language, words, **values):
+    if values.get("note"):  # G# is shown as G♯, or Sol♯ in French
+        note = values["note"]
+        values["note"] = (FRENCH_NOTES[note[0]] if language == "fr" else note[0]) + note[1:].replace("#", "♯")
     if language == "fr":
         words = re.sub(r" (?=[?!:;»])|(?<=«) ", "\u00a0", FRENCH[words])
-        if values.get("note"):
-            values["note"] = FRENCH_NOTES[values["note"][0]] + values["note"][1:]
     return words.format(**values)
 
 

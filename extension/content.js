@@ -12,7 +12,7 @@ const host = document.createElement("div");
 const root = host.attachShadow({ mode: "closed" });
 root.innerHTML = `
 <style>
-  :host { all: initial; color: #0f0f0f; font-family: Roboto, Arial, sans-serif; color-scheme: light; --tint: rgb(0 0 0 / .05); --glow: rgb(255 255 255 / .2); --page: #fff; --ink: #0f0f0f }
+  :host { all: initial; color: #0f0f0f; font-family: Roboto, system-ui, Arial, sans-serif; /* Roboto has no ♯ or ♭ */ color-scheme: light; --tint: rgb(0 0 0 / .05); --glow: rgb(255 255 255 / .2); --page: #fff; --ink: #0f0f0f }
   :host-context(html[dark]) { color: #f1f1f1; color-scheme: dark; --tint: rgb(255 255 255 / .1); --glow: rgb(255 255 255 / .05); --page: #0f0f0f; --ink: #f1f1f1 }
   :has(> .badge) { display: flex; gap: 8px }
   /* Pills like YouTube's own buttons: one for your jams, one for the key. */
@@ -67,7 +67,7 @@ root.innerHTML = `
   .mic button[aria-pressed="true"] { background: var(--ink); color: var(--page) }
   select[hidden] ~ .note { grid-row: 1 / -1; align-self: center }
   /* On the page: the key as a line of text under the title, and the jams next to the like button. The !important ones must beat YouTube's styles. */
-  :host(.jamkey-line) { display: block !important; position: relative !important; z-index: 1; color: inherit; font-family: inherit }
+  :host(.jamkey-line) { display: block !important; position: relative !important; z-index: 1; color: inherit }
   .line { height: 28px; align-items: center }
   .line .badge { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0; background: none; font-size: 14px; line-height: 20px }
   .line .badge > .light { display: none }

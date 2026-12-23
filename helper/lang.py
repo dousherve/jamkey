@@ -49,7 +49,7 @@ FRENCH = {
     "{note} Major": "{note} majeur",
     "{note} Minor": "{note} mineur",
 }
-# A value called {note} is a key's: G# is Sol# in French, Bb is Sib.
+# A value called {note} is a key's. In the code it's "G#" or "Bb"; people see G♯ and B♭, or Sol♯ and Si♭ in French.
 NOTES = {"C": "Do", "D": "Ré", "E": "Mi", "F": "Fa", "G": "Sol", "A": "La", "B": "Si"}
 
 
@@ -57,17 +57,19 @@ class Text(str):
     """Something said: the English text, which remembers how to say it in another language."""
 
     def __new__(cls, words, values):
-        text = super().__new__(cls, words.format(**values))
+        text = super().__new__(cls, words.format(**{k: note(v, "en") if k == "note" else v for k, v in values.items()}))
         text.words, text.values = words, values
         return text
 
     def translated(self, language):
         if language != "fr" or self.words not in FRENCH:
             return str(self)
-        values = {k: translate(v, language) for k, v in self.values.items()}
-        if "note" in values:
-            values["note"] = NOTES[values["note"][0]] + values["note"][1:]
+        values = {k: note(v, language) if k == "note" else translate(v, language) for k, v in self.values.items()}
         return french(FRENCH[self.words]).format(**values)
+
+
+def note(name, language):
+    return (NOTES[name[0]] if language == "fr" else name[0]) + name[1:].replace("#", "♯").replace("b", "♭")
 
 
 def say(words, **values):

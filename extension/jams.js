@@ -68,7 +68,8 @@ function fold(text) {
   return folded.get(text);
 }
 const has = (text, word) => fold(text).plain.includes(" " + word);
-const searched = () => fold($(".search").value).plain.split(" ").filter(Boolean);
+const typed = (text) => text.replaceAll("♯", "#").replaceAll("♭", "b"); // B♭ and Bb are the same search
+const searched = () => fold(typed($(".search").value)).plain.split(" ").filter(Boolean);
 
 // Text with the searched words marked.
 function write(el, text, words) {
@@ -87,7 +88,7 @@ function write(el, text, words) {
 // The lines of a beat that have these words, or null if neither they nor the beat do.
 function look(jam, beat, words) {
   // "la" and "si" are words before they're notes: a key's French name only counts when you're looking for a key.
-  const wantsKey = /#|(^|\s)(min(eur|or)?|maj(eur|or)?)(\s|$)/i.test($(".search").value), key = beat.key ? `${keyName(beat.key, "en")} ${wantsKey ? keyName(beat.key, "fr") : ""}` : "";
+  const wantsKey = /[#♯♭]|(^|\s)(min(eur|or)?|maj(eur|or)?)(\s|$)/i.test($(".search").value), key = beat.key ? typed(`${keyName(beat.key, "en")} ${wantsKey ? keyName(beat.key, "fr") : ""}`) : "";
   const about = [jam.name, beat.title, beat.author, key, beat.note].join(" ");
   const left = words.filter((w) => !has(about, w)), lines = beat.lyrics ?? [], hits = new Set();
   const all = (text) => left.every((w) => has(text, w)), some = (text) => words.some((w) => has(text, w));

@@ -1,6 +1,6 @@
 // For the badge, the settings sheet and the Jams page.
 const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-// Bb when that's how the beat's author wrote it, else A#.
+// B♭ when that's how the beat's author wrote it, else A♯.
 const keyName = (key, language = lang) => (key.mode === "minor" ? t("{note} Minor", { note: key.note ?? NOTES[key.root] }, language) : t("{note} Major", { note: key.note ?? NOTES[key.root] }, language));
 
 // Messages end with the folder they talk about, as in "Saved in ~/Music/jamkey": make it a link that opens it in the Finder.

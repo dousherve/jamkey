@@ -2,12 +2,15 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- On the iPhone's Home Screen, it opens like an app. The icon keeps this whole address, code included: no manifest, which would replace it. -->
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="jamkey">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141618" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/icon.png">
-<link rel="apple-touch-icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/home-icon.png">
 <title>jamkey</title>
 <style>
   :root { color-scheme: light dark; --page: light-dark(#fff, #141618); --card: light-dark(#f0f2f3, #24272a); --text: light-dark(#14171a, #f3f5f6); --soft: light-dark(#59616a, #a8b0b8);
@@ -87,6 +90,7 @@
   dialog button[aria-pressed=true] { background: var(--text); color: var(--page) }
   #notes { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); gap: 8px }
   #languages .row { margin: 0 }
+  #home { margin: 16px 4px 0; color: var(--soft); font-size: 15px }
   #chromatic { width: 100%; height: 50px; font-size: 16px }
 
   form { display: flex; align-items: center; gap: 6px }
@@ -126,7 +130,7 @@
   #away button { justify-self: center; height: 44px; margin-top: 16px; padding: 0 18px; border-radius: 22px; font-size: 16px; font-weight: 600 }
   #awake { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: .01; pointer-events: none }
   /* Small iPhones */
-  @media (max-width: 401px) { .beat img { width: 76px; height: 43px } } /* "Sol# mineur ~144 BPM Mauvaise ?" on one line */
+  @media (max-width: 401px) { .beat img { width: 76px; height: 43px } } /* "Sol♯ mineur ~144 BPM Mauvaise ?" on one line */
   @media (max-height: 600px) { main { gap: 10px } .play button { height: 64px } #star, #rec { height: 92px } #star svg { width: 34px; height: 34px } #mic { min-height: 72px } }
   @media (prefers-reduced-motion: reduce) { .busy { animation: none } }
 </style>
@@ -165,6 +169,7 @@
 </dialog>
 <dialog id="languages" aria-label="Language"><h2 data-t>Language</h2>
   <div class="row"><button data-lang="en" lang="en">English</button><button data-lang="fr" lang="fr">Français</button></div>
+  <p id="home" data-t hidden>To keep jamkey on your Home Screen: in Safari, tap Share, then Add to Home Screen.</p>
 </dialog>
 <div id="away" role="status"><b></b><p></p><button data-lang></button></div>
 <video id="awake" playsinline disableremoteplayback aria-hidden="true" src="data:video/mp4;base64,{awake}"></video>
@@ -216,6 +221,8 @@ const FR = {
   "Connecting…": "Connexion…",
   "Not connected": "Pas connecté",
   "On the Mac, click the jamkey icon in Chrome and scan the code there.": "Sur le Mac, clique sur l'icône jamkey dans Chrome et scanne le code.",
+  "On the Mac, click the jamkey icon in Chrome and scan the code there. Then add the new page to your Home Screen, and remove this icon.": "Sur le Mac, clique sur l'icône jamkey dans Chrome et scanne le code. Ajoute ensuite la nouvelle page à l'écran d'accueil, et supprime cette icône.",
+  "To keep jamkey on your Home Screen: in Safari, tap Share, then Add to Home Screen.": "Pour garder jamkey sur l'écran d'accueil : dans Safari, touche Partager, puis « Sur l'écran d'accueil ».",
   "Waiting for Ableton": "En attente d'Ableton",
   "Leave this page open. It comes back by itself. If Ableton is open, check that this phone is on the same Wi-Fi.": "Laisse cette page ouverte, elle revient toute seule. Si Ableton est ouvert, vérifie que ce téléphone est sur le même Wi-Fi.",
   "Playing": "En cours",
@@ -231,9 +238,9 @@ for (const en in FR) FR[en] = FR[en].replace(/ (?=[?!:;»])|(?<=«) /g, "\u00a0"
 // The phone's own language, until another one is chosen on it.
 let lang = navigator.language?.toLowerCase().startsWith("fr") ? "fr" : "en";
 try { lang = localStorage.getItem("lang") ?? lang; } catch {}
-// Notes too: G# is Sol# in French, Bb is Sib.
+// Notes too. The Mac says "G#" or "Bb"; people see G♯ and B♭, or Sol♯ and Si♭ in French.
 const DO_RE_MI = { "C": "Do", "D": "Ré", "E": "Mi", "F": "Fa", "G": "Sol", "A": "La", "B": "Si" };
-const noteName = (note) => (lang === "fr" ? note.replace(/^[A-G]/, (letter) => DO_RE_MI[letter]) : note);
+const noteName = (note) => (lang === "fr" ? DO_RE_MI[note[0]] : note[0]) + note.slice(1).replace("#", "♯").replace("b", "♭");
 const t = (en, values = {}) => (lang === "fr" ? FR[en] ?? en : en).replace(/\{(\w+)\}/g, (_, name) => (name === "note" ? noteName(values.note) : values[name]));
 
 // ---- Signing. Browsers only have it built in on https pages, so here's SHA-256.
@@ -319,7 +326,7 @@ function showAway() {
   if (!away) return;
   const connecting = !gone && secret && !now && !(lost && Date.now() - lost > 2500);
   $("#away b").textContent = gone || !secret ? t("Not connected") : connecting ? t("Connecting…") : t("Waiting for Ableton");
-  $("#away p").textContent = gone || !secret ? t("On the Mac, click the jamkey icon in Chrome and scan the code there.") : connecting ? "" :
+  $("#away p").textContent = gone || !secret ? navigator.standalone ? t("On the Mac, click the jamkey icon in Chrome and scan the code there. Then add the new page to your Home Screen, and remove this icon.") : t("On the Mac, click the jamkey icon in Chrome and scan the code there.") : connecting ? "" :
     t("Leave this page open. It comes back by itself. If Ableton is open, check that this phone is on the same Wi-Fi.");
 }
 
@@ -559,6 +566,7 @@ function speak() {
   for (const b of $$("#languages button")) b.ariaPressed = String(b.dataset.lang === lang);
   render();
 }
+$("#home").hidden = navigator.standalone !== false; // only iPhones say, and it's true once it's on the Home Screen
 $("#logo").addEventListener("click", () => { $("#languages").showModal(); $("#languages").focus(); });
 addEventListener("click", (e) => {
   const chosen = e.target.closest?.("[data-lang]")?.dataset.lang;

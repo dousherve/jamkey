@@ -117,6 +117,8 @@ class Door(BaseHTTPRequestHandler):
             return self.reply(403, {})
         if self.path == "/icon.png":
             return self.send("image/png", (HERE.parent / "extension/icons/on-128.png").read_bytes())
+        if self.path == "/home-icon.png":  # square and opaque: the iPhone rounds it itself
+            return self.send("image/png", (HERE / "home-icon.png").read_bytes())
         if self.path != "/":
             return self.reply(404, {})
         page = (HERE / "phone.html").read_text().replace("{awake}", base64.b64encode((HERE / "awake.mp4").read_bytes()).decode())

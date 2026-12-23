@@ -54,7 +54,8 @@ def test_door():
     s = r.post("/phone", on=True); assert s["on"] and s["phones"] == 0 and s["problem"] is None and len(s["code"]) == len(s["code"][0]) >= 29, s
     key = secret(r); assert len(key) == 22 and stat.S_IMODE(os.stat(r.tmp / "phone.json").st_mode) == 0o600
     p = Phone(48602, key); code, page, headers = p.send("GET", "/"); assert code == 200 and b"Search beats" in page and key.encode() not in page and "default-src 'none'" in headers["Content-Security-Policy"]
-    assert [p.send("GET", x)[0] for x in ("/icon.png", "/phone.json", "/../phone.json", "/settings", "//etc/passwd")] == [200, 404, 404, 404, 404]
+    assert [p.send("GET", x)[0] for x in ("/icon.png", "/home-icon.png", "/phone.json", "/../phone.json", "/settings", "//etc/passwd")] == [200, 200, 404, 404, 404, 404]
+    icon = p.send("GET", "/home-icon.png")[1]; assert icon[:4] == b"\x89PNG" and icon[25] == 2 and icon == (ROOT / "helper/home-icon.png").read_bytes()  # opaque: iOS paints what's see-through black
     assert p.send("GET", "/", Host="evil.example")[0] == p.send("GET", "/", Host="127.0.0.1.evil.example:48602")[0] == 403 and p.send("GET", "/", Host=f"{name().upper()}:48602")[0] == 200
     assert p.raw("/state", b"{}")[0] == 401; assert p.ask("/state")["beat"] is None
     assert p.raw("/state", b"{}", "0" * 64)[0] == p.raw("/state", b"{}", "\u00e9")[0] == p.raw("/state", b"{}", host="evil.example")[0] == Phone(48602, "").send("POST", "/state", b"{}", **{"X-Jamkey": f"{p.run} x {hmac.new(b'', f'{p.run}\nx\n/state\n{{}}'.encode(), hashlib.sha256).hexdigest()}"})[0] == 403
