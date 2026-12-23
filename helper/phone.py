@@ -50,6 +50,7 @@ phones = {}  # when each phone was last heard
 titles = {}  # what the page was shown: it can play these, and nothing else
 found = {}  # latest searches
 wanted = None  # the beat a phone last wanted a download or a project of
+looked = (None, 0, None)  # the beat whose project we looked for, until when that holds, what we found
 used = set()  # signatures already seen
 
 
@@ -336,7 +337,7 @@ def look():
 def files(playing):
     """The download and the Ableton project of the beat playing now, or of the one a phone asked for until that's done."""
     def both(video):
-        how = {"download": helper.download_state(video), "project": helper.project_state(video) or project.made_alone(video) and {"state": "made"}}
+        how = {"download": helper.download_state(video), "project": helper.project_state(video) or made_before(video)}
         return {"id": video, **{k: h and {"state": h["state"], "problem": pathless(h.get("problem")), "folder": h.get("folder") and Path(h["folder"]).name} for k, h in how.items()}}
     if wanted and wanted != playing:
         mine = both(wanted)
@@ -345,10 +346,18 @@ def files(playing):
     return both(playing) if playing else None
 
 
+def made_before(video):
+    """A project from another day opens instead of a new one. Looking through them all takes time: once every 10 seconds is enough."""
+    global looked
+    if looked[0] != video or time.monotonic() > looked[1]:
+        looked = (video, time.monotonic() + 10, {"state": "made"} if project.made_alone(video) else None)
+    return looked[2]
+
+
 def pathless(text):
     """Phones don't need to know where things are on the Mac: only the folder's name."""
     if isinstance(text, lang.Text) and "folder" in text.values:
-        return say(text.words, **{**text.values, "folder": Path(text.values["folder"]).name})
+        return lang.Text(text.words, {**text.values, "folder": Path(text.values["folder"]).name})
     return text
 
 
