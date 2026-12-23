@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="/home-icon.png">
 <title>jamkey</title>
 <style>
-  :root { --tall: 100dvh; color-scheme: light dark; --page: light-dark(#fff, #141618); --card: light-dark(#f0f2f3, #24272a); --text: light-dark(#14171a, #f3f5f6); --soft: light-dark(#59616a, #a8b0b8);
+  :root { --tall: 100dvh; --under: calc(env(safe-area-inset-top) + min(2 * env(safe-area-inset-top), 30px)); color-scheme: light dark; --page: light-dark(#fff, #141618); --card: light-dark(#f0f2f3, #24272a); --text: light-dark(#14171a, #f3f5f6); --soft: light-dark(#59616a, #a8b0b8);
     --line: light-dark(#e2e5e8, #2c3034); --rail: light-dark(#d5dade, #3a3f44); --green: light-dark(#1fae86, #35d0a5); --red: #e0002d }
   * { box-sizing: border-box }
   [hidden] { display: none !important }
@@ -24,9 +24,10 @@
   @media (min-height: 541px), (orientation: landscape) and (min-height: 300px) { .still, .still body { overflow: hidden; height: var(--tall) } }
   body { margin: 0; color: var(--text); font: 16px/20px system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
   main, #search { display: flex; flex-direction: column; gap: 12px; max-width: 520px; margin: 0 auto; height: var(--tall); min-height: min(560px, var(--tall));
-    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) }
+    padding: max(12px, var(--under)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) }
   #search { min-height: 0 }
-  @media (min-height: 700px) { main, #search { padding-top: max(20px, env(safe-area-inset-top) + 8px) } }
+  @media (min-height: 700px) { main, #search { padding-top: max(20px, var(--under)) } }
+  /* --under: when the page goes behind the clock, iOS 27.2 blurs the 30 points below it too, and nothing on the page can stop that. */
   /* Opened from the Home Screen, the iPhone blurs whatever is near the top, unless something fixed is there. It has to be a real element. */
   .edge { position: fixed; z-index: 1; inset: 0 0 auto; height: 10px; background: var(--page); pointer-events: none }
   button, input { margin: 0; border: 0; padding: 0; background: var(--card); color: inherit; font: inherit; -webkit-tap-highlight-color: transparent }
