@@ -14,9 +14,11 @@ import threading
 import time
 import wave
 from collections import defaultdict
+from functools import lru_cache
 from pathlib import Path
 
 import beatfiles
+import beatname
 import jamlog
 import keyparse
 import settings
@@ -110,8 +112,8 @@ def takes(jam, video, parts=None):
     return sorted(result, key=lambda t: t["start"])
 
 
-def make(jam, video, parts=None, language="en"):
-    """Returns the path of the new set. language: for what Live says about it, and Beat.txt."""
+def make(jam, video, parts=None, language="en", name=None):
+    """Returns the path of the new set. language: for what Live says about it, and Beat.txt. name: the user's, if they gave one."""
     jam = Path(jam)
     beat = next((b for b in jamlog.beats(jam) if b["id"] == video), None)
     if not beat:
@@ -142,10 +144,10 @@ def make(jam, video, parts=None, language="en"):
         return clips
 
     with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
-        return create(base, beat, beat_file(jam, video, tmp), language, rate, jam.name, cut)
+        return create(base, beat, beat_file(jam, video, tmp), language, name, rate, jam.name, cut)
 
 
-def make_alone(video, title, about, language="en"):
+def make_alone(video, title, about, language="en", name=None):
     """A project with just the beat, also left in the user's folder. about() gives its title, author, key and BPM: it may wait for them.
 
     Returns the path of the new set, and what went wrong with the copy in the user's folder, if anything.
@@ -153,7 +155,7 @@ def make_alone(video, title, about, language="en"):
     base = template()
     with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
         audio, wrong = get_beat(video, title, tmp)
-        return create(base, {**about(), "id": video}, audio, language), wrong
+        return create(base, {**about(), "id": video}, audio, language, name), wrong
 
 
 def made_alone(video):
@@ -169,10 +171,16 @@ def made_alone(video):
     return max(sets)[1] if sets else None
 
 
-def create(base, beat, audio, language, rate=48000, jam=None, cut=lambda mono, samples: []):
+@lru_cache(1000)  # the Jams page asks for all of them every few seconds
+def suggested(video, title, author):
+    """What to call a project if the user doesn't say."""
+    return beatfiles.clean(beatname.guess(title or "", author or "")) if title else video
+
+
+def create(base, beat, audio, language, name=None, rate=48000, jam=None, cut=lambda mono, samples: []):
     """Put a project together, then in the user's folder: nothing half-made is left there. cut() adds the voices of a jam."""
     video = beat["id"]
-    title = beatfiles.file_name(beat["title"] or video, video, "").removesuffix(f" [{video}]").strip() or video
+    name = beatfiles.clean(name or "") or suggested(video, beat["title"], beat.get("author")) or video
     projects = settings.folder("projects")
     projects.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
@@ -185,11 +193,11 @@ def create(base, beat, audio, language, rate=48000, jam=None, cut=lambda mono, s
         mono = sound.wav_samples(decoded)
         shutil.copyfile(audio if str(audio).endswith(".wav") else decoded, samples / "Beat.wav")
         clips = cut(mono, samples)
-        to = projects / title
+        to = projects / name
         for n in range(2, 1000):
             if not to.exists():
                 break
-            to = projects / f"{title} {n}"
+            to = projects / f"{name} {n}"
         live_set = new / f"{to.name}.als"
         shutil.copyfile(base, live_set)
         # Live's script only fills a set that hasn't been saved since: after that, it's the user's.

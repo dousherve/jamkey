@@ -56,6 +56,7 @@ def test_takes_and_project():
     text = (path.parent / "Beat.txt").read_text(); assert "By Someone" in text and f"youtu.be/{A}" in text and "F Minor" in text and "BPM: 120" in text, text
     part = project.make(jam, A, library.back(library.parts(jam, A), 31, 40)); clips = json.loads((part.parent / "jamkey.json").read_text())["clips"]  # only 41-50 s of the jam
     assert part.parent.name == "Dark type beat 2" and [(c["singer"], c["take"]) for c in clips] == [("2 LH", 1)], clips
+    named = project.make(jam, A, name="Mine: 1"); assert named.name == "Mine 1.als" and named.parent.name == "Mine 1" and library.view(jam)["beats"][0]["suggested"] == project.suggested(A, "Dark / type beat", "Someone")
     empty = project.make(jam, A, [(5, 8)]); assert json.loads((empty.parent / "jamkey.json").read_text())["clips"] == []
 
 def test_shift():

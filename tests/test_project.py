@@ -1,5 +1,5 @@
 """A project straight from a beat, and the beat alone, with a pretend YouTube and a pretend Ableton. No internet, nothing opened."""
-import json, os, pathlib, subprocess, tempfile, time
+import json, os, pathlib, subprocess, tempfile, time, urllib.error
 TMP = pathlib.Path(tempfile.mkdtemp())
 os.environ.update(JAMKEY_SETTINGS=str(TMP / "settings.json"), JAMKEY_JAMS=str(TMP / "jams"), JAMKEY_PROJECTS=str(TMP / "projects"), JAMKEY_BEATS=str(TMP / "beats"))
 from test_jam import Rig, A, B, read
@@ -67,6 +67,16 @@ def test_during_a_jam():
     assert s == {"state": "made", "folder": str(r.tmp / "projects/Dark type beat")} and not r.opened(), s
     r.post("/make", id=A); assert r.until(A, "making", "made") == s and not r.opened() and r.files("projects") == ["Dark type beat"]
     r.post("/record", on=False); assert r.post("/beat", id=A)["making"] == s; r.post("/make", id=A); r.until(A, "making", "opening"); time.sleep(.3); assert len(r.opened()) == 1 and r.asked().count(A) == 1; r.stop()
+
+def test_names():
+    r = Studio(48800); t = r.tmp; r.post("/play", id=A, **DARK); s = r.post("/beat", id=A); assert s["suggested"] == project.suggested(A, DARK["title"], "Someone") and r.post("/beat", id=B)["suggested"] is None, s
+    r.post("/record", on=True)  # so that nothing opens
+    def make(name, video=A): r.post("/make", id=video, again=True, name=name); return pathlib.Path(r.until(video, "making", "made")["folder"]).name
+    assert [make(x) for x in ("Irréel", "Irréel", "  ", None, "../a/b: c\n\0", "...hidden.", "é🔥" * 100, "\ud800x", "$(x) 'q\" \u202e")] == ["Irréel", "Irréel 2", s["suggested"], s["suggested"] + " 2", "a b c", "hidden", ("é🔥" * 100).encode()[:180].decode(), "x", "$(x) 'q\" \u202e"], r.files("projects")
+    p = t / "projects/Irréel 2"; plan = json.loads((p / "jamkey.json").read_text()); assert (p / "Irréel 2.als").exists() and plan["set"] == "Irréel 2.als" and plan["title"] == DARK["title"] and DARK["title"] in (p / "Beat.txt").read_text() and r.files("beats") == [f"Dark type beat [{A}].wav"]  # the rest keeps the whole title
+    try: r.post("/make", id=A, name=["x"]); assert False
+    except urllib.error.HTTPError as e: assert e.code == 400
+    n = len(r.files("projects")); r.post("/make", id=A, name="Another"); r.until(A, "making", "made"); assert len(r.files("projects")) == n; r.post("/record", on=False); r.stop()  # there's one already: it's that one
 
 def test_problems():
     r = Studio(48860); t = r.tmp; assert "Play this beat" in r.post("/make", id=A)["problem"] and "Lance d'abord" in r.post("/download", id=A, lang="fr")["problem"]

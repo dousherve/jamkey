@@ -132,7 +132,7 @@ def record(on):
 
 def view(video):
     b = beats.get(video) or {"status": "unknown"}
-    return {**b, "id": video, "current": video == current, "making": project_state(video), "download": download_state(video), "made": project.made_alone(video) is not None}
+    return {**b, "id": video, "current": video == current, "making": project_state(video), "download": download_state(video), "made": project.made_alone(video) is not None, "suggested": suggested_name(video)}
 
 
 def apply(video):
@@ -279,8 +279,14 @@ def forget_all():
         save_cache()
 
 
-def make_project(video, language, again=False):
-    """Make a project with just this beat, or open the one made before. Returns at once: project_state() tells the rest."""
+def suggested_name(video):
+    """What to call this beat's project, unless the user has a better idea."""
+    if b := beats.get(video):
+        return project.suggested(video, b["title"], b.get("author"))
+
+
+def make_project(video, language, again=False, name=None):
+    """Make a project with just this beat, or open the one made before. name: suggested_name() if it's empty. Returns at once: project_state() tells the rest."""
     global making
     with lock:
         b = beats.get(video)
@@ -291,10 +297,10 @@ def make_project(video, language, again=False):
                 return
             raise project.Problem(lang.say("Another project is being made. Try again in a moment."))
         making = {"id": video, "state": "making"}
-    threading.Thread(target=build, args=(making, b, language, again), daemon=True).start()
+    threading.Thread(target=build, args=(making, b, language, again, name), daemon=True).start()
 
 
-def build(mine, b, language, again):
+def build(mine, b, language, again, name):
     video = mine["id"]
 
     def about():
@@ -304,7 +310,7 @@ def build(mine, b, language, again):
     try:
         path = None if again else project.made_alone(video)
         if not path:
-            path, mine["problem"] = project.make_alone(video, b["title"], about, language)
+            path, mine["problem"] = project.make_alone(video, b["title"], about, language, name)
         mine["folder"] = settings.nice(path.parent)
         if jam.status()["recording"]:  # another set would cut AutoTune in the middle of a take
             mine["state"] = "made"
@@ -316,6 +322,13 @@ def build(mine, b, language, again):
         fail(mine, e.args[0])
     except Exception as e:
         fail(mine, project.trouble(e, "projects"))
+
+
+def named(body):
+    """The name typed for a project. None: jamkey's."""
+    if not isinstance(body.get("name"), (str, type(None))):
+        raise ValueError("bad name")
+    return body.get("name")
 
 
 def fail(mine, problem):
@@ -439,7 +452,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/choose":
                 pick(video, body)
             elif self.path == "/make":
-                make_project(video, self.language, again=body.get("again") is True)
+                make_project(video, self.language, again=body.get("again") is True, name=named(body))
             elif self.path == "/download":
                 download_beat(video, self.language)
             elif self.path == "/position":  # where the beat is, for the jam's log
@@ -489,7 +502,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/wave":
             self.reply(200, library.wave(folder, video))
         elif self.path == "/project":
-            self.reply(200, {"project": library.to_ableton(folder, video, *part, again=body.get("again") is True, language=self.language)})
+            self.reply(200, {"project": library.to_ableton(folder, video, *part, again=body.get("again") is True, language=self.language, name=named(body))})
         else:
             length, chunks = library.audio(folder, video)
             self.send_response(200)
