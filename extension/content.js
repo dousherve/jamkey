@@ -46,6 +46,13 @@ root.innerHTML = `
   .get.wait svg { animation: pulse 1s ease-in-out infinite alternate }
   .badge .get select { position: absolute; inset: 0; width: 100%; margin: 0; padding: 0; appearance: none; field-sizing: fixed; opacity: 0 }
   .get select option { color: initial }
+  /* The project's name, asked in the place of the messages. In the corner, over the key: the pill stays where it is. */
+  .badge > .name { align-self: center; box-sizing: border-box; height: 24px; margin: 0; padding: 0 8px; border: 0; border-radius: 12px; outline: 1px solid color-mix(in srgb, currentColor 45%, transparent); outline-offset: -1px;
+    background: color-mix(in srgb, currentColor 6%, transparent); color: inherit; font: inherit; font-size: 13px; text-overflow: ellipsis }
+  .line .badge > .name { flex: 0 1 auto; width: 240px; min-width: 0; margin: 0 4px; order: 1 }
+  .corner .badge > .name { grid-area: dot / dot / note / bpm; z-index: 1; width: 100%; min-width: 180px; height: 28px; border-radius: 14px }
+  .naming > :is(.note, .next, .retry), .naming .note { display: none }
+  .corner .naming > :is(.dot, .words, .bpm) { visibility: hidden }
   a { color: inherit; text-underline-offset: 2px }
   .note:has(a:hover) { opacity: 1 }
   button { grid-area: button; align-self: center; height: 28px; margin-left: 14px; padding: 0 12px; border: 0; border-radius: 14px; cursor: pointer;
@@ -108,12 +115,13 @@ root.innerHTML = `
   <span class="words"><select aria-label="Key sent to AutoTune"></select><div class="note"></div></span>
   <span class="bpm"></span>
   <span class="get"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11.5M7 10.5l5 5 5-5M4 16.5v1.5a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1.5"/></svg><select><option value="" hidden></option><option value="/make"></option><option value="again"></option><option value="/download"></option></select></span>
+  <input class="name" aria-label="Project name" placeholder="Project name" title="Return makes the project, Escape cancels" spellcheck="false" autocomplete="off" maxlength="200" hidden>
   <button class="next" title="Try the next likely key (Option+K)">Wrong key?</button>
   <button class="retry">Try again</button>
   <button class="live">Open Ableton</button>
 </div></div>`;
 const $ = (s) => root.querySelector(s);
-const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec"), dot = $(".dot"), live = $(".live"), star = $(".star"), mic = $(".mic"), browse = $(".browse"), jam = $(".jam"), get = $(".get"), menu = $(".get select");
+const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec"), dot = $(".dot"), live = $(".live"), star = $(".star"), mic = $(".mic"), browse = $(".browse"), jam = $(".jam"), get = $(".get"), menu = $(".get select"), field = $(".name");
 select.add(new Option("", "chromatic"));
 say(select.options[0], () => t("Chromatic"));
 for (const mode of ["minor", "major"]) NOTES.forEach((_, i) => select.add(new Option(keyName({ root: i, mode }), `${mode}:${i}`)));
@@ -142,7 +150,8 @@ function place() {
   matchLight(row);
   const from = row?.querySelector("#owner")?.getBoundingClientRect(), like = row?.querySelector("#top-level-buttons-computed")?.getBoundingClientRect();
   const line = slot.getBoundingClientRect();
-  const seen = like?.width > 0 && line.top > 52 && row.getBoundingClientRect().bottom <= innerHeight && !document.fullscreenElement;
+  // Moving the badge would take the keyboard from the project's name: it stays where you're typing.
+  const seen = like?.width > 0 && !field.hidden ? spot.className !== "corner" : like?.width > 0 && line.top > 52 && row.getBoundingClientRect().bottom <= innerHeight && !document.fullscreenElement;
   const now = [seen, line.width, from?.right, like?.left, like?.top - line.top, jam.hidden, rec.hidden, star.hidden, mic.hidden, mic.textContent, rec.textContent.length].join();
   if (now === placed && host.isConnected) return;
   placed = now;
@@ -334,6 +343,7 @@ const DOING = ["making", "opening", "downloading"];
 function renderGet() {
   const [, project, again, alone] = menu.options, words = { "/make": t("Making the project…"), "/download": t("Downloading the beat…") };
   get.hidden = jam.hidden;
+  if (get.hidden) closeName();
   get.classList.toggle("wait", underWay.length > 0);
   get.title = menu.ariaLabel = words[underWay.at(-1)] ?? t("Get this beat");
   project.text = shown?.made ? t("Open the project") : t("Open in Ableton");
@@ -341,13 +351,13 @@ function renderGet() {
   again.hidden = !shown?.made;
   alone.text = t("Download the beat");
 }
-async function fetchBeat(path, again) {
+async function fetchBeat(path, again, name) {
   const id = beat?.id, send = (path, body) => chrome.runtime.sendMessage({ path, body: { id, ...body } }).catch(() => ({ status: "error" }));
   const tell = (say) => { notice = { say, until: Date.now() + 10000 }; if (shown && !badge.hidden) render(shown); };
   if (!id) return;
   underWay.push(path);
   renderGet();
-  let b = await send(path, { again }), told;
+  let b = await send(path, { again, name }), told;
   const now = () => (path === "/make" ? b.making : b.download) ?? {};
   while (DOING.includes(now().state)) {
     if (now().state !== "downloading") opening = Date.now();
@@ -366,6 +376,39 @@ async function fetchBeat(path, again) {
   else if (state === "made") tell(() => (during ? t("Open it after the jam: the project is in {folder}", { folder }) : t("The project is in {folder}", { folder })));
   play(); // the menu may have changed, or Live be opening the set
 }
+
+// A new project's name, with the beat's already there. For this beat only: another one closes the field.
+let again = false, held = null; // held: the key that closed it, until it's up
+function askName(fresh) {
+  again = fresh;
+  field.value = shown.suggested;
+  field.hidden = false;
+  badge.classList.add("naming");
+  place();
+  field.select();
+  requestAnimationFrame(() => field.hidden || root.activeElement === field || field.select()); // the menu may have kept the keyboard
+}
+function closeName() {
+  field.hidden = true;
+  badge.classList.remove("naming");
+}
+field.addEventListener("blur", () => document.hasFocus() && closeName()); // a click elsewhere, not another app
+// YouTube has a shortcut on nearly every key, and can't tell that you're typing in here. Nothing gets to the page.
+for (const type of ["keydown", "keypress", "keyup", "beforeinput", "input", "compositionstart", "compositionupdate", "compositionend", "copy", "cut", "paste"])
+  addEventListener(type, (e) => {
+    const typing = !field.hidden && root.activeElement === field && e.target === host;
+    if (!typing && !(held && e.code === held)) return;
+    e.stopImmediatePropagation();
+    if (!typing) e.preventDefault();
+    if (type === "keyup") held = null;
+    if (!typing || type !== "keydown" || e.isComposing || e.keyCode === 229) return; // Return may be about an accent
+    if (e.key !== "Enter" && e.key !== "Escape") return;
+    e.preventDefault();
+    held = e.code;
+    const name = field.value;
+    closeName();
+    if (e.key === "Enter") fetchBeat("/make", again, name);
+  }, true);
 
 async function ask(path, extra = {}) {
   const id = beat?.id;
@@ -406,6 +449,7 @@ window.addEventListener("message", (e) => {
   tellPhone();
   shown = null;
   clearTimeout(timer);
+  closeName();
   badge.hidden = true;
   play();
 });
@@ -422,7 +466,10 @@ select.addEventListener("change", () => {
 menu.addEventListener("change", () => {
   const wanted = menu.value;
   menu.value = "";
-  fetchBeat(wanted === "again" ? "/make" : wanted, wanted === "again");
+  if (wanted === "/download") return fetchBeat(wanted);
+  const fresh = wanted === "again", making = underWay.includes("/make");
+  if (making || (shown?.made && !fresh) || !shown?.suggested) fetchBeat("/make", fresh); // nothing to name, or an older jamkey
+  else askName(fresh);
 });
 // After a click, give the keyboard back to YouTube: Space should pause the beat, not reopen this menu.
 for (const list of [select, menu]) {

@@ -350,13 +350,30 @@ function drawBeat(jam, beat, words) {
 
   const linked = (node, words) => say(node, words, "link", (text) => writeWithLink(node, text, (path) => post("/open", { path })));
   const problem = (words) => { $(".problem", el).hidden = !words; linked($(".problem", el), words ?? (() => "")); };
-  const open = async (fresh) => {
+  // A new project's name, asked in the place of the note, with the beat's already there.
+  const field = $(".project", el);
+  let fresh = false;
+  const askName = (again) => {
+    fresh = again;
+    field.value = beat.suggested;
+    note.hidden = !(field.hidden = false);
+    field.select();
+  };
+  const closeName = () => { note.hidden = !(field.hidden = true); };
+  field.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return; // Return may be about an accent
+    if (e.key === "Escape") closeName();
+    if (e.key === "Enter") open(fresh, field.value);
+  });
+  field.addEventListener("blur", (e) => document.hasFocus() && e.relatedTarget !== make && closeName());
+  const open = async (fresh, name) => {
+    closeName();
     problem();
     audio.pause();
     make.disabled = again.disabled = true;
     making = beat.project && !fresh && !selection ? "old" : "new";
     sayMake();
-    const answer = await post("/project", { jam: jam.id, id: beat.id, ...(selection && { start: selection[0], end: selection[1] }), ...(fresh && { again: true }) });
+    const answer = await post("/project", { jam: jam.id, id: beat.id, ...(selection && { start: selection[0], end: selection[1] }), ...(fresh && { again: true }), name });
     make.disabled = again.disabled = false;
     making = null;
     if (answer?.project) beat.project = true;
@@ -396,8 +413,12 @@ function drawBeat(jam, beat, words) {
     if (sound instanceof Blob) send({ files: [new File([sound], made.name, { type: "audio/x-m4a" })], folder: made.folder });
     else post("/open", { path: made.folder });
   });
-  make.addEventListener("click", () => open(false));
-  again.addEventListener("click", () => open(true));
+  make.addEventListener("click", () => {
+    if (!field.hidden) open(fresh, field.value);
+    else if ((beat.project && !selection) || !beat.suggested) open(false); // nothing to name, or an older jamkey
+    else askName(false);
+  });
+  again.addEventListener("click", () => (beat.suggested ? askName(true) : open(true)));
   choose(null);
   return el;
 }
@@ -418,4 +439,4 @@ addEventListener("keydown", (e) => {
 });
 languageReady.finally(load);
 // Another jam may have ended, its lyrics be written, or Ableton opened. Not while you're typing or choosing, or a file is being made.
-setInterval(() => document.visibilityState === "visible" && !document.activeElement?.matches(".name, .note") && $(".chosen:not([hidden]), .foot button:disabled") === null && load(), 3000);
+setInterval(() => document.visibilityState === "visible" && !document.activeElement?.matches(".name, .note, .project") && $(".chosen:not([hidden]), .foot button:disabled") === null && load(), 3000);
