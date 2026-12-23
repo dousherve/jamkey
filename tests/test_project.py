@@ -90,9 +90,22 @@ def test_problems():
     assert s["problem"] == f"Can't write in {t}/beats" and r.files("projects") == ["Dark"] and r.asked() == [A]; time.sleep(.3); assert r.opened(); r.post("/download", id=A, lang="fr")
     r.until(A, "download", "failed"); assert r.post("/beat", id=A, lang="fr")["download"]["problem"] == f"Impossible d'écrire dans {t}/beats" and r.files("beats") == []; r.stop()
 
+def wav(r):
+    """The format of the beat in the user's folder: (1 for integers or 3 for floats, channels, rate, bits)"""
+    return tuple(int.from_bytes((r.tmp / "beats" / r.files("beats")[0]).read_bytes()[a:b], "little") for a, b in ((20, 22), (22, 24), (24, 28), (34, 36)))
+
+def test_quality():
+    global SOUND
+    mine, SOUND = SOUND, TMP / "48.m4a"; sound(SOUND, 3, 48000)  # as YouTube's best
+    for n, (quality, rate, bits) in enumerate((("medium", 44100, 16), ("highest", 48000, 32))):
+        r = Studio(48900 + 10 * n); assert r.post("/settings", quality=quality)["quality"] == quality; r.post("/play", id=A, **DARK); r.post("/make", id=A); r.until(A, "making", "opening")
+        beat = (r.tmp / "beats" / r.files("beats")[0]).read_bytes(); assert wav(r) == (3 if bits == 32 else 1, 2, rate, bits) and abs(len(beat) - 3 * rate * bits / 4) < rate, (wav(r), len(beat))
+        assert next((r.tmp / "projects").glob("*/Samples/Imported/Beat.wav")).read_bytes() == beat; r.stop()
+    SOUND = mine
+
 def test_beat_alone():
     r = Studio(48880, FAKE_YT_SLOW=".5"); r.post("/play", id=A, **DARK); assert r.post("/download", id=A)["download"] == {"state": "downloading"}; r.post("/download", id=A); r.post("/make", id=A)  # both at once: one download
-    assert r.until(A, "download", "saved")["folder"] == str(r.tmp / "beats"); r.until(A, "making", "opening"); assert r.asked() == [A] and r.files("beats") == [f"Dark type beat [{A}].wav"] and b"\x03\x00\x02\x00\x44\xac" == (r.tmp / "beats" / r.files("beats")[0]).read_bytes()[20:26]  # floats, stereo, at the rate YouTube has
+    assert r.until(A, "download", "saved")["folder"] == str(r.tmp / "beats"); r.until(A, "making", "opening"); assert r.asked() == [A] and r.files("beats") == [f"Dark type beat [{A}].wav"] and wav(r) == (1, 2, 44100, 16)  # medium
     assert not (r.tmp / "downloads.json").exists() and r.post("/download", id=A)["download"]["state"] == "saved" and r.asked() == [A]; r.stop()
 
 def test_never_deleted():

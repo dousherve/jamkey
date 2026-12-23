@@ -1,5 +1,5 @@
 const $ = (s) => document.querySelector(s);
-const on = $("#on"), keep = $("#keep"), forget = $("#forget"), switches = [$("#tempo"), $("#jamBeats")], folders = document.querySelectorAll("[data-folder]");
+const on = $("#on"), keep = $("#keep"), quality = $("#quality"), forget = $("#forget"), switches = [$("#tempo"), $("#jamBeats")], folders = document.querySelectorAll("[data-folder]");
 let recording = null; // when the recording started
 speak(document);
 
@@ -29,6 +29,8 @@ function show(answer) {
     $("#problem").hidden = !answer.problem;
     writeWithLink($("#problem"), answer.problem ?? "", (path) => ask("/open", { path }));
     keep.value = String(answer.keepDays);
+    quality.value = answer.quality;
+    sayWeight();
     for (const s of switches) s.checked = answer[s.id];
     $("#remembered").textContent = count(answer.remembered, "{n} beat", "{n} beats");
     forget.disabled = !answer.remembered;
@@ -99,10 +101,12 @@ stop.addEventListener("click", async () => {
 });
 askTab();
 $("#browse").addEventListener("click", () => chrome.runtime.sendMessage({ path: "/browse" }).then(() => close()));
+quality.addEventListener("change", () => ask("/settings", { quality: quality.value }));
 keep.addEventListener("change", () => ask("/settings", { keepDays: JSON.parse(keep.value) }));
 for (const s of switches) s.addEventListener("change", () => ask("/settings", { [s.id]: s.checked }));
 // Keys picked by hand can't be found again, so ask twice.
 const sayForget = say(forget, () => (forget.className ? t("Sure? Forget all") : t("Forget all")));
+const sayWeight = say($("[for=quality] .sub"), () => (quality.value === "highest" ? t("Heavy WAV: 23 MB a minute") : t("WAV: 11 MB a minute")));
 const calm = () => { forget.className = ""; sayForget(); };
 forget.addEventListener("click", () => {
   if (forget.className) return ask("/forget");

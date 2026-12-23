@@ -17,6 +17,11 @@ import settings
 INDEX = settings.FILE.with_name("downloads.json")  # [{path, saved, mtime}]
 YT_DLP = os.environ.get("JAMKEY_YT_DLP", "yt-dlp")
 BEST = ("bestaudio",) * 3  # usually Opus: it goes up to 20 kHz, where the m4a stops at 16
+LIGHT = ("140/bestaudio",) * 3  # that .m4a: ten times smaller than a WAV
+WAV = {
+    "medium": ("-ar", "44100", "-c:a", "pcm_s16le", "-dither_method", "triangular"),  # like most WAVs of beats
+    "highest": ("-c:a", "pcm_f32le"),  # as YouTube has it: its own sample rate, and floats, since many beats go over 0 dB once decoded
+}
 lock = threading.Lock()
 
 
@@ -28,13 +33,12 @@ def download(video, to, choices, run):
 
 
 def best(video, to):
-    """The best sound YouTube has, as a WAV. Returns its path, or None if it couldn't be downloaded."""
+    """A beat for the user: the best sound YouTube has, as a WAV of the quality they chose. Returns its path, or None if it couldn't be downloaded."""
     path = download(video, to, BEST, quietly)
     if not path:
         return None
     wav = f"{to}/best.wav"
-    # Nothing is lost on the way: its own sample rate, and floats, since many beats go over 0 dB once decoded.
-    done = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-vn", "-map_metadata", "-1", "-bitexact", "-c:a", "pcm_f32le", wav], stdin=subprocess.DEVNULL, capture_output=True)
+    done = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-vn", "-map_metadata", "-1", "-bitexact", *WAV[settings.option("quality")], wav], stdin=subprocess.DEVNULL, capture_output=True)
     if done.returncode:
         raise OSError(f"can't make a WAV of {video}: {done.stderr.decode(errors='replace')[-200:]}")
     return wav
@@ -72,7 +76,7 @@ def file_name(title, video, suffix):
 
 
 def find(video):
-    """A kept beat, or None. Only a WAV counts: older versions of jamkey kept a lesser .m4a."""
+    """A kept beat, or None. Only a WAV counts: an .m4a was only kept to find its key."""
     try:
         return next((str(p) for p in settings.folder("beats").iterdir() if f"[{video}]" in p.name and p.suffix.lower() == ".wav"), None)
     except OSError:

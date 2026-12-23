@@ -91,7 +91,7 @@ You don't need to record a jam to work on a beat. Click the arrow next to the BP
 Good to know:
 
 - It takes a few seconds, and the arrow blinks meanwhile. You can already change beats.
-- **Quality:** it's the best sound YouTube has, kept whole in a 32-bit float WAV. YouTube compresses everything it gets, so the producer's own WAV is still better if you buy the beat. Count about 23 MB per minute.
+- **Quality:** Medium or Highest, in the settings. Both start from the best sound YouTube has. YouTube compresses everything it gets, so the producer's own WAV is still better if you buy the beat.
 - If the key is still being found, the project waits for it. If there's none, the project has no key.
 - Either way, the beat goes in `~/Music/jamkey/Prods`, or the folder you chose in the settings. You asked for it, so jamkey never deletes it.
 - jamkey asks what to call the project, and suggests the beat's own name, found in the video's title: "Falling" for `(FREE) R&B Type Beat - "Falling"`. Press Return to take it, type another one, or press Escape to cancel. The file in `Prods` and `Beat.txt` keep the whole title.
@@ -135,8 +135,11 @@ Click the jamkey icon in Chrome's toolbar. Except for the switch and the languag
 - **Jams, Save in:** where new jams go, `~/Music/jamkey` at first. Jams you already have stay where they are.
 - **Jams, Ableton projects in:** where **Open in Ableton** makes its projects, from a jam or from YouTube, `~/Music/jamkey/Projects` at first.
 - **Jams, Save the beats too:** on at first. Every beat that plays for 10 seconds or more while you record is saved in the jam's folder. jamkey never deletes these.
-- **Downloaded beats, Keep in:** where the beats go, `~/Music/jamkey/Prods` at first. They're WAV files named after the video, ready to drag into Live.
-- **Downloaded beats, Delete:** only for beats downloaded to find their key, never for those you downloaded yourself. When a beat's key isn't written on YouTube, jamkey downloads the beat to listen to it. It deletes it once the key is found, unless you choose to keep it for 7, 30 or 90 days, or forever.
+- **Downloaded beats, Keep in:** where the beats go, `~/Music/jamkey/Prods` at first. The files are named after the video, ready to drag into Live.
+- **Downloaded beats, Quality:** for every beat jamkey saves for you: the ones you download, those in your projects, and those saved with your jams. Beats you already have stay as they are: to get one again in another quality, delete its file first.
+  - **Medium**, at first: a WAV at 44.1 kHz and 16 bits, the usual format for beats. About 11 MB a minute, so 30 MB for most beats.
+  - **Highest:** a WAV at YouTube's own sample rate, usually 48 kHz, in 32-bit float. Peaks over 0 dB aren't clipped, which many loud beats have. About 23 MB a minute, so 70 MB for most beats. The difference is hard to hear.
+- **Downloaded beats, Delete:** only for beats downloaded to find their key, never for those you downloaded yourself. When a beat's key isn't written on YouTube, jamkey downloads a small version of the beat, 1 MB or so, to listen to it. It deletes it once the key is found, unless you choose to keep it for 7, 30 or 90 days, or forever: then it keeps an `.m4a` of about 3 MB, whatever the quality above.
 
 jamkey only deletes beats it kept to find their key. Download, rename or move one, and it's yours to keep.
 
@@ -194,7 +197,7 @@ Each jam is a folder in `~/Music/jamkey` (or the folder you chose), named after 
 Good to know:
 
 - To hear and record the beat, the Mac's sound output must be the Scarlett.
-- It takes about 1.5 GB per hour, plus about 70 MB for each beat. jamkey never deletes a jam: remove the folders you don't want yourself. You can rename them too.
+- It takes about 1.5 GB per hour, plus about 30 MB for each beat (70 in the highest quality). jamkey never deletes a jam: remove the folders you don't want yourself. You can rename them too.
 - Opening another set in Live doesn't interrupt the recording. Closing Live stops it within about a minute, and turning jamkey off in Chrome stops it at once.
 - Beats are saved in the background, about 10 seconds each. If you close Live before it's done, jamkey finishes when you open Live again within a day.
 - On a video that isn't a beat there's no badge. To stop recording from there, click the jamkey icon, then **Stop**.

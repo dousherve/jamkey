@@ -195,13 +195,10 @@ def listen(video, b):
         out = step(sys.executable, str(HERE / "analyze.py"), path) if path else None
         heard(video, b, out and json.loads(out))
         if path and b["status"] != "skipped" and settings.option("keepDays") != 0:
-            # That was the small version, quick to get. Keep the good one, now that the key isn't waiting for it.
+            # That was the smallest version, quick to get. Keep a better one, but still light, now that the key isn't waiting for it.
             better = Path(tmp, "better")
             better.mkdir()
-            try:
-                beatfiles.keep(beatfiles.best(video, better) or path, video, b["title"])
-            except OSError as e:
-                print("beats:", repr(e), file=sys.stderr, flush=True)
+            beatfiles.keep(beatfiles.download(video, better, beatfiles.LIGHT, beatfiles.quietly) or path, video, b["title"])
 
 
 def heard(video, b, found):
