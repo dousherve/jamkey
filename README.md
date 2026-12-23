@@ -58,7 +58,7 @@ Save the set as your default template so you only do this once.
 
 ### 5. Check that it works
 
-With your set open in Live, play a type beat on YouTube. A badge appears next to the like button with a record button, the key, and the names of your voice tracks. Key and Scale change on every AutoTune.
+With your set open in Live, play a type beat on YouTube. The badge appears next to the like button: a round button for your jams, a pill to record, with the names of your voice tracks, and a pill with the key. Key and Scale change on every AutoTune.
 
 ## Use
 
@@ -70,7 +70,8 @@ With your set open in Live, play a type beat on YouTube. A badge appears next to
 - **Wrong key:** click **Wrong key?** or press Option+K to try the next likely key, or pick one from the menu. jamkey remembers your choice for that beat. To undo it, choose **Forget and find again** at the bottom of the menu.
 - **No badge on a beat:** jamkey didn't detect it as one, so it left everything alone. Click the jamkey icon in the toolbar, then **Use it**.
 - **Who's singing:** the badge shows your voice tracks, the ones with AutoTune. Click a name to arm that track in Live and turn the others off. Click it again to turn the mic off. If you arm a track in Live itself, the badge follows. On speakers, turn the mic off when nobody sings, or you may get feedback.
-- **Record a jam:** click the red dot on the left of the badge, and click it again to stop. If there's a grey or orange dot instead, the key isn't set yet: the badge says why. See below.
+- **Record a jam:** click the red dot in the recording pill, and click it again to stop. You can start while a key is still being found. See below.
+- **Grey or orange dot next to the key:** the key isn't set in Live yet. The text next to it says why.
 - **BPM:** `~` means it was estimated from the audio. Live's tempo only follows it if you turn that on in the settings.
 
 ## Settings
@@ -89,7 +90,7 @@ jamkey only deletes beats it saved itself. Rename or move one, and it's yours to
 
 ## Jams page and Ableton projects
 
-Click the round button to the left of the badge, or the jamkey icon and then **Browse your jams**. Live needs to be open.
+Click the round button on the left of the badge, or the jamkey icon and then **Browse your jams**. Live needs to be open.
 
 - **What you see:** your jams, latest first, with the beats you sang on. Starred ones come first, and beats nobody sang on are folded away. The voice is green in the waveform.
 - **Listen:** click the play button, or anywhere in the waveform. It sounds as you heard it live.
