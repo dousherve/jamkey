@@ -35,9 +35,14 @@ def main():
         while r["status"] == "listening" and time.time() - t < 60: time.sleep(.3); r = post("/beat", {"id": beat["id"]})
         assert r["status"] == "ready" and r["key"] == {"root": 3, "mode": "minor"} and got[-1] == r["key"], r
         print(f"ok   heard {r['key']} ~{r['bpm']} BPM in {time.time()-t:.1f}s, options {len(r['options'])}")
+        written = {**beat, "description": "133 / Dm"}
+        post("/play", {"id": "b" * 11, "title": "Trap type beat"}); r = post("/play", written)
+        assert (r["source"], r["key"], r["bpm"]) == ("description", {"root": 2, "mode": "minor"}, 133) and got[-1] == r["key"], r
+        print("ok   a written key replaces a guessed one")
         r = post("/choose", {"id": beat["id"], "root": 5, "mode": "minor"}); assert got[-1] == {"root": 5, "mode": "minor"} and r["source"] == "you"
         assert post("/choose", {"id": beat["id"], "root": 99, "mode": "minor"}) == 400
         assert json.load(open(tmp + "/b.json"))[beat["id"]]["key"]["root"] == 5
+        post("/play", {"id": "b" * 11, "title": "Trap type beat"}); assert post("/play", written)["key"]["root"] == 5
         print("ok   manual correction, remembered")
     finally:
         p.terminate(); p.wait(5)

@@ -130,8 +130,9 @@ def play(video, title, description):
                 beats[current]["status"] = "skipped"
         current = video
         b = beats.get(video)
-        if not b or b["status"] in ("failed", "skipped"):
-            key = keyparse.parse_key(title, description)
+        key = keyparse.parse_key(title, description)
+        # A written key also replaces one we had to guess from the audio.
+        if not b or b["status"] in ("failed", "skipped") or (key and b["source"] == "audio"):
             b = beats[video] = {"title": title[:200], "status": "ready" if key else "listening", "source": "description", "key": key, "bpm": keyparse.parse_bpm(title, description)}
             if key:
                 save_cache()

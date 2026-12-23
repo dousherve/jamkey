@@ -5,7 +5,7 @@ NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 _SEMI = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 _FR = {"do": "C", "ré": "D", "re": "D", "mi": "E", "fa": "F", "sol": "G", "la": "A", "si": "B"}
 
-_ACC = r"(?:\s?(?P<acc>#|♯|♭|(?i:sharp|flat|dièse|bémol))|(?P<flat>b))?"
+_ACC = r"(?:[\s\-]?(?P<acc>#|♯|♭|(?i:sharp|flat|dièse|bémol))|(?P<flat>b))?"
 _WORD = r"(?P<mode>(?i:minor|major|mineur|majeur|min|maj))"
 _L, _R = r"(?<![A-Za-z0-9#♯♭'’])", r"(?![A-Za-z#♯♭'’])"
 _LABEL = r"(?i:\b(?:key|scale|tonalit[ée]|gamme|clé))(?i:\s+(?:and|&)\s+bpm)?[^A-Za-z\n]{0,14}"
@@ -16,6 +16,11 @@ _LABELLED = re.compile(_LABEL + r"(?P<note>[A-Ga-g])" + _ACC + r"[\s\-]?(?P<mode
 _SPELLED = re.compile(_L + r"(?P<note>[A-Ga-g])" + _ACC + r"[\s\-]?" + _WORD + _R)
 # "140 BPM / F#m": too short to trust without a BPM on the same line
 _SHORT = re.compile(_L + r"(?P<note>[A-G])" + _ACC + r"(?P<mode>m)" + _R)
+# "133 / G#m", "G#m - 133": a bare pair, trusted only when it stands alone or between separators
+_NUM, _MODE = r"(?P<bpm>\d{2,3})", r"(?P<mode>(?i:minor|major|mineur|majeur|min|maj)|m)"
+_NOTE, _SEP = r"(?P<note>[A-G])" + _ACC + r"[ \-]?" + _MODE, r"\s*[/|,•·\-–—]?\s*"
+_START, _END = r"(?:^|[\[(|/•~])[^\w\[(|/•~#]*", r"\s*(?:[\])|/•~]|[^\w#♯♭]*$)"
+_PAIRS = [re.compile(_START + a + _SEP + b + _END) for a, b in ((_NUM, _NOTE), (_NOTE, _NUM))]
 _FRENCH = re.compile(r"(?i)(?<!\w)(?P<fr>do|ré|re|mi|fa|sol|la|si)\s?(?P<acc>#|♯|♭|dièse|bémol)?\s(?P<mode>mineur|majeur)\b")
 _BPM = re.compile(r"(?i)(?<![\d.])(\d{2,3})(?:[.,]\d+)?\s*bpm\b|\b(?:bpm|tempo)\b(?:\s+(?:and|&)\s+key)?[^A-Za-z0-9\n]{0,8}(\d{2,3})(?!\d)")
 _BEAT = re.compile(r"(?i)\btype\s*beat|\binstru(?:mental)?s?\b|\b(?:free|rap|trap|drill)\s+beat|\briddim\b|\bbeat\s+(?:instrumental|rap)|\bprod(?:\.|\s+by)")
@@ -39,6 +44,14 @@ def _article(m, line):
     return not (_BPM.search(line) or not rest or rest[0] in "|)]-–/,•")
 
 
+def _pair(line):
+    for pattern in _PAIRS:
+        for m in pattern.finditer(line):
+            if 50 <= int(m["bpm"]) <= 220:
+                return m
+    return None
+
+
 def parse_key(title, description=""):
     lines = [title] + description.split("\n")
     for line in lines:
@@ -53,6 +66,8 @@ def parse_key(title, description=""):
     for line in lines:
         if _BPM.search(line) and (m := _SHORT.search(line)):
             return _key(m)
+        if m := _pair(line):
+            return _key(m)
     return None
 
 
@@ -61,6 +76,9 @@ def parse_bpm(title, description=""):
         bpm = int(m[1] or m[2])
         if 50 <= bpm <= 220:
             return bpm
+    for line in [title] + description.split("\n"):
+        if m := _pair(line):
+            return int(m["bpm"])
     return None
 
 
