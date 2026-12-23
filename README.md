@@ -2,14 +2,112 @@
 
 Play a type beat on YouTube; AutoTune in Ableton Live follows its key.
 
-- `extension/`: Chrome badge. Reads the title and description, shows the key, lets you correct it.
-- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810, accepts only the extension.
-- `live/jamkey/`: Ableton control script. Starts and stops the helper, sets Key and Scale on every AutoTune that shows them in its panel (UDP 47811).
+jamkey reads the key from the video's title or description. If it isn't there, it listens to the beat, which takes about 5 seconds.
 
-`./install.sh` installs or updates everything. Then restart Live, and press reload on the extension in `chrome://extensions` if it changed.
+## Install
 
-First install only: in Live, Settings > Tempo & MIDI > Control Surface: jamkey. In Chrome, `chrome://extensions` > Developer mode > Load unpacked > `~/Library/Application Support/jamkey/extension`.
+You need:
 
-Remembered keys: `~/Library/Application Support/jamkey/beats.json`. Problems: `helper.log` next to it, and Live's Log.txt (search jamkey).
+- a Mac with macOS 15 or later
+- Ableton Live 12 (tested with 12.4.17 Intro; Max for Live isn't needed)
+- AutoTune or AutoTune Advanced
+- Google Chrome on the same Mac
+- [Homebrew](https://brew.sh)
 
-Tests: `python3.14 tests/test_keyparse.py`, and `~/Library/Application\ Support/jamkey/venv/bin/python tests/test_server.py` (needs internet).
+### 1. Install the files
+
+The repo is private, so your GitHub account needs access to it. In Terminal:
+
+```sh
+brew install yt-dlp python@3.14
+git clone git@github.com:dousherve/jamkey.git ~/Code/jamkey
+cd ~/Code/jamkey
+./install.sh
+```
+
+It's done when the last line starts with `Installed in`.
+
+### 2. Turn it on in Live
+
+1. Quit Live if it's open, then open it again. Live only looks for new control scripts when it starts.
+2. Open **Settings > Tempo & MIDI**.
+3. In the first free **Control Surface** menu, choose **jamkey**. Leave Input and Output on None.
+
+Live remembers this.
+
+### 3. Show Key and Scale on each AutoTune
+
+jamkey can only change settings that Live shows in the plug-in's panel. For each AutoTune in your set:
+
+1. In Live's device view, click the triangle in the AutoTune title bar to unfold its panel.
+2. If **Key** and **Scale** are already there, you're done with this one.
+3. Otherwise click **Configure**, change Key and then Scale in the AutoTune window, and click **Configure** again.
+
+Save the set as your default template so you only do this once.
+
+### 4. Add the badge to Chrome
+
+1. Open `chrome://extensions` and turn on **Developer mode** (top right).
+2. Click **Load unpacked**.
+3. Press Cmd+Shift+G, paste `~/Library/Application Support/jamkey/extension`, press Return, then click the button to select the folder.
+4. Reload any YouTube tab that was already open.
+
+### 5. Check that it works
+
+With your set open in Live, play a type beat on YouTube. A badge appears at the bottom left with the key, a green dot and the number of voices set, for example "from the description · 2 voices". Key and Scale change on every AutoTune.
+
+## Use
+
+- **Change beat:** just open another one. The key follows the beat playing in the tab you're looking at.
+- **Wrong key:** click **Wrong key?** or press Option+K to try the next likely key, or pick one from the menu. jamkey remembers your choice for that beat.
+- **"Not a beat?":** the video doesn't look like a beat, so nothing was changed. Click **Use this video** to use it anyway.
+- **BPM:** it's shown for information only; Live's tempo isn't changed. `~` means it was estimated from the audio.
+
+## Update
+
+```sh
+cd ~/Code/jamkey
+git pull
+./install.sh
+```
+
+Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, and reload your YouTube tabs.
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| jamkey isn't in the Control Surface menu | Restart Live. If your User Library isn't in `~/Music/Ableton/User Library`, copy `live/jamkey` into its `Remote Scripts` folder, and again after each update. |
+| No badge on YouTube | Reload the page. Check that jamkey is turned on in `chrome://extensions`. |
+| "open Ableton to sync the key" | Open Live and check step 2. If both are fine, look at `helper.log` (below). |
+| "Ableton isn't answering" | Live is probably still loading the set, or showing a dialog. The badge keeps trying. |
+| "No AutoTune with Key and Scale in this set" | Do step 3 for each AutoTune. |
+| "reload this page" | The extension was updated or reloaded. Reload the YouTube tab. |
+| "Couldn't find the key, pick it here" | YouTube sometimes refuses the download. Click **Try again**, or pick the key yourself. If it keeps happening, run `brew upgrade yt-dlp`. |
+
+Logs: `~/Library/Application Support/jamkey/helper.log`, and Live's own log in `~/Library/Preferences/Ableton/Live <version>/Log.txt` (search for jamkey).
+
+## Uninstall
+
+1. In Live, set the jamkey Control Surface back to None, then quit Live.
+2. Remove jamkey in `chrome://extensions`.
+3. Delete the installed files. This also deletes the keys it remembers:
+
+```sh
+rm -rf ~/Library/"Application Support"/jamkey ~/Music/Ableton/"User Library"/"Remote Scripts"/jamkey
+```
+
+## How it works
+
+- `extension/`: the Chrome badge. Reads the title and description, shows the key, lets you correct it.
+- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. Audio is deleted once analysed.
+- `live/jamkey/`: the Ableton control script. Starts and stops the helper, and sets Key and Scale on every AutoTune that shows them in its panel (UDP 47811).
+
+Remembered keys are in `~/Library/Application Support/jamkey/beats.json`.
+
+Tests, after installing (the second one needs internet):
+
+```sh
+python3.14 tests/test_keyparse.py
+~/Library/"Application Support"/jamkey/venv/bin/python tests/test_server.py
+```
