@@ -19,9 +19,9 @@ root.innerHTML = `
   /* A pill like YouTube's own buttons, and a round button next to it. */
   .badge, .browse { position: relative; isolation: isolate; flex: none; box-sizing: border-box }
   .badge { height: 40px; padding: 0 14px 0 6px; border-radius: 20px; white-space: nowrap; font-size: 12px; line-height: 16px;
-    display: grid; grid: "lead star key bpm mic button" auto "lead star note note mic button" auto / auto auto auto 1fr auto auto; align-content: center; gap: 0 8px;
+    display: grid; grid: "lead mic star key bpm button" auto "lead mic star note note button" auto / auto auto auto auto 1fr auto; align-content: center;
     background: var(--tint) }
-  .badge:has(:is(.next, .retry, .live, .mic):not([hidden])) { padding-right: 6px }
+  .badge:has(:is(.next, .retry, .live:not(.rec)):not([hidden])) { padding-right: 6px }
   /* The light on YouTube's buttons: a thin rim fading out downwards, and a soft glow from the top. */
   .light { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none }
   .light::before { content: ""; position: absolute; inset: 0; padding: .5px; border-radius: inherit; background: linear-gradient(var(--tint), transparent 75%);
@@ -29,17 +29,17 @@ root.innerHTML = `
   .light::after { content: ""; position: absolute; inset: -50% 0 50%; border-radius: inherit; background: var(--glow); filter: blur(10px) }
   .badge > span:has(select) { display: contents }
   .badge[hidden], [hidden] { display: none !important }
-  .badge[hidden] ~ .browse, .alone .browse { display: none }
+  :has(> .badge[hidden]) .browse, .alone .browse { display: none }
   /* On the left: the record button when all is well, else the status dot in the same place. */
   .dot { grid-area: lead; align-self: center; margin: 0 9.5px; width: 9px; height: 9px; border-radius: 50%; background: var(--dot, #7b818c) }
   .busy .dot { animation: pulse 1s ease-in-out infinite alternate }
   @keyframes pulse { to { opacity: .25 } }
-  select { grid-area: key; margin-left: -4px; padding: 0 4px 0 0; border: 0; background: transparent; color: inherit; cursor: pointer;
+  select { grid-area: key; margin-left: 4px; padding: 0 4px 0 0; border: 0; background: transparent; color: inherit; cursor: pointer;
     font: inherit; font-size: 14px; font-weight: 500; line-height: 20px; field-sizing: content }
   select option { font-size: 13px }
-  .bpm { grid-area: bpm; align-self: center; opacity: .7; font-variant-numeric: tabular-nums }
-  .note { grid-area: note; opacity: .7 }
-  button { grid-area: button; align-self: center; height: 28px; margin-left: 6px; padding: 0 12px; border: 0; border-radius: 14px; cursor: pointer;
+  .bpm { grid-area: bpm; margin-left: 8px; align-self: center; opacity: .7; font-variant-numeric: tabular-nums }
+  .note { grid-area: note; margin-left: 8px; opacity: .7 }
+  button { grid-area: button; align-self: center; height: 28px; margin-left: 14px; padding: 0 12px; border: 0; border-radius: 14px; cursor: pointer;
     font: inherit; font-weight: 500; color: inherit; background: color-mix(in srgb, currentColor 10%, transparent) }
   button:hover { background: color-mix(in srgb, currentColor 20%, transparent) }
   /* Only for the keyboard; the key menu outlines the whole pill. */
@@ -50,13 +50,12 @@ root.innerHTML = `
   .rec span:empty { display: none }
   .rec.live { padding: 0 10px }
   .rec.live i, .rec.wait i { animation: pulse 1s ease-in-out infinite alternate }
-  .star { grid-area: star; display: flex; align-items: center; justify-content: center; width: 28px; margin: 0 0 0 -4px; padding: 0 }
-  .badge:has(.star[hidden]) { grid: "lead key bpm mic button" auto "lead note note mic button" auto / auto auto 1fr auto auto }
+  .star { grid-area: star; display: flex; align-items: center; justify-content: center; width: 28px; margin: 0 0 0 4px; padding: 0 }
   .star svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round }
   .star.done svg { fill: #ffb300; stroke: #ffb300; animation: pop .3s ease-out }
   @keyframes pop { 50% { transform: scale(1.35) } }
-  /* Who's at the mic. */
-  .mic { grid-area: mic; align-self: center; display: flex; height: 28px; margin-left: 6px; border-radius: 14px; background: color-mix(in srgb, currentColor 10%, transparent) }
+  /* Who's at the mic, next to the record button. */
+  .mic { grid-area: mic; align-self: center; display: flex; height: 28px; margin: 0 4px 0 8px; border-radius: 14px; background: color-mix(in srgb, currentColor 10%, transparent) }
   .mic button { max-width: 90px; margin: 0; overflow: hidden; text-overflow: ellipsis; background: transparent }
   .mic button:hover { background: color-mix(in srgb, currentColor 10%, transparent) }
   .mic button[aria-pressed="true"] { background: var(--ink); color: var(--page) }
@@ -74,18 +73,18 @@ root.innerHTML = `
   @keyframes rise { from { opacity: 0; transform: translateY(8px) } }
   @media (prefers-reduced-motion: reduce) { .busy .dot, .rec i, .corner, .star svg { animation: none !important } }
 </style>
-<div class="spot corner"><div class="badge" role="status" hidden>
+<div class="spot corner"><button class="browse" title="Browse your jams" aria-label="Browse your jams"><span class="light"></span><svg viewBox="0 0 24 24"><rect x="7" y="3" width="14" height="14" rx="3"/><path d="M3 7.5V17a4 4 0 0 0 4 4h9.5M13.8 12V6.6l3 1.2"/><circle cx="12.2" cy="12" r="1.6"/></svg></button><div class="badge" role="status" hidden>
   <span class="light"></span>
   <span class="dot"></span>
   <button class="rec"><i></i><span></span></button>
+  <span class="mic" role="group" aria-label="Who's singing"></span>
   <button class="star" title="That was good: find it again in your jams"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg></button>
   <span><select aria-label="Key sent to AutoTune"></select><div class="note"></div></span>
   <span class="bpm"></span>
-  <span class="mic" role="group" aria-label="Who's singing"></span>
   <button class="next" title="Try the next likely key (Option+K)">Wrong key?</button>
   <button class="retry">Try again</button>
   <button class="live">Open Ableton</button>
-</div><button class="browse" title="Browse your jams" aria-label="Browse your jams"><span class="light"></span><svg viewBox="0 0 24 24"><rect x="7" y="3" width="14" height="14" rx="3"/><path d="M3 7.5V17a4 4 0 0 0 4 4h9.5M13.8 12V6.6l3 1.2"/><circle cx="12.2" cy="12" r="1.6"/></svg></button></div>`;
+</div></div>`;
 const $ = (s) => root.querySelector(s);
 const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec"), dot = $(".dot"), live = $(".live"), star = $(".star"), mic = $(".mic"), browse = $(".browse");
 select.add(new Option("Chromatic", "chromatic"));

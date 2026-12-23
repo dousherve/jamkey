@@ -89,7 +89,7 @@ jamkey only deletes beats it saved itself. Rename or move one, and it's yours to
 
 ## Jams page and Ableton projects
 
-Click the round button next to the badge, or the jamkey icon and then **Browse your jams**. Live needs to be open.
+Click the round button to the left of the badge, or the jamkey icon and then **Browse your jams**. Live needs to be open.
 
 - **What you see:** your jams, latest first, with the beats you sang on. Starred ones come first, and beats nobody sang on are folded away. The voice is green in the waveform.
 - **Listen:** click the play button, or anywhere in the waveform. It sounds as you heard it live.
