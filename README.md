@@ -76,15 +76,15 @@ With your set open in Live, play a type beat on YouTube. The badge appears: the 
 
 ## Settings
 
-Click the jamkey icon in Chrome's toolbar. Except for the switch, the settings need Live to be open.
+Click the jamkey icon in Chrome's toolbar. Except for the switch, the settings need Live to be open. Click a folder's path to open it in the Finder.
 
 - **Set Live's tempo:** off at first. When it's on, each new beat sets Live's tempo to its BPM, so synced delays follow. If you change the tempo in Live, it stays until the next beat. An estimated BPM can be wrong.
 - **Remembered keys:** how many beats jamkey knows the key of. **Forget all** also forgets the keys you picked by hand. The beat being played keeps its key until you open another one.
-- **Jams, Save in:** where new jams go, `Music > jamkey` at first. Jams you already have stay where they are.
-- **Jams, Ableton projects in:** where **Open in Ableton** makes its projects, `Music > jamkey > Projects` at first.
+- **Jams, Save in:** where new jams go, `~/Music/jamkey` at first. Jams you already have stay where they are.
+- **Jams, Ableton projects in:** where **Open in Ableton** makes its projects, `~/Music/jamkey/Projects` at first.
 - **Jams, Save the beats too:** on at first. Every beat that plays for 10 seconds or more while you record is saved in the jam's folder. jamkey never deletes these.
 - **Beats downloaded to find their key, Delete:** when a beat's key isn't written on YouTube, jamkey downloads the beat to listen to it. It deletes it once the key is found, unless you choose to keep it for 7, 30 or 90 days, or forever.
-- **Beats downloaded to find their key, Keep in:** where kept beats go, `Music > jamkey > Prods` at first. They're `.m4a` files named after the video, ready to drag into Live.
+- **Beats downloaded to find their key, Keep in:** where kept beats go, `~/Music/jamkey/Prods` at first. They're `.m4a` files named after the video, ready to drag into Live.
 
 jamkey only deletes beats it saved itself. Rename or move one, and it's yours to keep.
 
@@ -110,13 +110,13 @@ Good to know:
 - While a project is open, playing beats on YouTube doesn't change its key or tempo.
 - The template is the latest set in Live's `User Library > Templates` whose name doesn't contain "backup".
 - Moments when the beat played at another speed can be listened to, but aren't put in the project.
-- Projects go in `Music > jamkey > Projects`. You can change that in the settings.
+- Projects go in `~/Music/jamkey/Projects`. You can change that in the settings.
 
 ## Recording a jam
 
 Click the red dot once, then change beats as much as you like: it's one continuous recording. The time shows on the badge, and the toolbar icon says REC. Nothing is armed or recorded in Live itself.
 
-Each jam is a folder in `Music > jamkey` (or the folder you chose), named after the date and time:
+Each jam is a folder in `~/Music/jamkey` (or the folder you chose), named after the date and time:
 
 - `voice.wav`: the mic on input 1, without AutoTune
 - `heard.wav`: what the Mac plays through the Scarlett: the beat, and your voice with AutoTune when its track is armed

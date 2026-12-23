@@ -278,10 +278,17 @@ class Handler(BaseHTTPRequestHandler):
                     tell_tempo(again=True)
                 if self.path == "/forget":
                     forget_all()
+                elif self.path == "/open" and "path" in body:  # a link in a message
+                    settings.show(settings.shown[body["path"]])
                 elif self.path != "/settings":
                     if body["which"] not in settings.FOLDERS:
                         raise ValueError("bad folder")
-                    (settings.choose if self.path == "/folder" else settings.show)(body["which"])
+                    if self.path == "/folder":
+                        settings.choose(body["which"])
+                    else:
+                        path = settings.folder(body["which"])
+                        path.mkdir(parents=True, exist_ok=True)
+                        settings.show(path)
                 return self.reply(200, {**settings.view(), "remembered": len(remembered()), **status()})
             video = body["id"]
             if not re.fullmatch(r"[\w-]{11}", video):
@@ -324,7 +331,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"jams": library.jams(), **status()})
         folder = library.find(str(body["jam"]))
         if self.path == "/show":
-            subprocess.run(["/usr/bin/open", str(folder)], check=False)
+            settings.show(folder)
             return self.reply(200, {})
         if self.path == "/note" and "id" not in body:
             library.note(folder, name=str(body["name"])[:100])

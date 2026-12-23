@@ -1,5 +1,5 @@
 // Web pages can't reach the helper, so the badge asks through here.
-const PATHS = new Set(["/play", "/beat", "/choose", "/stop", "/position", "/record", "/status", "/singer", "/star"]);
+const PATHS = new Set(["/play", "/beat", "/choose", "/stop", "/position", "/record", "/status", "/singer", "/star", "/open"]);
 
 const ask = async (path, body = {}) => {
   let answer;

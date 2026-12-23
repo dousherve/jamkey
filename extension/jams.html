@@ -52,6 +52,7 @@
   .foot { display: flex; align-items: center; gap: 12px }
   .foot input { flex: 1; width: auto; margin: 0; padding: 4px 8px; font-size: 13px }
   .problem { margin: 8px 0 0; color: var(--red); font-size: 13px }
+  a { color: inherit; text-underline-offset: 2px }
   details { color: var(--soft); font-size: 13px }
   summary { width: fit-content; padding: 4px 6px; border-radius: 6px; cursor: pointer }
   details .beat { margin-top: 8px; color: var(--text); font-size: 14px }
@@ -78,5 +79,6 @@
   <div class="foot"><input class="note" placeholder="Add a note" aria-label="Note"><button class="again" hidden>Make a new one</button><button class="main make">Open in Ableton</button></div>
   <p class="problem" role="alert" hidden></p>
 </article></template>
+<script src="links.js"></script>
 <script src="jams.js"></script>
 </html>

@@ -26,6 +26,9 @@
   .row + .row { border-top: 1px solid var(--line) }
   .row > :first-child { flex: 1; min-width: 0 }
   .path, .sub { color: var(--soft); font-size: 12px; line-height: 16px; overflow-wrap: anywhere }
+  .path { display: block; width: fit-content }
+  a { color: inherit; text-underline-offset: 2px }
+  .path:hover { color: var(--text) }
   button, select { height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--press); color: inherit; font: inherit; font-weight: 500; cursor: pointer }
   select { appearance: none; padding: 0 30px 0 12px }
   .combo { position: relative }
@@ -82,9 +85,9 @@
   <h2>Jams</h2>
   <div class="card">
     <button class="row" id="browse"><span>Browse your jams</span><svg class="out" viewBox="0 0 12 12" aria-hidden="true"><path d="m4.5 2.5 3.5 3.5-3.5 3.5"/></svg></button>
-    <div class="row" data-folder="jams"><div>Save in<div class="path"></div></div><button class="show">Show</button><button class="change">Change</button></div>
+    <div class="row" data-folder="jams"><div>Save in<a class="path" href="#" title="Open in the Finder"></a></div><button class="change">Change</button></div>
     <div class="row"><label for="jamBeats">Save the beats too<div class="sub">In the jam's folder, after 10 seconds</div></label><input type="checkbox" role="switch" class="switch" id="jamBeats"></div>
-    <div class="row" data-folder="projects"><div>Ableton projects in<div class="path"></div></div><button class="show">Show</button><button class="change">Change</button></div>
+    <div class="row" data-folder="projects"><div>Ableton projects in<a class="path" href="#" title="Open in the Finder"></a></div><button class="change">Change</button></div>
   </div>
   <h2>Beats downloaded to find their key</h2>
   <div class="card">
@@ -95,8 +98,9 @@
       <option value="90">After 90 days</option>
       <option value="null">Never</option>
     </select></span></div>
-    <div class="row" data-folder="beats"><div>Keep in<div class="path"></div></div><button class="show">Show</button><button class="change">Change</button></div>
+    <div class="row" data-folder="beats"><div>Keep in<a class="path" href="#" title="Open in the Finder"></a></div><button class="change">Change</button></div>
   </div>
 </main>
+<script src="links.js"></script>
 <script src="popup.js"></script>
 </html>

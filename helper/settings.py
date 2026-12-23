@@ -38,6 +38,7 @@ ASK = {"jams": "Where should jamkey save your jams?", "beats": "Where should jam
 lock = threading.RLock()
 panel = None  # the folder dialog on screen
 problem = None
+shown = {}  # the folders behind the paths we've shown: the links can open these, and nothing else
 
 
 def load():
@@ -70,12 +71,11 @@ def option(name):
 
 
 def nice(path):
-    """A folder the way people say it: Music > jamkey"""
-    path = Path(path)
-    for base in (Path.home(), Path("/Volumes")):
-        if path != base and path.is_relative_to(base):
-            return " > ".join(path.relative_to(base).parts)
-    return str(path)
+    """A folder the way people write it: ~/Music/jamkey"""
+    path, home = Path(path), Path.home()
+    text = str("~" / path.relative_to(home)) if path.is_relative_to(home) else str(path)
+    shown[text] = path
+    return text
 
 
 def view():
@@ -129,8 +129,8 @@ def close():
             pass
 
 
-def show(which):
-    """Open the folder in the Finder."""
-    path = folder(which)
-    path.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["/usr/bin/open", str(path)], check=False)
+def show(path):
+    """Open this folder in the Finder, or the closest one that exists."""
+    while not path.is_dir():
+        path = path.parent
+    subprocess.run([os.environ.get("JAMKEY_OPEN", "/usr/bin/open"), str(path)], check=False)

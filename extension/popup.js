@@ -25,7 +25,7 @@ function show(answer) {
   tick();
   if (known) {
     $("#problem").hidden = !answer.problem;
-    $("#problem").textContent = answer.problem ?? "";
+    writeWithLink($("#problem"), answer.problem ?? "", (path) => ask("/open", { path }));
     keep.value = String(answer.keepDays);
     for (const s of switches) s.checked = answer[s.id];
     $("#remembered").textContent = answer.remembered === 1 ? "1 beat" : `${answer.remembered} beats`;
@@ -111,10 +111,10 @@ forget.addEventListener("click", () => {
 forget.addEventListener("blur", calm);
 for (const row of folders) {
   const which = row.dataset.folder;
-  row.querySelector(".show").addEventListener("click", () => ask("/open", { which }));
+  row.querySelector(".path").addEventListener("click", (e) => { e.preventDefault(); ask("/open", { which }); });
   // The dialog closes this sheet, so the service worker waits for the answer and opens it again.
   row.querySelector(".change").addEventListener("click", () => chrome.runtime.sendMessage({ path: "/folder", body: { which } }));
-  for (const [name, verb] of [["show", "Show"], ["change", "Change"]]) row.querySelector("." + name).ariaLabel = `${verb} the ${which} folder`;
+  row.querySelector(".change").ariaLabel = `Change the ${which} folder`;
 }
 paint();
 ask("/settings");

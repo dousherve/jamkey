@@ -39,11 +39,13 @@ root.innerHTML = `
   select option { font-size: 13px }
   .bpm { grid-area: bpm; margin-left: 8px; align-self: center; opacity: .7; font-variant-numeric: tabular-nums }
   .note { grid-area: note; margin-left: 8px; opacity: .7 }
+  a { color: inherit; text-underline-offset: 2px }
+  .note:has(a:hover) { opacity: 1 }
   button { grid-area: button; align-self: center; height: 28px; margin-left: 14px; padding: 0 12px; border: 0; border-radius: 14px; cursor: pointer;
     font: inherit; font-weight: 500; color: inherit; background: color-mix(in srgb, currentColor 10%, transparent) }
   button:hover { background: color-mix(in srgb, currentColor 20%, transparent) }
   /* Only for the keyboard; the key menu outlines the whole pill. */
-  button:focus-visible, .badge:has(select:focus-visible:not(.mouse)) { outline: 2px solid currentColor; outline-offset: 2px }
+  button:focus-visible, a:focus-visible, .badge:has(select:focus-visible:not(.mouse)) { outline: 2px solid currentColor; outline-offset: 2px }
   select { outline: none }
   /* Record, who sings, the star, and the jams you have. */
   .jam { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px; border-radius: 20px; white-space: nowrap; font-size: 12px; line-height: 16px; background: var(--tint) }
@@ -72,7 +74,7 @@ root.innerHTML = `
   .line .badge > .light { display: none }
   .line .badge > * { flex: none; margin: 0 }
   .line select { flex: none; margin: 0 0 0 -4px } /* its text starts right under the title's */
-  .line .bpm:empty { display: none }
+  .line :is(.bpm, .note):empty { display: none }
   .line .note { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; order: 1 }
   .line .badge > button { order: 2; height: 24px; margin-left: 4px; font-size: 12px }
   .line .jam { position: absolute }
@@ -178,7 +180,7 @@ function hearRecording(b, asked = false, before = recording) {
   if (b.singers) [singers, project] = [b.singers, b.project];
   const problem = b.recordProblem && (asked || (recording && b.recordProblem !== notice.text));
   if (problem) notice = { text: b.recordProblem, until: Date.now() + 10000 };
-  else if (asked && before && !b.recording) notice = { text: b.jams ? `Saved in ${b.jams}` : "Jam saved", until: Date.now() + 6000 };
+  else if (asked && before && !b.recording) notice = { text: b.jams ? `Saved in ${b.jams}` : "Jam saved", until: Date.now() + 10000 };
   const started = b.recording && !recording;
   recording = b.recording;
   if (started) tellPosition();
@@ -221,7 +223,7 @@ function render(b) {
   star.hidden = !recording;
   renderMic();
   renderRecording();
-  note.textContent =
+  const words =
     Date.now() < notice.until ? notice.text :
     b.status === "offline" ? b.opening ? "Opening Ableton…" : "jamkey needs Ableton" :
     b.status === "error" ? "jamkey: reload this page" :
@@ -231,7 +233,9 @@ function render(b) {
     busy ? "Finding the key…" :
     b.status === "failed" ? "Couldn't find the key, pick it here" :
     SOURCE[b.source];
-  badge.title = [bpm.textContent, note.textContent].filter(Boolean).join(" · ");
+  // A key written on YouTube needs no comment. The tooltip still says where it's from.
+  writeWithLink(note, words === SOURCE.description ? "" : words, (path) => chrome.runtime.sendMessage({ path: "/open", body: { path } }).catch(() => {}));
+  badge.title = [bpm.textContent, words].filter(Boolean).join(" · ");
   place();
 }
 
@@ -328,7 +332,7 @@ select.addEventListener("mousedown", () => {
   requestAnimationFrame(watch);
 });
 select.addEventListener("blur", () => select.classList.remove("mouse"));
-spot.addEventListener("mousedown", (e) => e.target.closest("button") && e.preventDefault());
+spot.addEventListener("mousedown", (e) => e.target.closest("button, a") && e.preventDefault());
 next.addEventListener("click", tryNext);
 retry.addEventListener("click", () => play(true));
 live.addEventListener("click", async () => {

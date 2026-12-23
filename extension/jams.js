@@ -187,7 +187,7 @@ function drawBeat(jam, beat) {
   });
   wave.addEventListener("pointercancel", () => { from = null; });
 
-  const problem = (text) => { $(".problem", el).hidden = !text; $(".problem", el).textContent = text ?? ""; };
+  const problem = (text) => { $(".problem", el).hidden = !text; writeWithLink($(".problem", el), text ?? "", (path) => post("/open", { path })); };
   const open = async (fresh) => {
     problem();
     audio.pause();

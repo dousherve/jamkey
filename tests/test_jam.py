@@ -28,7 +28,7 @@ class Rig:
     def helper(self):
         self.p = subprocess.Popen([sys.executable, str(ROOT / "helper/server.py")], env=self.env, stdout=subprocess.PIPE); self.p.stdout.readline(); return self
 
-    def post(self, path, **body):
+    def post(self, path, /, **body):
         r = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", json.dumps(body).encode(), {"Origin": ORIGIN})
         return json.load(urllib.request.urlopen(r, timeout=15))
 
