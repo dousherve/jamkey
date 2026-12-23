@@ -20,7 +20,7 @@ BEST = ("bestaudio",) * 3  # usually Opus: it goes up to 20 kHz, where the m4a s
 LIGHT = ("140/bestaudio",) * 3  # that .m4a: ten times smaller than a WAV
 WAV = {
     "medium": ("-ar", "44100", "-c:a", "pcm_s16le", "-dither_method", "triangular"),  # like most WAVs of beats
-    "highest": ("-c:a", "pcm_f32le"),  # as YouTube has it: its own sample rate, and floats, since many beats go over 0 dB once decoded
+    "highest": ("-ar", "48000", "-c:a", "pcm_f32le"),  # as YouTube has it: its usual sample rate, and floats, since many beats go over 0 dB once decoded
 }
 lock = threading.Lock()
 

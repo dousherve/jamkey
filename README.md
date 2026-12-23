@@ -138,7 +138,7 @@ Click the jamkey icon in Chrome's toolbar. Except for the switch and the languag
 - **Downloaded beats, Keep in:** where the beats go, `~/Music/jamkey/Prods` at first. The files are named after the video, ready to drag into Live.
 - **Downloaded beats, Quality:** for every beat jamkey saves for you: the ones you download, those in your projects, and those saved with your jams. Beats you already have stay as they are: to get one again in another quality, delete its file first.
   - **Medium**, at first: a WAV at 44.1 kHz and 16 bits, the usual format for beats. About 11 MB a minute, so 30 MB for most beats.
-  - **Highest:** a WAV at YouTube's own sample rate, usually 48 kHz, in 32-bit float. Peaks over 0 dB aren't clipped, which many loud beats have. About 23 MB a minute, so 70 MB for most beats. The difference is hard to hear.
+  - **Highest:** a WAV at 48 kHz, YouTube's usual rate, in 32-bit float. Peaks over 0 dB aren't clipped, which many loud beats have. About 23 MB a minute, so 70 MB for most beats. The difference is hard to hear.
 - **Downloaded beats, Delete:** only for beats downloaded to find their key, never for those you downloaded yourself. When a beat's key isn't written on YouTube, jamkey downloads a small version of the beat, 1 MB or so, to listen to it. It deletes it once the key is found, unless you choose to keep it for 7, 30 or 90 days, or forever: then it keeps an `.m4a` of about 3 MB, whatever the quality above.
 
 jamkey only deletes beats it kept to find their key. Download, rename or move one, and it's yours to keep.

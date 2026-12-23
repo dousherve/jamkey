@@ -106,7 +106,7 @@ keep.addEventListener("change", () => ask("/settings", { keepDays: JSON.parse(ke
 for (const s of switches) s.addEventListener("change", () => ask("/settings", { [s.id]: s.checked }));
 // Keys picked by hand can't be found again, so ask twice.
 const sayForget = say(forget, () => (forget.className ? t("Sure? Forget all") : t("Forget all")));
-const sayWeight = say($("[for=quality] .sub"), () => (quality.value === "highest" ? t("Heavy WAV: 23 MB a minute") : t("WAV: 11 MB a minute")));
+const sayWeight = say($("[for=quality] .sub"), () => (quality.value === "highest" ? t("WAV, 48 kHz, 32-bit float\n23 MB a minute") : t("WAV, 44.1 kHz, 16-bit\n11 MB a minute")));
 const calm = () => { forget.className = ""; sayForget(); };
 forget.addEventListener("click", () => {
   if (forget.className) return ask("/forget");
