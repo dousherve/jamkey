@@ -45,7 +45,7 @@ def fake_jam(name, tracks=("2 LH", "3 Napp")):
 def test_takes_and_project():
     jam = fake_jam("one"); template = TMP / "t.als"; template.write_bytes(b"live set"); project.template = lambda: template
     path = project.make(jam, A); plan = json.loads((path.parent / "jamkey.json").read_text())
-    assert path == TMP / "projects/Dark type beat/Dark type beat.als" and path.read_bytes() == b"live set" and (path.parent / "Ableton Project Info").is_dir()
+    assert path == TMP / "projects/Dark/Dark.als" and path.read_bytes() == b"live set" and (path.parent / "Ableton Project Info").is_dir()
     assert [(c["singer"], c["take"], c["file"].split("/")[-1]) for c in plan["clips"]] == [("2 LH", 1, "LH take 1 (1).wav"), ("2 LH", 2, "LH take 2 (2).wav"), ("3 Napp", 1, "Napp take 1 (3).wav")], plan["clips"]
     # Sung 7 s into the beat, 12 s, and 25 s, with half a second before.
     for c, sung in zip(plan["clips"], (7, 12, 25)):
@@ -55,7 +55,8 @@ def test_takes_and_project():
     assert (plan["bpm"], plan["key"], plan["title"]) == (120, {"root": 5, "mode": "minor"}, "Dark / type beat") and abs(plan["beatSeconds"] - 60) < .01 and plan["size"] == 8
     text = (path.parent / "Beat.txt").read_text(); assert "By Someone" in text and f"youtu.be/{A}" in text and "F Minor" in text and "BPM: 120" in text, text
     part = project.make(jam, A, library.back(library.parts(jam, A), 31, 40)); clips = json.loads((part.parent / "jamkey.json").read_text())["clips"]  # only 41-50 s of the jam
-    assert part.parent.name == "Dark type beat 2" and [(c["singer"], c["take"]) for c in clips] == [("2 LH", 1)], clips
+    assert part.parent.name == "Dark 2" and [(c["singer"], c["take"]) for c in clips] == [("2 LH", 1)], clips
+    named = project.make(jam, A, name="Mine: 1"); assert named.name == "Mine 1.als" and named.parent.name == "Mine 1" and library.view(jam)["beats"][0]["suggested"] == project.suggested(A, "Dark / type beat", "Someone")
     empty = project.make(jam, A, [(5, 8)]); assert json.loads((empty.parent / "jamkey.json").read_text())["clips"] == []
 
 def test_shift():

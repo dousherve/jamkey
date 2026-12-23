@@ -1,5 +1,5 @@
 """A project straight from a beat, and the beat alone, with a pretend YouTube and a pretend Ableton. No internet, nothing opened."""
-import json, os, pathlib, subprocess, tempfile, time
+import json, os, pathlib, subprocess, tempfile, time, urllib.error
 TMP = pathlib.Path(tempfile.mkdtemp())
 os.environ.update(JAMKEY_SETTINGS=str(TMP / "settings.json"), JAMKEY_JAMS=str(TMP / "jams"), JAMKEY_PROJECTS=str(TMP / "projects"), JAMKEY_BEATS=str(TMP / "beats"))
 from test_jam import Rig, A, B, read
@@ -32,41 +32,51 @@ class Studio(Rig):
 
 def test_project_and_its_beat():
     r = Studio(48800); t = r.tmp; r.post("/play", id=A, **DARK); s = r.post("/make", id=A); assert s["making"] == {"state": "making"} and s["made"] is False and s["download"] is None, s
-    r.post("/make", id=A); s = r.until(A, "making", "opening"); assert s == {"state": "opening", "folder": str(t / "projects/Dark type beat")}, s; time.sleep(.3)
-    made = t / "projects/Dark type beat"; assert r.opened() == [str(made / "Dark type beat.als")] and sorted(p.name for p in made.iterdir()) == ["Ableton Project Info", "Beat.txt", "Dark type beat.als", "Samples", "jamkey.json"] and r.files("projects") == ["Dark type beat"]
+    r.post("/make", id=A); s = r.until(A, "making", "opening"); assert s == {"state": "opening", "folder": str(t / "projects/Dark")}, s; time.sleep(.3)
+    made = t / "projects/Dark"; assert r.opened() == [str(made / "Dark.als")] and sorted(p.name for p in made.iterdir()) == ["Ableton Project Info", "Beat.txt", "Dark.als", "Samples", "jamkey.json"] and r.files("projects") == ["Dark"]
     plan = json.loads((made / "jamkey.json").read_text()); assert (plan["clips"], plan["bpm"], plan["key"], plan["title"], plan["size"], plan["alone"], plan["id"]) == ([], 138, {"root": 5, "mode": "minor"}, "Dark / type beat", 8, True, A) and abs(plan["beatSeconds"] - 20) < .1, plan
     assert (made / plan["beat"]).read_bytes() == (t / "beats" / r.files("beats")[0]).read_bytes()  # nothing lost
     text = (made / "Beat.txt").read_text(); assert "By Someone" in text and "F Minor" in text and f"youtu.be/{A}" in text and "jam of" not in text, text
     assert r.files("beats") == [f"Dark type beat [{A}].wav"] and r.asked() == [A] and r.post("/beat", id=A)["download"] == {"state": "saved", "folder": str(t / "beats")}  # downloaded once
     # Again, after Live has started another helper: the same project, unless you ask for a new one.
-    r.stop(); r.helper(); s = r.post("/beat", id=A); assert s["made"] and s["making"] is None; r.post("/make", id=A); r.until(A, "making", "opening"); time.sleep(.3); assert len(r.opened()) == 2 and r.files("projects") == ["Dark type beat"]
-    (made / "Dark type beat.als").rename(made / "Finished.als"); time.sleep(1); r.stop(); r.helper(); r.post("/make", id=A, lang="fr"); r.until(A, "making", "opening"); time.sleep(.3); assert r.opened()[-1] == str(made / "Finished.als")  # renamed by the user
-    r.stop(); r.helper(); r.post("/make", id=A, again=True, lang="fr"); r.until(A, "making", "opening"); assert r.files("projects") == ["Dark type beat", "Dark type beat 2"] and r.asked() == [A]
-    assert "Fa mineur" in (t / "projects/Dark type beat 2/Beat.txt").read_text(); r.stop()
+    r.stop(); r.helper(); s = r.post("/beat", id=A); assert s["made"] and s["making"] is None; r.post("/make", id=A); r.until(A, "making", "opening"); time.sleep(.3); assert len(r.opened()) == 2 and r.files("projects") == ["Dark"]
+    (made / "Dark.als").rename(made / "Finished.als"); time.sleep(1); r.stop(); r.helper(); r.post("/make", id=A, lang="fr"); r.until(A, "making", "opening"); time.sleep(.3); assert r.opened()[-1] == str(made / "Finished.als")  # renamed by the user
+    r.stop(); r.helper(); r.post("/make", id=A, again=True, lang="fr"); r.until(A, "making", "opening"); assert r.files("projects") == ["Dark", "Dark 2"] and r.asked() == [A]
+    assert "Fa mineur" in (t / "projects/Dark 2/Beat.txt").read_text(); r.stop()
 
 def test_not_a_jams_project():
     r = Studio(48810); jam = r.tmp / "projects/Jam"; jam.mkdir(parents=True); (jam / "Jam.als").write_bytes(b"x"); r.post("/play", id=A, **DARK)
     for plan in ({"id": A, "clips": []}, {"id": A, "clips": [], "alone": False}, {"id": B, "alone": True}, [], {}): (jam / "jamkey.json").write_text(json.dumps(plan)); assert r.post("/beat", id=A)["made"] is False, plan
-    (jam / "jamkey.json").write_text("[oops"); r.post("/make", id=A); r.until(A, "making", "opening"); time.sleep(.3); assert r.files("projects") == ["Dark type beat", "Jam"] and "Dark" in r.opened()[0]; r.stop()
+    (jam / "jamkey.json").write_text("[oops"); r.post("/make", id=A); r.until(A, "making", "opening"); time.sleep(.3); assert r.files("projects") == ["Dark", "Jam"] and "Dark" in r.opened()[0]; r.stop()
 
 def test_key_still_being_found():
     r = Studio(48820, FAKE_YT_SLOW="1"); r.post("/play", id=A, title="Sad type beat"); assert r.post("/make", id=A)["status"] == "listening"
     r.post("/play", id=B, **DARK); assert r.post("/beat", id=A)["status"] == "listening" and r.key() == 5  # on to another beat: it goes on
     assert "Another project" in r.post("/make", id=B)["problem"] and "autre projet" in r.post("/make", id=B, lang="fr")["problem"]
-    r.until(A, "making", "opening"); plan = json.loads((r.tmp / "projects/Sad type beat/jamkey.json").read_text()); assert plan["key"] == {"root": 9, "mode": "minor"}, plan
+    r.until(A, "making", "opening"); plan = json.loads((r.tmp / "projects/Sad/jamkey.json").read_text()); assert plan["key"] == {"root": 9, "mode": "minor"}, plan
     assert r.key() == 5 and r.post("/beat", id=B)["current"]; r.stop()  # Live keeps the key of the beat playing
     # Never found: no key. And without a project waiting for it, leaving the beat still stops the search.
     r = Studio(48830); (r.tmp / "refuse").touch(); r.post("/play", id=A, title="Sad type beat")
     while (s := r.post("/beat", id=A)["status"]) == "listening": time.sleep(.1)
-    assert s == "failed"; (r.tmp / "refuse").unlink(); r.post("/make", id=A); r.until(A, "making", "opening"); p = r.tmp / "projects/Sad type beat"
+    assert s == "failed"; (r.tmp / "refuse").unlink(); r.post("/make", id=A); r.until(A, "making", "opening"); p = r.tmp / "projects/Sad"
     assert json.loads((p / "jamkey.json").read_text())["key"] is None and "Key" not in (p / "Beat.txt").read_text(); r.stop()
     r = Studio(48840, FAKE_YT_SLOW="3"); r.post("/play", id=A, title="Sad type beat"); r.post("/play", id=B, **DARK); assert r.post("/beat", id=A)["status"] == "skipped"; r.stop()
 
 def test_during_a_jam():
     r = Studio(48850); r.post("/play", id=A, **DARK); assert r.post("/record", on=True)["recording"]; r.post("/make", id=A); s = r.until(A, "making", "made")
-    assert s == {"state": "made", "folder": str(r.tmp / "projects/Dark type beat")} and not r.opened(), s
-    r.post("/make", id=A); assert r.until(A, "making", "made") == s and not r.opened() and r.files("projects") == ["Dark type beat"]
+    assert s == {"state": "made", "folder": str(r.tmp / "projects/Dark")} and not r.opened(), s
+    r.post("/make", id=A); assert r.until(A, "making", "made") == s and not r.opened() and r.files("projects") == ["Dark"]
     r.post("/record", on=False); assert r.post("/beat", id=A)["making"] == s; r.post("/make", id=A); r.until(A, "making", "opening"); time.sleep(.3); assert len(r.opened()) == 1 and r.asked().count(A) == 1; r.stop()
+
+def test_names():
+    r = Studio(48890); t = r.tmp; r.post("/play", id=A, **DARK); s = r.post("/beat", id=A); assert s["suggested"] == project.suggested(A, DARK["title"], "Someone") and r.post("/beat", id=B)["suggested"] is None, s
+    r.post("/record", on=True)  # so that nothing opens
+    def make(name, video=A): r.post("/make", id=video, again=True, name=name); return pathlib.Path(r.until(video, "making", "made")["folder"]).name
+    assert [make(x) for x in ("Irréel", "Irréel", "  ", None, "../a/b: c\n\0", "...hidden.", "é🔥" * 100, "\ud800x", "$(x) 'q\" \u202e")] == ["Irréel", "Irréel 2", s["suggested"], s["suggested"] + " 2", "a b c", "hidden", ("é🔥" * 100).encode()[:180].decode(), "x", "$(x) 'q\" \u202e"], r.files("projects")
+    p = t / "projects/Irréel 2"; plan = json.loads((p / "jamkey.json").read_text()); assert (p / "Irréel 2.als").exists() and plan["set"] == "Irréel 2.als" and plan["title"] == DARK["title"] and DARK["title"] in (p / "Beat.txt").read_text() and r.files("beats") == [f"Dark type beat [{A}].wav"]  # the rest keeps the whole title
+    try: r.post("/make", id=A, name=["x"]); assert False
+    except urllib.error.HTTPError as e: assert e.code == 400
+    n = len(r.files("projects")); r.post("/make", id=A, name="Another"); r.until(A, "making", "made"); assert len(r.files("projects")) == n; r.post("/record", on=False); r.stop()  # there's one already: it's that one
 
 def test_problems():
     r = Studio(48860); t = r.tmp; assert "Play this beat" in r.post("/make", id=A)["problem"] and "Lance d'abord" in r.post("/download", id=A, lang="fr")["problem"]
@@ -74,10 +84,10 @@ def test_problems():
     (t / "refuse").touch(); r.post("/make", id=A); assert "couldn't be downloaded" in why() and r.asked() == [] and r.files("projects") == r.files("beats") == []; r.post("/download", id=A); assert "couldn't be downloaded" in why("download"); (t / "refuse").unlink()
     (t / "templates/Mine.als").rename(t / "templates/Mine backup.als"); r.post("/make", id=A); assert "no template" in why() and r.files("beats") == []; (t / "templates/Mine backup.als").rename(t / "templates/Mine.als")
     (t / "projects").mkdir(); (t / "projects").chmod(0o500); r.post("/make", id=A); assert why() == f"Can't write in {t}/projects" and r.files("projects") == [] and r.asked() == [A]; (t / "projects").chmod(0o700)
-    (t / "open").write_text("#!/bin/sh\nexit 1"); r.post("/make", id=A); assert why() == f"Ableton couldn't open the project. It's in {t}/projects/Dark type beat"; r.stop()
+    (t / "open").write_text("#!/bin/sh\nexit 1"); r.post("/make", id=A); assert why() == f"Ableton couldn't open the project. It's in {t}/projects/Dark"; r.stop()
     # The copy of the beat fails, but the project is fine: it opens, and you're told.
     r = Studio(48870); t = r.tmp; (t / "beats").mkdir(); (t / "beats").chmod(0o500); r.post("/play", id=A, **DARK); r.post("/make", id=A); s = r.until(A, "making", "opening")
-    assert s["problem"] == f"Can't write in {t}/beats" and r.files("projects") == ["Dark type beat"] and r.asked() == [A]; time.sleep(.3); assert r.opened(); r.post("/download", id=A, lang="fr")
+    assert s["problem"] == f"Can't write in {t}/beats" and r.files("projects") == ["Dark"] and r.asked() == [A]; time.sleep(.3); assert r.opened(); r.post("/download", id=A, lang="fr")
     r.until(A, "download", "failed"); assert r.post("/beat", id=A, lang="fr")["download"]["problem"] == f"Impossible d'écrire dans {t}/beats" and r.files("beats") == []; r.stop()
 
 def test_beat_alone():
