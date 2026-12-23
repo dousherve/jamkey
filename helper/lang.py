@@ -40,6 +40,7 @@ FRENCH = {
     "Couldn't open port {port} for phones": "Impossible d'ouvrir le port {port} pour les téléphones",
     "No mic in Ableton. Is the sound card connected?": "Pas de micro dans Ableton. Carte son branchée ?",
     "YouTube has nothing up next": "YouTube n'a rien à suivre",
+    "Another beat is playing now": "Une autre prod joue maintenant",
     "The search didn't work. Is the Mac online?": "La recherche n'a pas marché. Le Mac est bien connecté à Internet ?",
     "By {author}": "Par {author}",
     "Key: {key}": "Tonalité : {key}",
