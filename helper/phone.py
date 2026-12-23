@@ -25,6 +25,7 @@ import beatfiles
 import jam
 import keyparse
 import lang
+import project
 import qr
 from lang import say
 
@@ -48,6 +49,8 @@ lined = None  # the beat chosen with Play next
 phones = {}  # when each phone was last heard
 titles = {}  # what the page was shown: it can play these, and nothing else
 found = {}  # latest searches
+wanted = None  # the beat a phone last wanted a download or a project of
+looked = (None, 0, None)  # the beat whose project we looked for, until when that holds, what we found
 used = set()  # signatures already seen
 
 
@@ -331,6 +334,33 @@ def look():
 
 # ---- For the page
 
+def files(playing):
+    """The download and the Ableton project of the beat playing now, or of the one a phone asked for until that's done."""
+    def both(video):
+        how = {"download": helper.download_state(video), "project": helper.project_state(video) or made_before(video)}
+        return {"id": video, **{k: h and {"state": h["state"], "problem": pathless(h.get("problem")), "folder": h.get("folder") and Path(h["folder"]).name} for k, h in how.items()}}
+    if wanted and wanted != playing:
+        mine = both(wanted)
+        if any(mine[k] and mine[k]["state"] in ("downloading", "making", "opening") for k in ("download", "project")):
+            return mine
+    return both(playing) if playing else None
+
+
+def made_before(video):
+    """A project from another day opens instead of a new one. Looking through them all takes time: once every 10 seconds is enough."""
+    global looked
+    if looked[0] != video or time.monotonic() > looked[1]:
+        looked = (video, time.monotonic() + 10, {"state": "made"} if project.made_alone(video) else None)
+    return looked[2]
+
+
+def pathless(text):
+    """Phones don't need to know where things are on the Mac: only the folder's name."""
+    if isinstance(text, lang.Text) and "folder" in text.values:
+        return lang.Text(text.words, {**text.values, "folder": Path(text.values["folder"]).name})
+    return text
+
+
 def picture():
     """Everything the page shows."""
     now = helper.status()
@@ -341,7 +371,8 @@ def picture():
             b = helper.beats.get(tab["id"]) or {"status": "notbeat"}
             beat = {"id": tab["id"], "title": tab["title"], "author": tab["author"], "playing": tab["playing"], "blocked": tab["blocked"], "position": tab["position"],
                     **{k: b.get(k) for k in ("status", "key", "bpm", "bpmGuess", "options", "voices", "written")}}
-        return {**now, "beat": beat, "next": lined or (tab and tab["next"]), "lined": lined is not None, "youtube": tab is not None, "volume": tab and tab["volume"]}
+        now.update(beat=beat, next=lined or (tab and tab["next"]), lined=lined is not None, youtube=tab is not None, volume=tab and tab["volume"])
+    return {**now, "jobs": files(beat and beat["id"])}
 
 
 def state(body):
@@ -399,6 +430,30 @@ def mute(body):
 def seek(body):
     """For this beat only: another one may have started meanwhile."""
     order("seek", id=beat_id(body["id"]), to=number(body["to"], 1e6))
+
+
+def on_the_mac(start, body):
+    """For the beat playing now, and no other. It all stays on the Mac: the phone gets no file."""
+    global wanted
+    video = beat_id(body["id"])
+    with bell:
+        if video != tabs.get(front(), {}).get("id"):
+            raise Problem(say("Another beat is playing now"))
+    try:
+        start(video, lang.wanted(body))
+    except project.Problem as e:
+        raise Problem(pathless(e.args[0]))
+    wanted = video
+    return picture()
+
+
+def download(body):
+    return on_the_mac(helper.download_beat, body)
+
+
+def make_project(body):
+    """Live opens it when it's ready, unless a jam is recording."""
+    return on_the_mac(helper.make_project, body)
 
 
 def after(body):
@@ -459,5 +514,5 @@ def search(body):
     return {"beats": beats, "words": words}
 
 
-ACTIONS = {"/state": state, "/record": record, "/star": star, "/singer": singer, "/choose": choose, "/player": player, "/volume": volume, "/mute": mute, "/seek": seek,
+ACTIONS = {"/state": state, "/record": record, "/star": star, "/singer": singer, "/choose": choose, "/player": player, "/volume": volume, "/mute": mute, "/seek": seek, "/download": download, "/project": make_project,
            "/next": after, "/play": play, "/line-up": line_up, "/last": last_played, "/search": search}

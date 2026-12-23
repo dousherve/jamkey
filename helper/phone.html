@@ -46,7 +46,13 @@
   /* The beat: its picture, its title, and the key and BPM on a small line under it. */
   .beat, .play, #up, .note, .bottom { flex: none }
   .beat { display: flex; align-items: flex-start; gap: 11px; min-height: 67px }
-  .beat img { flex: none; width: 96px; height: 54px; margin-top: 3px; border-radius: 10px; object-fit: cover; background: var(--card) }
+  #get { position: relative; flex: none; margin-top: 3px; border-radius: 10px; background: none }
+  #get::after { content: ""; position: absolute; inset: -4px -6px -8px -16px }
+  #get:disabled { opacity: 1 }
+  #get img { display: block; width: 96px; height: 54px; border-radius: 10px; object-fit: cover; background: var(--card) }
+  #get i { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgb(0 0 0 / .75); color: #fff }
+  #get:disabled i { display: none }
+  #get svg { width: 15px; height: 15px; stroke-width: 2.4 }
   .beat > div { flex: 1; min-width: 0 }
   h1 { margin: 0; font-size: 17px; line-height: 21px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
   .keys { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; margin-top: 1px; color: var(--soft); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums }
@@ -130,6 +136,12 @@
   dialog button[aria-pressed=true] { background: var(--text); color: var(--page) }
   #notes { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); gap: 8px }
   #languages .row { margin: 0 }
+  #files button { display: flex; align-items: center; gap: 14px; width: 100%; height: 88px; padding: 0 16px; border-radius: 20px; text-align: left }
+  #files button + button { margin-top: 10px }
+  #files button:disabled { opacity: 1 }
+  #files span { flex: 1; min-width: 0 }
+  #files b { display: block; font-size: 18px; line-height: 24px }
+  #files small { color: var(--soft); font-size: 15px; line-height: 19px; font-weight: 400; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical }
   #home { margin: 16px 4px 0; color: var(--soft); font-size: 15px }
   #chromatic { width: 100%; height: 50px; font-size: 16px }
 
@@ -171,7 +183,8 @@
   #clock { position: fixed; visibility: hidden; height: env(safe-area-inset-top) } /* how tall the iPhone's clock is */
   #awake { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: .01; pointer-events: none }
   /* Small iPhones */
-  @media (max-width: 401px) { .beat img { width: 76px; height: 43px } } /* "Sol♯ mineur ~144 BPM Mauvaise ?" on one line */
+  @media (max-width: 380px) { #files button { gap: 10px; padding: 0 12px } #files small { font-size: 14px } }
+  @media (max-width: 401px) { #get img { width: 76px; height: 43px } } /* "Sol♯ mineur ~144 BPM Mauvaise ?" on one line */
   @media (max-height: 600px) { main { gap: 8px } .play button { height: 52px } #star, #rec { height: 84px } #star svg { width: 34px; height: 34px } #mic { min-height: 66px } }
   @container (max-height: 74px) { #mic button { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: min(26px, var(--size, 32px)) } #mic svg { margin: 0 } #mic.wrap svg { display: none } }
   /* On its side: volume, mics and Record on the left, the beat on the right */
@@ -190,7 +203,7 @@
     #notes { grid-template-columns: repeat(6, 1fr) }
     #chromatic { height: 44px }
   }
-  @media (orientation: landscape) and (max-width: 700px) { main { gap: 20px } .beat img { width: 70px; height: 40px } #star { width: 72px } #star, #rec small { font-size: 13px } }
+  @media (orientation: landscape) and (max-width: 700px) { main { gap: 20px } #get img { width: 70px; height: 40px } #star { width: 72px } #star, #rec small { font-size: 13px } }
   @media (prefers-reduced-motion: reduce) { .busy { animation: none } }
 </style>
 <div class="edge"></div>
@@ -199,7 +212,7 @@
   <div class="side">
   <div class="top"><button id="logo" aria-label="Language"><img src="/icon.png" alt=""></button><button class="find"><svg class="thin" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span data-t>Search beats</span></button></div>
   <div class="beat">
-    <img id="pic" alt="" hidden>
+    <button id="get" aria-label="Download on the Mac" hidden><img id="pic" alt=""><i><svg class="thin" viewBox="0 0 24 24"><path/></svg></i></button>
     <div><h1 id="title"></h1>
       <div class="keys"><button id="key" aria-label="Choose the key"><span></span><svg class="thin" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><span id="bpm"></span><button id="wrong" aria-label="Wrong key? Try the next likely one" data-t>Wrong key?</button><button id="use" data-t>Use it</button></div></div>
   </div>
@@ -233,6 +246,10 @@
   <div class="row" id="modes"><button data-mode="minor" data-t>Minor</button><button data-mode="major" data-t>Major</button></div>
   <div class="row" id="notes"></div>
   <button id="chromatic" data-t>Chromatic</button>
+</dialog>
+<dialog id="files" aria-label="On the Mac"><div class="edge"></div><h2 data-t>On the Mac</h2>
+  <button data-get="download"><svg class="thin" viewBox="0 0 24 24"><path/></svg><span><b></b><small></small></span></button>
+  <button data-get="project"><svg class="thin" viewBox="0 0 24 24"><path/></svg><span><b></b><small></small></span></button>
 </dialog>
 <dialog id="languages" aria-label="Language"><div class="edge"></div><h2 data-t>Language</h2>
   <div class="row"><button data-lang="en" lang="en">English</button><button data-lang="fr" lang="fr">Français</button></div>
@@ -277,6 +294,22 @@ const FR = {
   "{note} Minor": "{note} mineur",
   "{note} Major": "{note} majeur",
   "Chromatic": "Chromatique",
+  "Download on the Mac": "Télécharger sur le Mac",
+  "On the Mac": "Sur le Mac",
+  "Download the beat": "Télécharger la prod",
+  "Downloading…": "Téléchargement…",
+  "Beat downloaded": "Prod téléchargée",
+  "Into your beats folder, on the Mac": "Dans ton dossier de prods, sur le Mac",
+  "In {folder}, on the Mac": "Dans {folder}, sur le Mac",
+  "Make the Ableton project": "Créer le projet Ableton",
+  "Making the project…": "Création du projet…",
+  "Opening the project…": "Ouverture du projet…",
+  "Open the project": "Ouvrir le projet",
+  "It opens on the Mac, in place of the open set.": "Il s'ouvre sur le Mac, à la place du set ouvert.",
+  "Ableton may ask on the Mac whether to save the open set.": "Ableton peut demander sur le Mac d'enregistrer le set ouvert.",
+  "It won't open while you're recording.": "Il ne s'ouvrira pas pendant l'enregistrement.",
+  "It's ready. You can open it after the recording.": "Il est prêt. Tu pourras l'ouvrir après l'enregistrement.",
+  "It takes a few seconds. This page comes back by itself.": "Encore quelques secondes. Cette page revient toute seule.",
   "Language": "Langue",
   "Finding the key…": "Recherche de la tonalité…",
   "Not detected as a beat": "Prod non reconnue",
@@ -367,6 +400,7 @@ async function ask(path, body = {}, patience = 30000) {
 let now = null; // what the Mac says
 let late = 0; // the Mac's clock compared with ours
 let lost = 0; // since when it hasn't answered
+let opening = 0; // until when that only means that a project is opening
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 async function follow() {
   while (!gone) {
@@ -381,6 +415,7 @@ async function follow() {
   }
 }
 function hear(answer) {
+  if (lost && opening) { opening = 0; files.close(); } // the project is open now
   lost = 0;
   if (!("recording" in answer)) return;
   late = answer.now - Date.now();
@@ -390,6 +425,9 @@ function hear(answer) {
   if (hoped && (b?.id !== hoped.id || (hoped.playing && b.blocked && !hoped.blocked) || (b.playing === hoped.playing && !hoped.again))) hoped = null;
   if (before?.recording && !now.recording) say(now.recordProblem ?? t("Jam saved"), !now.recordProblem);
   else if (now.recordProblem && now.recordProblem !== before?.recordProblem && now.lang === before?.lang) say(now.recordProblem);
+  else if (now.jobs && now.jobs.id === before?.jobs?.id && !files.open) for (const kind of ["download", "project"])
+    if (now.jobs[kind]?.problem && !before.jobs[kind]?.problem) say(now.jobs[kind].problem);
+  opening = now.jobs?.project?.state === "opening" ? Date.now() + 60000 : 0;
   render();
 }
 // A new set takes a few seconds to open: no need to alarm anyone at once.
@@ -398,8 +436,10 @@ function showAway() {
   $("#away").hidden = !away;
   if (!away) return;
   const connecting = !gone && secret && !now && !(lost && Date.now() - lost > 2500);
-  $("#away b").textContent = gone || !secret ? t("Not connected") : connecting ? t("Connecting…") : t("Waiting for Ableton");
+  const project = !gone && Date.now() < opening;
+  $("#away b").textContent = gone || !secret ? t("Not connected") : connecting ? t("Connecting…") : project ? t("Opening the project…") : t("Waiting for Ableton");
   $("#away p").textContent = gone || !secret ? navigator.standalone ? t("On the Mac, click the jamkey icon in Chrome and scan the code there. Then add the new page to your Home Screen, and remove this icon.") : t("On the Mac, click the jamkey icon in Chrome and scan the code there.") : connecting ? "" :
+    project ? t("It takes a few seconds. This page comes back by itself.") :
     t("Leave this page open. It comes back by itself. If Ableton is open, check that this phone is on the same Wi-Fi.");
 }
 
@@ -455,7 +495,8 @@ function render() {
   const b = now.beat, busy = b?.status === "listening", ready = b?.status === "ready", beaten = b && b.status !== "notbeat";
   const inLive = now.singers.length > 0 && !now.project;
   document.body.classList.toggle("live", !!now.recording);
-  $("#pic").hidden = !b;
+  $("#get").hidden = !b;
+  $("#get").disabled = !beaten;
   if (b && $("#pic").dataset.id !== b.id) { $("#pic").src = picture(b.id); $("#pic").dataset.id = b.id; }
   write($("#title"), b ? b.title : now.youtube ? t("No beat playing") : t("Open YouTube in Chrome on the Mac"));
   $("#key").hidden = !beaten;
@@ -486,6 +527,7 @@ function render() {
 
   showVolume();
   showSeek();
+  showFiles();
   const mic = $("#mic");
   mic.hidden = !inLive || now.singers.length > 4;
   $(".gap").hidden = !mic.hidden;
@@ -721,6 +763,45 @@ for (const d of $$("dialog")) d.addEventListener("click", (e) => e.target === d 
 $("#wrong").addEventListener("click", (e) => {
   const { id, key, options } = now.beat, { root, mode } = options[(options.findIndex((o) => same(o, key)) + 1) % options.length];
   tap(e.currentTarget, "/choose", { id, root, mode });
+});
+
+// Download the beat, or make its Ableton project: on the Mac, not on this phone. The project takes the place of the set that's
+// open there, so a stray tap on the picture only opens a sheet.
+const files = $("#files"), ARROW = "M12 4v11m-5-5 5 5 5-5M5 20h14", CHECK = "m5 12.5 4.5 4.5L19 7.5", LANES = "M4 6h8M9 12h11M4 18h12";
+const working = (job) => ["downloading", "making", "opening"].includes(job?.state);
+let wish = null, asked = ""; // the beat the sheet is for; what was tapped, until the Mac says something about it
+function showFiles() {
+  const jobs = now.jobs, { download, project } = jobs && jobs.id === now.beat?.id ? jobs : {}, busy = working(download) || working(project);
+  $("#get i").classList.toggle("busy", busy);
+  $("#get path").setAttribute("d", !busy && (download?.state === "saved" || project?.state === "made") ? CHECK : ARROW);
+  if (!files.open) return;
+  if (jobs?.id !== wish) return files.close(); // another beat started
+  for (const button of $$("#files button")) {
+    const kind = button.dataset.get, job = asked === kind ? { state: kind === "project" ? "making" : "downloading" } : jobs[kind], state = job?.state;
+    const [name, more] = kind === "download" ?
+      [state === "downloading" ? t("Downloading…") : state === "saved" ? t("Beat downloaded") : t("Download the beat"),
+        state === "saved" && job.folder ? t("In {folder}, on the Mac", { folder: job.folder }) : t("Into your beats folder, on the Mac")] :
+      [state === "making" ? t("Making the project…") : state === "opening" ? t("Opening the project…") : state === "made" ? t("Open the project") : t("Make the Ableton project"),
+        state === "opening" ? t("Ableton may ask on the Mac whether to save the open set.") :
+        !now.recording ? t("It opens on the Mac, in place of the open set.") :
+        state === "made" ? t("It's ready. You can open it after the recording.") : t("It won't open while you're recording.")];
+    write(button.querySelector("b"), name);
+    const copy = kind === "download" && !working(job) && state !== "saved" && jobs.project?.state !== "failed" && jobs.project?.problem; // the project is fine, but not the beat's own copy
+    write(button.querySelector("small"), state === "failed" && job.problem || copy || more);
+    button.querySelector("path").setAttribute("d", state === "saved" ? CHECK : kind === "project" ? LANES : ARROW);
+    button.querySelector("svg").classList.toggle("busy", working(job));
+    button.disabled = working(job) || state === "saved" || state === "made" && !!now.recording;
+  }
+}
+$("#get").addEventListener("click", () => { wish = now.beat.id; files.showModal(); files.focus(); render(); });
+for (const button of $$("#files button")) button.addEventListener("click", async () => {
+  if (button.waiting) return;
+  asked = button.dataset.get;
+  render();
+  const answer = await tap(button, `/${button.dataset.get}`, { id: wish });
+  asked = "";
+  if (!answer || answer.problem) files.close(); // the page says why
+  render();
 });
 
 // ---- Search

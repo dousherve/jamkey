@@ -61,7 +61,7 @@ def test_door():
     assert p.raw("/state", b"{}", "0" * 64)[0] == p.raw("/state", b"{}", "\u00e9")[0] == p.raw("/state", b"{}", host="evil.example")[0] == Phone(48602, "").send("POST", "/state", b"{}", **{"X-Jamkey": f"{p.run} x {hmac.new(b'', f'{p.run}\nx\n/state\n{{}}'.encode(), hashlib.sha256).hexdigest()}"})[0] == 403
     assert p.raw("/star", b"{}")[0] == 200; assert p.send("POST", "/star", b"{}", **p.last)[0] == 403  # overheard and sent again
     assert p.raw("/star", b"{}")[0] == 200; assert p.send("POST", "/record", b"{}", **p.last)[0] == p.send("POST", "/star", b'{"a":1}', **p.last)[0] == 403  # or changed on the way
-    for path in ("/settings", "/folder", "/open", "/forget", "/jams", "/audio", "/share", "/lyrics", "/show", "/note", "/project", "/phone", "/player/", "/orders", "/position", "/"): assert p.ask(path, id=A, which="jams", jam="x", on=True) == 404, path
+    for path in ("/settings", "/folder", "/open", "/forget", "/jams", "/audio", "/share", "/lyrics", "/show", "/note", "/make", "/phone", "/player/", "/orders", "/position", "/"): assert p.ask(path, id=A, which="jams", jam="x", on=True) == 404, path
     assert p.send("POST", "/state", b"x" * 5000)[0] == 403 and p.ask("/record") == p.ask("/player", do="quit") == p.ask("/play", id=A) == p.ask("/line-up", id="../../etc") == p.ask("/search", words=" ") == 400
     try: r.post("/state"); assert False
     except urllib.error.HTTPError as e: assert e.code == 400  # nothing for phones on the Mac's own door
@@ -111,6 +111,35 @@ def test_buttons():
     r.post("/player", tab=1, gone=True); r.post("/player", tab=2, gone=True); r.post("/player", tab=3, gone=True); assert p.ask("/state")["youtube"] is False and p.ask("/player", do="play")["problem"] == no
     r.p.terminate(); r.p.wait(5); r.env["JAMKEY_FAKE_MISSING"] = "1"; r.helper(); time.sleep(.3)
     assert [p.ask("/record", on=True, lang=x)["recordProblem"] for x in ("fr", "en")] == ["Branche la carte son pour enregistrer", "Plug in the Scarlett to record"]; r.p.terminate(); r.p.wait(5)
+
+def test_on_the_mac():
+    """Download the beat, make its project: only for the beat playing now, and the phone never learns where things are."""
+    from test_project import Studio, DARK
+    file = pathlib.Path(__import__("tempfile").mkdtemp()) / "phone.json"; r = Studio(48620, JAMKEY_PHONE_HOST="127.0.0.1", JAMKEY_PHONE_PORT="48622", JAMKEY_PHONE=str(file), FAKE_YT_SLOW=".7"); t = r.tmp
+    r.post("/phone", on=True); p = Phone(48622, json.loads(file.read_text())["secret"]); log = []
+    def ask(path, /, **body): a = p.ask(path, **body); log.append(json.dumps(a)); return a
+    tab = lambda video: r.post("/player", tab=1, id=video, title="Beat", author="Me", playing=True)
+    def until(kind, *states, id=A):
+        for _ in range(150):
+            if (j := ask("/state")["jobs"]) and j["id"] == id and (j[kind] or {}).get("state") in states: return j[kind]
+            time.sleep(.1)
+        raise AssertionError((j, states))
+    r.post("/play", id=B, title="Second type beat", description="Key: A minor"); r.post("/play", id=A, **DARK); assert ask("/state")["jobs"] is None and ask("/project", id=A)["problem"] == "Another beat is playing now"
+    tab(A); assert ask("/state")["jobs"] == {"id": A, "download": None, "project": None}
+    for path in ("/download", "/project"): assert ask(path, id=B, lang="fr")["problem"] == "Une autre prod joue maintenant" and [ask(path, **x) for x in ({}, {"id": None}, {"id": "../../etc"}, {"id": [A]})] == [400] * 4
+    assert not r.asked() and not r.files("projects") and not r.files("beats")  # nothing yet
+    assert ask("/download", id=A)["jobs"]["download"]["state"] == "downloading"; tab(B); assert ask("/state")["jobs"]["id"] == A  # still told about it when the next beat starts
+    until("download", None, id=B); tab(A); assert until("download", "saved") == {"state": "saved", "problem": None, "folder": "beats"} and r.files("projects") == [] and not r.opened()
+    # While recording: made, not opened. Then a second tap opens it.
+    assert ask("/record", on=True)["recording"] and ask("/project", id=A, path="/etc", again=True)["jobs"]["project"]["state"] in ("making", "made"); assert until("project", "made")["folder"] == "Dark type beat"; time.sleep(.3); assert not r.opened()
+    ask("/record", on=False); ask("/project", id=A); assert until("project", "opening"); time.sleep(.3); assert r.opened() == [str(t / "projects/Dark type beat/Dark type beat.als")] and r.files("projects") == ["Dark type beat"] and r.asked() == [A]
+    # Live restarts the helper: the phone goes on, and the project is there to open again.
+    r.stop(); r.helper(); time.sleep(.3); tab(A); assert (j := ask("/state")["jobs"])["project"]["state"] == "made" and j["download"]["state"] == "saved"
+    # What goes wrong: with the folder's name, never the path.
+    (t / "open").write_text("#!/bin/sh\nexit 1"); r.post("/play", id=A, **DARK); ask("/project", id=A); assert until("project", "failed")["problem"] == "Ableton couldn't open the project. It's in Dark type beat"
+    assert ask("/state", lang="fr")["jobs"]["project"]["problem"] == "Ableton n'a pas pu ouvrir le projet. Il est dans Dark type beat"
+    assert not any(str(t) in x for x in log)
+    r.stop()
 
 if __name__ == "__main__":
     want = sys.argv[1:]
