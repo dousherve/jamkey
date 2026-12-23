@@ -8,7 +8,7 @@
     const d = document.getElementById("movie_player")?.getPlayerResponse?.()?.videoDetails;
     if (d?.videoId !== id) return; // still loading, or an old video's details
     last = id;
-    window.postMessage({ jamkey: { id, title: d.title, description: d.shortDescription || "" } }, location.origin);
+    window.postMessage({ jamkey: { id, title: d.title, author: d.author, description: d.shortDescription || "" } }, location.origin);
   };
   setInterval(check, 300);
   document.addEventListener("yt-navigate-finish", check);

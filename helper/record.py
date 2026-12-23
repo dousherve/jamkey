@@ -9,6 +9,7 @@ import queue
 import shutil
 import signal
 import struct
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -133,6 +134,8 @@ def main(folder, heartbeat):
         f.close()
     jamlog.add(folder, "stop", frame=frame, reason=stop[0])
     jamlog.write_summary(folder)
+    subprocess.Popen([sys.executable, str(Path(__file__).with_name("sound.py")), str(folder)], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 if __name__ == "__main__":

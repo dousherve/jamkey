@@ -13,13 +13,13 @@ const host = document.createElement("div");
 const root = host.attachShadow({ mode: "closed" });
 root.innerHTML = `
 <style>
-  :host { all: initial; color: #0f0f0f; font-family: Roboto, Arial, sans-serif; color-scheme: light; --tint: rgb(0 0 0 / .05); --glow: rgb(255 255 255 / .2); --page: #fff }
-  :host-context(html[dark]) { color: #f1f1f1; color-scheme: dark; --tint: rgb(255 255 255 / .1); --glow: rgb(255 255 255 / .05); --page: #0f0f0f }
+  :host { all: initial; color: #0f0f0f; font-family: Roboto, Arial, sans-serif; color-scheme: light; --tint: rgb(0 0 0 / .05); --glow: rgb(255 255 255 / .2); --page: #fff; --ink: #0f0f0f }
+  :host-context(html[dark]) { color: #f1f1f1; color-scheme: dark; --tint: rgb(255 255 255 / .1); --glow: rgb(255 255 255 / .05); --page: #0f0f0f; --ink: #f1f1f1 }
   /* A pill like YouTube's own buttons. */
   .badge { position: relative; isolation: isolate; box-sizing: border-box; height: 40px; padding: 0 14px 0 6px; border-radius: 20px; white-space: nowrap; font-size: 12px; line-height: 16px;
-    display: grid; grid: "lead key bpm button" auto "lead note note button" auto / auto auto 1fr auto; align-content: center; gap: 0 8px;
+    display: grid; grid: "lead star key bpm mic button" auto "lead star note note mic button" auto / auto auto auto 1fr auto auto; align-content: center; gap: 0 8px;
     background: var(--tint) }
-  .badge:has(:is(.next, .retry, .live):not([hidden])) { padding-right: 6px }
+  .badge:has(:is(.next, .retry, .live, .mic):not([hidden])) { padding-right: 6px }
   /* The light on YouTube's buttons: a thin rim fading out downwards, and a soft glow from the top. */
   .light { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none }
   .light::before { content: ""; position: absolute; inset: 0; padding: .5px; border-radius: inherit; background: linear-gradient(var(--tint), transparent 75%);
@@ -47,7 +47,17 @@ root.innerHTML = `
   .rec span:empty { display: none }
   .rec.live { padding: 0 10px }
   .rec.live i, .rec.wait i { animation: pulse 1s ease-in-out infinite alternate }
-  .slim :is(.note, .bpm) { display: none }
+  .star { grid-area: star; display: flex; align-items: center; justify-content: center; width: 28px; margin: 0 0 0 -4px; padding: 0 }
+  .badge:has(.star[hidden]) { grid: "lead key bpm mic button" auto "lead note note mic button" auto / auto auto 1fr auto auto }
+  .star svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round }
+  .star.done svg { fill: #ffb300; stroke: #ffb300; animation: pop .3s ease-out }
+  @keyframes pop { 50% { transform: scale(1.35) } }
+  /* Who's at the mic. */
+  .mic { grid-area: mic; align-self: center; display: flex; height: 28px; margin-left: 6px; border-radius: 14px; background: color-mix(in srgb, currentColor 10%, transparent) }
+  .mic button { max-width: 90px; margin: 0; overflow: hidden; text-overflow: ellipsis; background: transparent }
+  .mic button:hover { background: color-mix(in srgb, currentColor 10%, transparent) }
+  .mic button[aria-pressed="true"] { background: var(--ink); color: var(--page) }
+  .slim :is(.note, .bpm), .tiny .next { display: none }
   .slim select, select[hidden] ~ .note { grid-row: 1 / -1; align-self: center }
   /* In YouTube's own row, next to the like button. The !important ones must beat YouTube's styles. */
   :host(.jamkey-row) { position: absolute !important; align-self: flex-start !important; color: inherit; font-family: inherit }
@@ -55,20 +65,22 @@ root.innerHTML = `
   .corner { position: fixed; left: 24px; bottom: 24px; z-index: 2019; border-radius: 20px; background: var(--page);
     box-shadow: 0 4px 16px rgb(0 0 0 / .25), 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent); animation: rise .2s ease-out }
   @keyframes rise { from { opacity: 0; transform: translateY(8px) } }
-  @media (prefers-reduced-motion: reduce) { .busy .dot, .rec i, .corner { animation: none !important } }
+  @media (prefers-reduced-motion: reduce) { .busy .dot, .rec i, .corner, .star svg { animation: none !important } }
 </style>
 <div class="spot corner"><div class="badge" role="status" hidden>
   <span class="light"></span>
   <span class="dot"></span>
   <button class="rec"><i></i><span></span></button>
+  <button class="star" title="That was good: find it again in your jams"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg></button>
   <span><select aria-label="Key sent to AutoTune"></select><div class="note"></div></span>
   <span class="bpm"></span>
+  <span class="mic" role="group" aria-label="Who's singing"></span>
   <button class="next" title="Try the next likely key (Option+K)">Wrong key?</button>
   <button class="retry">Try again</button>
   <button class="live">Open Ableton</button>
 </div></div>`;
 const $ = (s) => root.querySelector(s);
-const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec"), dot = $(".dot"), live = $(".live");
+const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec"), dot = $(".dot"), live = $(".live"), star = $(".star"), mic = $(".mic");
 select.add(new Option("Chromatic", "chromatic"));
 for (const mode of ["minor", "major"]) NOTES.forEach((n, i) => select.add(new Option(`${n} ${mode === "minor" ? "Minor" : "Major"}`, `${mode}:${i}`)));
 select.append(document.createElement("hr"), new Option("Forget and find again", "again"));
@@ -91,18 +103,18 @@ function place() {
   const from = row?.querySelector("#owner"), to = row?.querySelector("#top-level-buttons-computed");
   const box = row?.getBoundingClientRect(), left = from?.getBoundingClientRect().right, right = to?.getBoundingClientRect().left;
   const seen = right > left && box.top > 40 && box.bottom <= innerHeight && !document.fullscreenElement;
-  const now = [seen, right - left, right - box?.left, to?.getBoundingClientRect().top - box?.top, badge.className, bpm.textContent, note.textContent, select.value, next.hidden, retry.hidden, live.hidden, rec.hidden, rec.textContent.length].join();
+  const now = [seen, right - left, right - box?.left, to?.getBoundingClientRect().top - box?.top, badge.className, bpm.textContent, note.textContent, select.value, next.hidden, retry.hidden, live.hidden, star.hidden, mic.textContent, mic.hidden, rec.hidden, rec.textContent.length].join();
   if (now === placed && host.isConnected) return;
   placed = now;
   if (seen) {
     if (host.parentNode !== row) row.append(host);
     host.className = "jamkey-row";
-    const fits = (slim) => {
-      spot.className = slim ? "slim" : "";
+    const fits = (look) => {
+      spot.className = look;
       return badge.offsetWidth <= right - left - 24;
     };
     // Tight: keep only the key and the button, the tooltip has the rest. Without a key, the note is the message.
-    if (fits(false) || ((!select.hidden || !live.hidden) && Date.now() > notice.until && fits(true))) {
+    if (fits("") || ((!select.hidden || !live.hidden) && Date.now() > notice.until && (fits("slim") || fits("slim tiny")))) {
       host.style.margin = 0;
       const at = host.getBoundingClientRect(), like = to.getBoundingClientRect();
       host.style.margin = `${like.top + like.height / 2 - 20 - at.top}px 0 0 ${right - 8 - badge.offsetWidth - at.left}px`;
@@ -128,6 +140,8 @@ const value = (key) => (key ? `${key.mode}:${key.root}` : "chromatic");
 
 const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":").replace(/^0:0?/, "");
 let recording = null; // when the recording started
+let singers = []; // the voice tracks in Live, and who is armed
+let project = null; // the jamkey project open in Live, whose key stays as it is
 let notice = { text: "", until: 0 };
 
 function renderRecording() {
@@ -140,6 +154,7 @@ function renderRecording() {
 // Every answer says whether we're recording, and what went wrong if we aren't any more.
 function hearRecording(b, asked = false) {
   if (!("recording" in b)) return;
+  if (b.singers) [singers, project] = [b.singers, b.project];
   const problem = b.recordProblem && (asked || (recording && b.recordProblem !== notice.text));
   if (problem) notice = { text: b.recordProblem, until: Date.now() + 10000 };
   else if (asked && recording && !b.recording) notice = { text: b.jams ? `Saved in ${b.jams}` : "Jam saved", until: Date.now() + 6000 };
@@ -181,19 +196,57 @@ function render(b) {
   // While recording, the button stays whatever happens: it's how you stop.
   rec.hidden = ["offline", "error"].includes(b.status) || !(recording || (ready && inLive));
   dot.hidden = !rec.hidden;
+  star.hidden = !recording || rec.hidden;
+  renderMic();
   renderRecording();
   note.textContent =
     Date.now() < notice.until ? notice.text :
     b.status === "offline" ? b.opening ? "Opening Ableton…" : "jamkey needs Ableton" :
     b.status === "error" ? "jamkey: reload this page" :
     b.voices === null || b.voices === undefined ? "Ableton isn't answering" :
+    project ? "A project is open in Ableton: its key stays" :
     !inLive ? "No AutoTune with Key and Scale in this set" :
     busy ? "Finding the key…" :
     b.status === "failed" ? "Couldn't find the key, pick it here" :
-    `${SOURCE[b.source]} · ${b.voices} voice${b.voices > 1 ? "s" : ""}`;
+    SOURCE[b.source];
   badge.title = [bpm.textContent, note.textContent].filter(Boolean).join(" · ");
   place();
 }
+
+function renderMic() {
+  mic.hidden = !singers.length || singers.length > 4 || !!project || ["offline", "error"].includes(shown?.status);
+  if (mic.children.length !== singers.length) mic.replaceChildren(...singers.map(() => document.createElement("button")));
+  singers.forEach(({ name, armed }, i) => {
+    const button = mic.children[i], who = name.replace(/^\d+\s+/, ""); // Live shows "2 LH" for the second track
+    if (button.textContent !== who) button.textContent = who;
+    button.ariaPressed = String(armed);
+    button.title = armed ? `${who} is singing. Click to turn the mic off in Ableton.` : `Give the mic to ${who}`;
+  });
+}
+mic.addEventListener("click", async (e) => {
+  const i = [...mic.children].indexOf(e.target);
+  if (i < 0) return;
+  const name = singers[i].armed ? null : singers[i].name;
+  singers = singers.map((s) => ({ ...s, armed: s.name === name }));
+  renderMic();
+  const b = (await chrome.runtime.sendMessage({ path: "/singer", body: { name } }).catch(() => null)) ?? {};
+  // Without a sound card, Live doesn't arm anything.
+  if (name && b.singers && !b.singers.some((s) => s.armed)) notice = { text: "No mic in Ableton. Is the sound card connected?", until: Date.now() + 6000 };
+  hearRecording(b);
+});
+star.addEventListener("click", async () => {
+  star.classList.remove("done");
+  const b = await chrome.runtime.sendMessage({ path: "/star" }).catch(() => ({}));
+  if (!b.recording) return;
+  star.classList.add("done");
+  setTimeout(() => star.classList.remove("done"), 1500);
+});
+// Tracks may be armed in Ableton itself.
+setInterval(async () => {
+  if (!on || badge.hidden || document.visibilityState !== "visible" || ["offline", "error"].includes(shown?.status)) return;
+  const b = await chrome.runtime.sendMessage({ path: "/status" }).catch(() => null);
+  if (b && b.status !== "offline") hearRecording(b);
+}, 2000);
 
 async function ask(path, extra = {}) {
   const id = beat?.id;
@@ -212,7 +265,7 @@ async function ask(path, extra = {}) {
 
 const play = (force = false, again = false) => {
   // Live may cover Chrome, but a playing beat is the one we hear.
-  if (beat && (document.visibilityState === "visible" || video()?.paused === false)) ask("/play", { title: beat.title, description: beat.description, force: force === true, again });
+  if (beat && (document.visibilityState === "visible" || video()?.paused === false)) ask("/play", { title: beat.title, author: beat.author, description: beat.description, force: force === true, again });
 };
 const choose = (v) => {
   const [mode, i] = v.split(":");

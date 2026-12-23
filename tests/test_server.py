@@ -7,7 +7,7 @@ got = []
 def fake_live(port):
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(("127.0.0.1", port))
     while True:
-        d, a = s.recvfrom(1024); got.append(json.loads(d)); s.sendto(b'{"voices": 2}', a)
+        d, a = s.recvfrom(1024); d = json.loads(d); "ask" in d or got.append(d); s.sendto(b'{"voices": 2}', a)
 
 def post(path, body, origin=ORIGIN):
     r = urllib.request.Request("http://127.0.0.1:47910" + path, json.dumps(body).encode(), {"Origin": origin})

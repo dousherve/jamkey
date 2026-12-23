@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Jams · jamkey</title>
+<link rel="icon" href="icons/on-32.png">
+<style>
+  :root { color-scheme: light dark; --page: light-dark(#fff, #1b1d1f); --card: light-dark(#f3f4f5, #26292c); --text: light-dark(#14171a, #f0f2f3);
+    --soft: light-dark(#5c636b, #a3abb3); --line: light-dark(#e2e5e8, #363a3e); --press: light-dark(#e4e7ea, #373b40); --green: light-dark(#1fae86, #35d0a5);
+    --wave: light-dark(#b9c0c7, #565d64); --red: light-dark(#d0002a, #ff6b81); --star: #ffb300 }
+  * { box-sizing: border-box }
+  [hidden] { display: none !important }
+  body { max-width: 860px; margin: 0 auto; padding: 32px 24px 96px; background: var(--page); color: var(--text); font: 14px/20px system-ui, sans-serif }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px }
+  header img { width: 36px; height: 36px; border-radius: 9px }
+  h1 { flex: 1; margin: 0; font-size: 24px; line-height: 32px }
+  button { height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--press); color: inherit; font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer }
+  button:enabled:hover { background: color-mix(in srgb, var(--press), currentColor 8%) }
+  button:disabled { cursor: default; opacity: .6 }
+  :focus-visible { outline: 2px solid var(--green); outline-offset: 2px }
+  .main { background: var(--green); color: #0c1a16; font-weight: 600 }
+  .main:enabled:hover { background: color-mix(in srgb, var(--green), currentColor 12%) }
+  .pick { display: flex; border-radius: 8px; background: var(--press) }
+  .pick button[aria-pressed="true"] { background: var(--text); color: var(--page) }
+  .soft { color: var(--soft); font-size: 13px }
+  #message { padding: 32px; border-radius: 12px; background: var(--card); text-align: center }
+  #message p { margin: 0 0 12px }
+  #message p:last-of-type:has(+ [hidden]) { margin: 0 }
+  .jam { margin-bottom: 40px }
+  .jam > header { margin-bottom: 12px }
+  .jam > header > div { flex: 1; min-width: 0 }
+  input { width: 100%; padding: 2px 6px; margin-left: -6px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; field-sizing: content; min-width: 180px; max-width: 100% }
+  input:hover { background: var(--card) }
+  input:focus { background: var(--card); outline: 2px solid var(--green) }
+  .name { width: auto; font-size: 18px; line-height: 26px; font-weight: 600 }
+  .name::placeholder { color: var(--text); opacity: 1 }
+  .beat { margin-bottom: 10px; padding: 14px; border-radius: 12px; background: var(--card) }
+  .top { display: flex; align-items: center; gap: 12px }
+  .top > div { flex: 1; min-width: 0 }
+  .title { overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis }
+  .play { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center }
+  .star { flex: none; width: 32px; padding: 0; background: transparent; display: grid; place-items: center }
+  svg { width: 16px; height: 16px; fill: currentColor }
+  .star svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round }
+  .star[aria-pressed="true"] svg { fill: var(--star); stroke: var(--star) }
+  .wave { position: relative; height: 56px; margin: 12px 0 8px; cursor: text; touch-action: none }
+  canvas { display: block; width: 100%; height: 100% }
+  .chosen { position: absolute; inset: 0 auto; border-radius: 4px; background: color-mix(in srgb, var(--green) 22%, transparent); pointer-events: none }
+  .head { position: absolute; inset: 0 auto; width: 2px; background: var(--text); pointer-events: none }
+  .mark { position: absolute; top: -4px; width: 12px; margin-left: -6px; color: var(--star); pointer-events: none }
+  .mark svg { width: 12px; height: 12px }
+  .foot { display: flex; align-items: center; gap: 12px }
+  .foot input { flex: 1; width: auto; margin: 0; padding: 4px 8px; font-size: 13px }
+  .problem { margin: 8px 0 0; color: var(--red); font-size: 13px }
+  details { color: var(--soft); font-size: 13px }
+  summary { width: fit-content; padding: 4px 6px; border-radius: 6px; cursor: pointer }
+  details .beat { margin-top: 8px; color: var(--text); font-size: 14px }
+</style>
+<header>
+  <img src="icons/on-128.png" alt="">
+  <h1>Jams</h1>
+  <div class="pick" role="group" aria-label="Show"><button id="all" aria-pressed="true">All</button><button id="starred" aria-pressed="false">Starred</button></div>
+</header>
+<div id="message" role="status"><p>Loading your jams…</p><button class="main" hidden>Open Ableton</button></div>
+<main></main>
+<template id="jam"><section class="jam">
+  <header><div><input class="name" aria-label="Name of this jam" spellcheck="false"><div class="soft"></div></div><button class="show">Show in Finder</button></header>
+  <div class="beats"></div>
+  <details><summary></summary></details>
+</section></template>
+<template id="beat"><article class="beat">
+  <div class="top">
+    <button class="play" aria-label="Play"><svg viewBox="0 0 16 16"><path d="M4 2.2v11.6L13.5 8z"/></svg></button>
+    <div><div class="title"></div><div class="soft"></div></div>
+    <button class="star" aria-label="Star" title="Star"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg></button>
+  </div>
+  <div class="wave" title="Click to listen from here, drag to choose a passage"><canvas></canvas><div class="chosen" hidden></div><div class="head" hidden></div></div>
+  <div class="foot"><input class="note" placeholder="Add a note" aria-label="Note"><button class="again" hidden>Make a new one</button><button class="main make">Open in Ableton</button></div>
+  <p class="problem" role="alert" hidden></p>
+</article></template>
+<script src="jams.js"></script>
+</html>

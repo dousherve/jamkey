@@ -1,0 +1,145 @@
+"""Reads the recordings of a jam: samples, loudness, where somebody sings, and where the beat really is."""
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+
+import jamlog
+
+BLOCK = 0.05  # seconds per loudness value
+
+
+def pcm(raw, channels):
+    """24-bit samples -> floats, one column per channel."""
+    raw = np.frombuffer(raw, np.uint8).reshape(-1, 3)
+    padded = np.zeros((len(raw), 4), np.uint8)
+    padded[:, 1:] = raw
+    return (padded.view("<i4")[:, 0] / 2**31).astype(np.float32).reshape(-1, channels)
+
+
+class Sound:
+    """voice or heard, from start to end, whatever the number of files."""
+
+    def __init__(self, folder, kind):
+        self.channels = 1 if kind == "voice" else 2
+        events = jamlog.read(folder)
+        self.rate = next(e["rate"] for e in events if e["event"] == "start")
+        self.parts = []  # (first frame, path, frames)
+        for e in events:
+            if e["event"] == "files" and kind in e:
+                path = Path(folder) / e[kind]
+                if path.exists():
+                    self.parts.append((e["frame"], path, (path.stat().st_size - 44) // (3 * self.channels)))
+        self.frames = max((first + n for first, _, n in self.parts), default=0)
+
+    def raw(self, a, b):
+        """The samples from frame a to b, as bytes. Silence where there's nothing."""
+        size = 3 * self.channels
+        out = bytearray((b - a) * size)
+        for first, path, n in self.parts:
+            i, j = max(a, first), min(b, first + n)
+            if i < j:
+                with open(path, "rb") as f:
+                    f.seek(44 + (i - first) * size)
+                    data = f.read((j - i) * size)
+                out[(i - a) * size:(i - a) * size + len(data)] = data
+        return bytes(out)
+
+    def read(self, a, b):
+        return pcm(self.raw(a, b), self.channels)
+
+
+def loudness(folder):
+    """Peak of what was heard and level of the voice, for every BLOCK. Kept in the jam's folder: it takes a while."""
+    folder = Path(folder)
+    voice, heard = Sound(folder, "voice"), Sound(folder, "heard")
+    cache = folder / ".loudness.npz"
+    try:
+        with np.load(cache) as saved:
+            if saved["frames"] == voice.frames:
+                return saved["heard"], saved["voice"]
+    except Exception:  # not there, or cut short
+        pass
+    step = round(voice.rate * BLOCK)
+    out = []
+    for sound, measure in ((heard, lambda x: np.abs(x).max(1)), (voice, lambda x: np.sqrt((x**2).mean(1)))):
+        values = []
+        for a in range(0, voice.frames, step * 1200):  # a minute at a time
+            n = min(1200, (voice.frames - a) // step)
+            if n:
+                values.append(measure(sound.read(a, a + n * step).mean(1).reshape(n, step)))
+        out.append(np.concatenate(values).astype(np.float32) if values else np.zeros(0, np.float32))
+    try:
+        tmp = folder / f".loudness {os.getpid()}.tmp"
+        with open(tmp, "wb") as f:
+            np.savez(f, frames=voice.frames, heard=out[0], voice=out[1])
+        tmp.replace(cache)
+    except OSError:
+        pass
+    return out
+
+
+def singing(voice, gap=2.0, pad=0.5, least=0.4):
+    """Where there's voice, from its loudness: [(start, end)] in seconds. Joins what's less than a gap apart."""
+    if not len(voice):
+        return []
+    level = 20 * np.log10(np.maximum(voice, 1e-6))
+    loud = level > np.clip(np.percentile(level, 10) + 14, -52, -36)  # above this room's silence
+    phrases = []
+    for i in np.flatnonzero(loud):
+        start, end = i * BLOCK, (i + 1) * BLOCK
+        if phrases and start - phrases[-1][1] <= gap:
+            phrases[-1][1] = end
+            phrases[-1][2] += 1
+        else:
+            phrases.append([start, end, 1])
+    # A cough or a knock isn't a phrase.
+    return [(max(0, a - pad), min(len(voice) * BLOCK, b + pad)) for a, b, n in phrases if n * BLOCK >= least]
+
+
+def to_wav(path, to, rate):
+    """Decode a beat the way Live does, so that both agree on where it starts."""
+    done = subprocess.run(["/usr/bin/afconvert", "-f", "WAVE", "-d", f"LEI24@{rate}", "-c", "2", str(path), str(to)], capture_output=True)
+    if done.returncode:
+        raise OSError(f"can't read {path}: {done.stderr.decode()[-200:]}")
+
+
+def wav_samples(path):
+    """The samples of a 24-bit stereo WAV that afconvert wrote, mixed to mono."""
+    data = Path(path).read_bytes()
+    at = data.index(b"data", 12)
+    size = int.from_bytes(data[at + 4:at + 8], "little")
+    return pcm(data[at + 8:at + 8 + size - size % 6], 2).mean(1)
+
+
+def shift(beat, heard, rate, start, end, position, reach=0.35, window=8.0):
+    """How far (seconds) the beat really was from where Chrome said, from what was heard. None if it can't be told."""
+    found = []
+    n, r = round(window * rate), round(reach * rate)
+    for at in np.linspace(start, max(start, end - window), 5):
+        x = heard.read(round(at * rate), round(at * rate) + n).mean(1)
+        a = round((position + at - start) * rate) - r
+        y = np.zeros(n + 2 * r, np.float32)
+        i, j = max(0, a), min(len(beat), a + len(y))
+        if i < j:
+            y[i - a:j - a] = beat[i:j]
+        # Differences rather than samples: attacks line up better than bass notes.
+        x, y = np.diff(x, prepend=0), np.diff(y, prepend=0)
+        size = 1 << (len(x) + len(y)).bit_length()
+        match = np.fft.irfft(np.fft.rfft(y, size) * np.conj(np.fft.rfft(x, size)), size)[:2 * r + 1]
+        energy = np.concatenate([[0], np.cumsum(y.astype(np.float64)**2)])
+        scale = np.sqrt(np.maximum(energy[n:n + 2 * r + 1] - energy[:2 * r + 1], 1e-12) * max((x.astype(np.float64)**2).sum(), 1e-12))
+        score = match / scale
+        best = int(np.argmax(score))
+        if score[best] > 0.3:
+            found.append(((best - r) / rate, float(score[best])))
+    if not found:
+        return None
+    middle = float(np.median([s for s, _ in found]))
+    return middle if sum(abs(s - middle) < 0.005 for s, _ in found) * 2 > len(found) else None
+
+
+if __name__ == "__main__":  # started at the end of a jam, so that the Jams page doesn't have to wait
+    loudness(sys.argv[1])

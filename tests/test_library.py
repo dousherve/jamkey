@@ -1,0 +1,94 @@
+"""A made-up jam with known timings: finding it, listening to it, and making a project from it. No internet, no Ableton."""
+import json, os, pathlib, tempfile, time, urllib.request, wave
+TMP = pathlib.Path(tempfile.mkdtemp())
+os.environ.update(JAMKEY_SETTINGS=str(TMP / "settings.json"), JAMKEY_JAMS=str(TMP / "jams"), JAMKEY_PROJECTS=str(TMP / "projects"), JAMKEY_BEATS=str(TMP / "beats"))
+from test_jam import Rig, A, B, ORIGIN, read
+import numpy as np
+import jamlog, library, project, record, sound
+RATE, LATE = 48000, 0.047  # the beat was really this much further than Chrome said
+rng = np.random.default_rng(3)
+
+def write(path, x, channels):
+    y = np.repeat(np.clip(x * 2**23, -2**23, 2**23 - 1).astype("<i4")[:, None], channels, 1)
+    w = record.Wav(path, channels, RATE); w.write(y.reshape(-1, 1).view(np.uint8).reshape(-1, 4)[:, :3].tobytes()); w.close()
+
+def music(seconds, bpm=120):
+    """Hits on every beat, each a bit different, and a tone."""
+    t = np.arange(round(seconds * RATE)) / RATE; x = .05 * np.sin(2 * np.pi * 110 * t)
+    for k in range(int(seconds * bpm / 60)):
+        i = round(k * 60 / bpm * RATE); n = min(6000, len(x) - i); x[i:i + n] += rng.normal(0, .3, n) * np.exp(-np.arange(n) / 1500)
+    return x
+
+BEAT = music(60)
+
+def fake_jam(name, tracks=("2 LH", "3 Napp")):
+    """A plays 5-35 s from its start (sung at 12), then 40-60 s from 0:05 (sung at 47: the same place). Napp: 65-80 s from 0:20 (sung at 70). B: 82-90 s."""
+    jam = TMP / "jams" / name; (jam / "beats").mkdir(parents=True); n, t0 = 95 * RATE, time.time() - 500; put = lambda e, at, **d: jamlog.add(jam, e, wall=t0 + at, **d)
+    voice, heard = rng.normal(0, .0003, n), rng.normal(0, .001, n)
+    put("start", 0, device="Fake", rate=RATE); put("files", 0, frame=0, voice="voice.wav", heard="heard.wav")
+    for k in range(0, 95, 5): put("clock", k, frame=k * RATE)
+    put("armed", .1, tracks=[tracks[0]] if tracks else [])
+    put("beat", 1, id=A, title="Dark / type beat", author="Someone", key={"root": 5, "mode": "minor"}, bpm=120); put("beat", 81, id=B, title="Skipped type beat", key=None, bpm=None)
+    def play(video, at, position, seconds):
+        for k in range(0, seconds, 5): put("pos", at + k, id=video, t=position + k, rate=1, playing=True)
+        put("pos", at + seconds, id=video, t=position + seconds, rate=1, playing=False)
+        i, j = round(at * RATE), round((position + LATE) * RATE); heard[i:i + seconds * RATE] += BEAT[j:j + seconds * RATE] * .5
+    def sing(at, seconds=3):
+        i, m = at * RATE, seconds * RATE; x = .2 * np.sin(2 * np.pi * 300 * np.arange(m) / RATE); voice[i:i + m] += x
+        if tracks: heard[i:i + m] += x
+    play(A, 5, 0, 30); sing(12); play(A, 40, 5, 20); sing(47)
+    if tracks: put("armed", 62, tracks=[tracks[1]])
+    play(A, 65, 20, 15); sing(70); play(B, 82, 0, 8); put("star", 48.5)
+    write(jam / "voice.wav", voice, 1); write(jam / "heard.wav", heard, 2); write(jam / "beats/a.wav", BEAT, 2)
+    put("stop", 95, frame=n, reason="stopped"); jamlog.add(jam, "audio", id=A, file="beats/a.wav"); return jam
+
+def test_takes_and_project():
+    jam = fake_jam("one"); template = TMP / "t.als"; template.write_bytes(b"live set"); project.template = lambda: template
+    path = project.make(jam, A); plan = json.loads((path.parent / "jamkey.json").read_text())
+    assert path == TMP / "projects/Dark type beat/Dark type beat.als" and path.read_bytes() == b"live set" and (path.parent / "Ableton Project Info").is_dir()
+    assert [(c["singer"], c["take"], c["file"].split("/")[-1]) for c in plan["clips"]] == [("2 LH", 1, "LH take 1 (1).wav"), ("2 LH", 2, "LH take 2 (2).wav"), ("3 Napp", 1, "Napp take 1 (3).wav")], plan["clips"]
+    # Sung 7 s into the beat, 12 s, and 25 s, with half a second before.
+    for c, sung in zip(plan["clips"], (7, 12, 25)):
+        x = np.abs(read(path.parent / c["file"])[:, 0] / 2**23); begins = c["at"] + np.flatnonzero(x > .05)[0] / RATE
+        assert abs(begins - sung - LATE) < .002, (c, begins)
+        assert 3.9 < c["seconds"] < 4.2 and abs(len(x) / RATE - c["seconds"]) < 1e-3
+    assert (plan["bpm"], plan["key"], plan["title"]) == (120, {"root": 5, "mode": "minor"}, "Dark / type beat") and abs(plan["beatSeconds"] - 60) < .01 and plan["size"] == 8
+    text = (path.parent / "Beat.txt").read_text(); assert "By Someone" in text and f"youtu.be/{A}" in text and "F Minor" in text and "BPM: 120" in text, text
+    part = project.make(jam, A, library.back(library.parts(jam, A), 31, 40)); clips = json.loads((part.parent / "jamkey.json").read_text())["clips"]  # only 41-50 s of the jam
+    assert part.parent.name == "Dark type beat 2" and [(c["singer"], c["take"]) for c in clips] == [("2 LH", 1)], clips
+    empty = project.make(jam, A, [(5, 8)]); assert json.loads((empty.parent / "jamkey.json").read_text())["clips"] == []
+
+def test_shift():
+    jam = fake_jam("two"); heard = sound.Sound(jam, "heard"); beat = BEAT.astype(np.float32)
+    assert abs(sound.shift(beat, heard, RATE, 5, 35, 0) - LATE) < 1e-4 and abs(sound.shift(beat, heard, RATE, 5, 35, .2) - LATE + .2) < 1e-4
+    assert sound.shift(music(60).astype(np.float32), heard, RATE, 5, 35, 0) is None  # another beat: don't guess
+
+def test_page():
+    fake_jam("three"); r = Rig(48120, JAMKEY_JAMS=str(TMP / "jams")).helper(); jam = next(j for j in r.post("/jams")["jams"] if j["id"] == "three"); a, b = jam["beats"]
+    assert abs(jam["length"] - 95) < .01 and (a["id"], a["singers"], a["starred"], a["project"], a["author"]) == (A, ["2 LH", "3 Napp"], True, False, "Someone") and 11 < a["sung"] < 13 and abs(a["length"] - 65) < .1, a
+    assert abs(a["stars"][0] - 38.5) < .05 and b["sung"] == 0 and not b["starred"], (a, b)  # 30 s of the first pass, then 8.5
+    w = r.post("/wave", jam="three", id=A); n = len(w["heard"]); assert n == 600 == len(w["voice"]) == len(w["sung"]); at = [i * 65 / n for i, s in enumerate(w["sung"]) if s]; assert abs(at[0] - 6.5) < .3 and abs(at[-1] - 58.5) < .3, (at[0], at[-1])
+    q = urllib.request.Request("http://127.0.0.1:48120/audio", json.dumps({"jam": "three", "id": A}).encode(), {"Origin": ORIGIN}); (TMP / "a.wav").write_bytes(urllib.request.urlopen(q).read())
+    with wave.open(str(TMP / "a.wav")) as f: assert (f.getnchannels(), f.getframerate()) == (2, RATE) and abs(f.getnframes() / RATE - 65) < .01; x = np.frombuffer(f.readframes(f.getnframes()), "<i2").reshape(-1, 2)[:, 0] / 32768
+    i = round((30 + 1) * RATE); h = sound.Sound(TMP / "jams/three", "heard").read(41 * RATE, 41 * RATE + 100)[:, 0]; assert abs(x[i:i + 100] - h).max() < 1e-3  # the second pass follows the first
+    r.post("/note", jam="three", id=A, star=False); r.post("/note", jam="three", id=A, note="fast verse"); s = r.post("/note", jam="three", name="Christmas"); assert s["name"] == "Christmas" and (s["beats"][0]["starred"], s["beats"][0]["note"]) == (False, "fast verse"), s
+    for bad in (dict(jam="../jams/three", id=A), dict(jam="nope", id=A), dict(jam="three", id="c" * 11)): assert "problem" in r.post("/wave", **bad), bad
+    r.p.terminate()
+
+def test_nobody_armed():
+    jam = fake_jam("four", ()); assert library.describe(jam)["beats"][0]["singers"] == [] and {t["singer"] for t in project.takes(jam, A)} == {None}
+    length, chunks = library.audio(jam, A); data = b"".join(chunks); x = np.frombuffer(data[44:], "<i2")[::2] / 32768; assert len(data) == length and abs(x[8 * RATE:9 * RATE]).max() > .15  # the voice wasn't in Live: added
+
+def test_singer_and_star():
+    r = Rig(48130).helper(); r.post("/play", id=A, title="Dark type beat", description="138 / Fm"); r.post("/record", on=True); time.sleep(1)
+    s = r.post("/singer", name="Napp"); assert {"arm": "Napp"} in r.got and [x["name"] for x in s["singers"]] == ["LH", "Napp"], s
+    r.post("/singer", name=None); assert {"arm": None} in r.got; r.post("/star"); r.post("/record", on=False); events = [e["event"] for e in jamlog.read(r.jams()[0])]; assert "star" in events and "armed" in events, events
+    for _ in range(50):
+        if (r.jams()[0] / ".loudness.npz").exists(): break
+        time.sleep(.1)
+    else: raise AssertionError("no loudness")
+    r.p.terminate()
+
+if __name__ == "__main__":
+    for n, f in list(globals().items()):
+        if n.startswith("test_"): f(); print("ok  ", n)

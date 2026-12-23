@@ -1,9 +1,14 @@
-"""jamkey control script for Ableton Live: sets Key and Scale on every AutoTune in the set, and the tempo."""
+"""jamkey control script for Ableton Live: sets Key and Scale on every AutoTune in the set, and the tempo.
+
+It also arms the singer's track, and fills the projects that jamkey makes from a jam.
+"""
 import json
 import os
 import socket
 import subprocess
+import traceback
 
+import Live
 from _Framework.ControlSurface import ControlSurface
 
 PORT = 47811
@@ -45,10 +50,15 @@ def set_menu(param, label, position):
     return True
 
 
+def is_autotune(device):
+    return "PluginDevice" in device.class_name and {"Key", "Scale"} <= {p.name for p in device.parameters}
+
+
 class jamkey(ControlSurface):
     def __init__(self, c_instance):
         super().__init__(c_instance)
-        self._socket = self._helper = None
+        self._socket = self._helper = self._filling = None
+        self._ticks = 0
         try:
             self._socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             self._socket.setblocking(False)
@@ -64,6 +74,18 @@ class jamkey(ControlSurface):
 
     def update_display(self):
         super().update_display()
+        self._ticks += 1
+        if self._ticks == 10:  # a second after the set has opened
+            self._filling = self._fill()
+        if self._filling:
+            try:
+                next(self._filling)
+            except StopIteration:
+                self._filling = None
+            except Exception:
+                self._filling = None
+                self.log_message("jamkey couldn't fill the project: " + traceback.format_exc())
+                self.show_message("jamkey couldn't finish this project. The audio is in its Samples folder.")
         while self._socket:
             try:
                 data, sender = self._socket.recvfrom(1024)
@@ -71,8 +93,15 @@ class jamkey(ControlSurface):
                 return
             try:
                 request = json.loads(data)
-                if request.get("ask") == "armed":  # who is singing, for the jam's log
-                    answer = {"armed": [t.name for t in self.song().tracks if t.can_be_armed and t.arm]}
+                if request.get("ask") == "singers":
+                    project = self._project()
+                    answer = {"singers": self._singers(), "project": project and project["title"]}
+                elif "arm" in request:
+                    for track in self._voices():
+                        track.arm = track.name == request["arm"]
+                    answer = {"singers": self._singers()}
+                elif self._project():  # a finished project has its own key and tempo
+                    answer = {"voices": 0, "tempo": 0, "project": self._project()["title"]}
                 elif "tempo" in request:
                     self.song().tempo = min(999.0, max(20.0, float(request["tempo"])))
                     self.log_message("jamkey set the tempo to %s" % request["tempo"])
@@ -82,6 +111,77 @@ class jamkey(ControlSurface):
                 self._socket.sendto(json.dumps(answer).encode(), sender)
             except Exception as e:
                 self.log_message("jamkey error: %r" % e)
+
+    def _voices(self):
+        return [t for t in self.song().tracks if t.can_be_armed and any(is_autotune(d) for d in all_devices(t.devices))]
+
+    def _singers(self):
+        return [{"name": t.name, "armed": bool(t.arm)} for t in self._voices()]
+
+    def _project(self):
+        """What jamkey.json says, if the open set is in a project that jamkey made."""
+        path = self.song().file_path
+        try:
+            with open(os.path.join(os.path.dirname(path), "jamkey.json")) as f:
+                plan = json.load(f)
+            return plan if path and plan["title"] else None
+        except (OSError, ValueError, KeyError):
+            return None
+
+    def _fill(self):
+        """Add the beat and the voices to a project made by jamkey. One step at a time: Live needs a moment after each."""
+        plan, song = self._project(), self.song()
+        if not plan:
+            return
+        folder = os.path.dirname(song.file_path)
+        if os.path.basename(song.file_path) != plan["set"] or os.path.getsize(song.file_path) != plan["size"] or any(t.arrangement_clips for t in song.tracks if t.has_audio_input):
+            return  # saved since: it's the user's now
+        self.show_message("jamkey is adding the beat and the voices...")
+        song.tempo = tempo = float(plan["bpm"] or 120)
+        for _ in range(50):  # plug-ins may still be loading
+            key = plan["key"]
+            if self._set_key(key and key["root"], key["mode"] if key else "chromatic"):
+                break
+            yield
+        voices = {t.name: t for t in self._voices()}
+        audio = [t for t in song.tracks if t.has_audio_input]
+        first = next(iter(voices.values()), audio[-1])
+        beat = next((t for t in audio if t.name not in voices), audio[0])
+        clip = beat.create_audio_clip(os.path.join(folder, plan["beat"]), 0.0)
+        clip.warping = False
+        clip.name = plan["title"]
+        yield
+        takes = {}
+        for c in plan["clips"]:
+            takes.setdefault(c["singer"], set()).add(c["take"])
+        lanes = {}
+        far = (plan["beatSeconds"] + 60) * tempo / 60
+        for c in plan["clips"]:
+            track, path, at = voices.get(c["singer"], first), os.path.join(folder, c["file"]), c["at"] * tempo / 60
+            # Live first guesses a tempo and a length. Set it right further away, where it can't cut other clips.
+            clip = track.create_audio_clip(path, far)
+            clip.warping = False
+            clip.name = "Take %d" % c["take"]
+            yield
+            yield
+            track.duplicate_clip_to_arrangement(clip, at)
+            yield
+            track.delete_clip(clip)
+            if len(takes[c["singer"]]) > 1:
+                lane = lanes.get((track.name, c["take"]))
+                if not lane:
+                    lane = lanes[track.name, c["take"]] = track.create_take_lane()
+                    lane.name = "Take %d" % c["take"]
+                clip = lane.create_audio_clip(path, at)
+                clip.warping = False
+                clip.name = "Take %d" % c["take"]
+            yield
+        song.current_song_time = 0.0
+        view = Live.Application.get_application().view
+        view.show_view("Arranger")
+        view.focus_view("Arranger")
+        self.show_message("jamkey: %s, %d clips. Save the set to keep it." % (plan["title"], len(plan["clips"]) + 1))
+        self.log_message("jamkey filled %s" % song.file_path)
 
     def _set_key(self, root, mode):
         song, voices = self.song(), 0

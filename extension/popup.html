@@ -14,6 +14,8 @@
   h2 { margin: 13px 0 6px; font-size: 13px; font-weight: 600 }
   p { margin: 0; color: var(--soft); font-size: 12px; line-height: 16px }
   header div { flex: 1 }
+  #browse { display: flex; align-items: center; gap: 3px; float: right; height: 22px; margin-top: -2px; padding: 0 8px 0 10px; background: var(--green); color: #0c1a16; font-size: 12px; font-weight: 600 }
+  #browse:enabled:hover { background: color-mix(in srgb, var(--green), currentColor 12%) }
   .switch { appearance: none; position: relative; flex: none; width: 44px; height: 26px; margin: 0; border-radius: 13px; background: light-dark(#c3c8cd, #53595f); cursor: pointer; transition: background .15s }
   .switch::before { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .3); transition: translate .15s }
   .switch:checked { background: var(--green) }
@@ -74,10 +76,11 @@
     <div class="row"><label for="tempo">Set Live's tempo<div class="sub">To the beat's BPM, even an estimate (~)</div></label><input type="checkbox" role="switch" class="switch" id="tempo"></div>
     <div class="row"><div>Remembered keys<div class="sub" id="remembered"></div></div><button id="forget">Forget all</button></div>
   </div>
-  <h2>Jams</h2>
+  <h2>Jams<button id="browse">Browse<svg class="out" viewBox="0 0 12 12" aria-hidden="true"><path d="m4.5 2.5 3.5 3.5-3.5 3.5"/></svg></button></h2>
   <div class="card">
     <div class="row" data-folder="jams"><div>Save in<div class="path"></div></div><button class="show">Show</button><button class="change">Change</button></div>
     <div class="row"><label for="jamBeats">Save the beats too<div class="sub">In the jam's folder, after 10 seconds</div></label><input type="checkbox" role="switch" class="switch" id="jamBeats"></div>
+    <div class="row" data-folder="projects"><div>Ableton projects in<div class="path"></div></div><button class="show">Show</button><button class="change">Change</button></div>
   </div>
   <h2>Beats downloaded to find their key</h2>
   <div class="card">

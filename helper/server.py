@@ -20,6 +20,8 @@ import beatfiles
 import jam
 import jambeats
 import keyparse
+import library
+import project
 import settings
 
 PORT = int(os.environ.get("JAMKEY_PORT", 47810))
@@ -54,20 +56,20 @@ def save_cache():
     tmp.replace(CACHE)
 
 
-def ask_live(request, answer):
-    """Returns this part of Live's answer, or None if it didn't answer."""
+def ask_live(request):
+    """Returns Live's answer, empty if there's none."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.settimeout(1.0)
         s.sendto(json.dumps(request).encode(), LIVE)
         try:
-            return json.loads(s.recv(4096))[answer]
-        except (OSError, ValueError, KeyError):
-            return None
+            return json.loads(s.recv(4096))
+        except (OSError, ValueError):
+            return {}
 
 
 def tell_live(key):
     """Set the key in Live (None = Chromatic). Returns the number of AutoTunes set."""
-    return ask_live({"root": key and key["root"], "mode": key["mode"] if key else "chromatic"}, "voices")
+    return ask_live({"root": key and key["root"], "mode": key["mode"] if key else "chromatic"}).get("voices")
 
 
 def tell_tempo(again=False):
@@ -76,18 +78,40 @@ def tell_tempo(again=False):
         if again:
             tempo = None
         now = (current, beats.get(current, {}).get("bpm"))
-        if now[1] and now != tempo and settings.option("tempo") and ask_live({"tempo": now[1]}, "tempo"):
+        if now[1] and now != tempo and settings.option("tempo") and ask_live({"tempo": now[1]}).get("tempo"):
             tempo = now
 
 
+mic = {"at": 0, "singers": [], "project": None}  # who can sing and who does, and the jamkey project that's open, if any
+
+
+def status():
+    """What every answer tells: the recording, the singers, the project."""
+    if time.monotonic() - mic["at"] > 1:
+        hear_mic(ask_live({"ask": "singers"}))
+    return {**jam.status(), "singers": mic["singers"], "project": mic["project"]}
+
+
+def hear_mic(answer):
+    mic.update(at=time.monotonic(), singers=answer.get("singers", []), project=answer.get("project", mic["project"] if answer else None))
+
+
+def give_mic(name):
+    """Arm this singer's track and no other. None: nobody's."""
+    hear_mic(ask_live({"arm": name}))
+    if mic["singers"]:
+        jam.log("armed", tracks=armed())
+
+
 def armed():
-    return ask_live({"ask": "armed"}, "armed")
+    hear_mic(ask_live({"ask": "singers"}))
+    return [s["name"] for s in mic["singers"] if s["armed"]] if mic["singers"] else None
 
 
 def note_beat(video):
     """Write the beat being played and its key in the jam's log."""
     if b := beats.get(video):
-        jam.log("beat", id=video, title=b["title"], key=b.get("key"), bpm=b.get("bpm"), source=b.get("source"))
+        jam.log("beat", id=video, title=b["title"], author=b.get("author"), key=b.get("key"), bpm=b.get("bpm"), source=b.get("source"))
 
 
 def view(video):
@@ -172,7 +196,7 @@ def heard(video, b, found):
     apply(video)
 
 
-def play(video, title, description):
+def play(video, title, description, author=""):
     global current
     with lock:
         if video == current and beats.get(video, {}).get("status") in ("ready", "listening"):
@@ -185,7 +209,7 @@ def play(video, title, description):
         key = keyparse.parse_key(title, description)
         # A written key also replaces one we had to guess from the audio.
         if not b or b["status"] in ("failed", "skipped") or (key and b["source"] == "audio"):
-            b = beats[video] = {"title": title[:200], "status": "ready" if key else "listening", "source": "description", "key": key, "bpm": keyparse.parse_bpm(title, description)}
+            b = beats[video] = {"title": title[:200], "author": author[:100], "status": "ready" if key else "listening", "source": "description", "key": key, "bpm": keyparse.parse_bpm(title, description)}
             if key:
                 save_cache()
             else:
@@ -228,14 +252,22 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 200_000)))
             if self.path == "/status":
-                return self.reply(200, jam.status())
+                return self.reply(200, status())
+            if self.path == "/singer":
+                give_mic(None if body["name"] is None else str(body["name"]))
+                return self.reply(200, status())
+            if self.path == "/star":
+                jam.log("star")
+                return self.reply(200, status())
+            if self.path in ("/jams", "/wave", "/audio", "/note", "/project", "/show"):
+                return self.browse(body)
             if self.path == "/record":
                 if body["on"] is True:
                     jam.start()
                     note_beat(current)
                 else:
                     jam.stop()
-                return self.reply(200, {**jam.status(), "jams": settings.nice(settings.folder("jams"))})
+                return self.reply(200, {**status(), "jams": settings.nice(settings.folder("jams"))})
             if self.path in ("/settings", "/folder", "/open", "/forget"):
                 changes = {k: v for k, v in body.items() if k in settings.OPTIONS}
                 if not all(settings.allowed(k, v) for k, v in changes.items()):
@@ -250,7 +282,7 @@ class Handler(BaseHTTPRequestHandler):
                     if body["which"] not in settings.FOLDERS:
                         raise ValueError("bad folder")
                     (settings.choose if self.path == "/folder" else settings.show)(body["which"])
-                return self.reply(200, {**settings.view(), "remembered": len(remembered()), **jam.status()})
+                return self.reply(200, {**settings.view(), "remembered": len(remembered()), **status()})
             video = body["id"]
             if not re.fullmatch(r"[\w-]{11}", video):
                 raise ValueError("bad video id")
@@ -259,8 +291,8 @@ class Handler(BaseHTTPRequestHandler):
                 if body.get("again"):
                     forget(video)
                 elif not body.get("force") and video not in beats and not keyparse.looks_like_beat(title, description):
-                    return self.reply(200, {"id": video, "status": "notbeat", **jam.status()})
-                play(video, title, description)
+                    return self.reply(200, {"id": video, "status": "notbeat", **status()})
+                play(video, title, description, str(body.get("author") or ""))
             elif self.path == "/choose":
                 root, mode = body.get("root"), body["mode"]
                 if mode not in ("major", "minor", "chromatic") or (mode != "chromatic" and root not in range(12)) or video not in beats:
@@ -271,18 +303,51 @@ class Handler(BaseHTTPRequestHandler):
                 if not all(math.isfinite(n) and n >= 0 for n in numbers) or abs(numbers[0] / 1000 - time.time()) > 60:
                     raise ValueError("bad position")
                 jam.log("pos", wall=numbers[0] / 1000, id=video, t=round(numbers[1], 3), rate=numbers[2], playing=body["playing"] is True)
-                return self.reply(200, jam.status())
+                return self.reply(200, status())
             elif self.path == "/stop":  # turned off in Chrome: leave AutoTune alone from now on
                 with lock:
                     if video == current:
                         leave()
             elif self.path != "/beat":
                 return self.reply(404, {"error": "not found"})
-            self.reply(200, {**view(video), **jam.status()})
+            self.reply(200, {**view(video), **status()})
+        except (project.Problem, library.Missing) as e:
+            self.reply(200, {"problem": str(e)})
         except OSError as e:
             self.reply(500, {"error": str(e)})
         except (KeyError, ValueError, TypeError) as e:
             self.reply(400, {"error": str(e)})
+
+    def browse(self, body):
+        """The Jams page."""
+        if self.path == "/jams":
+            return self.reply(200, {"jams": library.jams(), **status()})
+        folder = library.find(str(body["jam"]))
+        if self.path == "/show":
+            subprocess.run(["/usr/bin/open", str(folder)], check=False)
+            return self.reply(200, {})
+        if self.path == "/note" and "id" not in body:
+            library.note(folder, name=str(body["name"])[:100])
+            return self.reply(200, library.view(folder))
+        video = body["id"]
+        if not library.parts(folder, video):
+            raise library.Missing("This beat isn't in that jam")
+        if self.path == "/note":
+            library.note(folder, video, **{k: t(body[k]) for k, t in (("star", bool), ("note", lambda x: str(x)[:500])) if k in body})
+            self.reply(200, library.view(folder))
+        elif self.path == "/wave":
+            self.reply(200, library.wave(folder, video))
+        elif self.path == "/project":
+            part = [float(body[k]) for k in ("start", "end")] if "start" in body else []
+            self.reply(200, {"project": library.to_ableton(folder, video, *part, again=body.get("again") is True)})
+        else:
+            length, chunks = library.audio(folder, video)
+            self.send_response(200)
+            self.send_header("Content-Type", "audio/wav")
+            self.send_header("Content-Length", str(length))
+            self.end_headers()
+            for chunk in chunks:
+                self.wfile.write(chunk)
 
     def reply(self, code, data):
         out = json.dumps(data).encode()

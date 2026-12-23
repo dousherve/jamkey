@@ -2,7 +2,7 @@
 
 log.jsonl holds one event per line, each with the clock time it happened ("wall"):
   start, files, clock (wall time of a sample), beat (key, BPM), pos (position in the beat), armed (tracks), stop,
-  audio (a beat was saved: its file)
+  audio (a beat was saved: its file), star (that was good)
 """
 import json
 import time
@@ -71,7 +71,7 @@ def beats(folder):
 
     for e in events:
         if e["event"] == "beat":
-            known[e["id"]] = {**known.get(e["id"], {}), **{k: e[k] for k in ("title", "key", "bpm") if k in e}}
+            known[e["id"]] = {**known.get(e["id"], {}), **{k: e[k] for k in ("title", "author", "key", "bpm") if k in e}}
             for s in (span, *spans[-1:]):
                 if s and s["id"] == e["id"]:
                     s["key"] = e.get("key")
@@ -98,7 +98,7 @@ def beats(folder):
         if stop - start < 0.5:
             continue
         if not result or result[-1]["id"] != s["id"]:
-            result.append({"id": s["id"], **{k: known.get(s["id"], {}).get(k) for k in ("title", "bpm")}, "armed": [], "spans": []})
+            result.append({"id": s["id"], **{k: known.get(s["id"], {}).get(k) for k in ("title", "author", "bpm")}, "armed": [], "spans": []})
         b = result[-1]
         b["key"] = s["key"] or known.get(s["id"], {}).get("key")
         b["spans"].append({"start": round(start, 3), "end": round(stop, 3), "position": round(position, 3), "rate": s["rate"]})
@@ -110,6 +110,32 @@ def beats(folder):
             if at < b["spans"][-1]["end"] and until > b["spans"][0]["start"]:
                 b["armed"] += [t for t in tracks if t not in b["armed"]]
     return result
+
+
+def armed(folder):
+    """The armed tracks: [(start, end, tracks)] in seconds, for the whole jam."""
+    events = read(folder)
+    seconds = timeline(events)
+    turns = [(seconds(e["wall"]), e["tracks"]) for e in events if e["event"] == "armed"] or [(0.0, [])]
+    starts = [0.0] + [at for at, _ in turns[1:]] + [float("inf")]
+    return [(starts[i], starts[i + 1], tracks) for i, (_, tracks) in enumerate(turns)]
+
+
+def singers(folder):
+    """Who was at the mic: [(start, end, track)] in seconds, for the whole jam. One mic: the first armed track.
+
+    When nobody was armed, it's whoever sang before, or else after.
+    """
+    events = read(folder)
+    seconds = timeline(events)
+    turns = []
+    for e in events:
+        if e["event"] == "armed" and e["tracks"] and (not turns or turns[-1][1] != e["tracks"][0]):
+            turns.append((seconds(e["wall"]), e["tracks"][0]))
+    if not turns:
+        return [(0.0, float("inf"), None)]
+    starts = [0.0] + [at for at, _ in turns[1:]] + [float("inf")]
+    return [(starts[i], starts[i + 1], name) for i, (_, name) in enumerate(turns)]
 
 
 def clock(s):

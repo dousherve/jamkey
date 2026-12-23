@@ -4,7 +4,7 @@ Play a type beat on YouTube; AutoTune in Ableton Live follows its key, and Live'
 
 jamkey reads the key from the video's title or description. If it isn't there, it listens to the beat, which takes about 5 seconds.
 
-It can also record the whole jam: your voice, what you hear, the beats, and which one was playing when.
+It can also record the whole jam: your voice, what you hear, the beats, and which one was playing when. Afterwards, find the good moments on the Jams page and open them as an Ableton project, with everything in place.
 
 ## Install
 
@@ -58,7 +58,7 @@ Save the set as your default template so you only do this once.
 
 ### 5. Check that it works
 
-With your set open in Live, play a type beat on YouTube. A badge appears next to the like button with a record button, the key and the number of voices set, for example "from the description · 2 voices". Key and Scale change on every AutoTune.
+With your set open in Live, play a type beat on YouTube. A badge appears next to the like button with a record button, the key, and the names of your voice tracks. Key and Scale change on every AutoTune.
 
 ## Use
 
@@ -69,6 +69,7 @@ With your set open in Live, play a type beat on YouTube. A badge appears next to
 - **Change beat:** just open another one. The key follows the beat playing in the tab you're looking at.
 - **Wrong key:** click **Wrong key?** or press Option+K to try the next likely key, or pick one from the menu. jamkey remembers your choice for that beat. To undo it, choose **Forget and find again** at the bottom of the menu.
 - **No badge on a beat:** jamkey didn't detect it as one, so it left everything alone. Click the jamkey icon in the toolbar, then **Use it**.
+- **Who's singing:** the badge shows your voice tracks, the ones with AutoTune. Click a name to arm that track in Live and turn the others off. Click it again to turn the mic off. If you arm a track in Live itself, the badge follows. On speakers, turn the mic off when nobody sings, or you may get feedback.
 - **Record a jam:** click the red dot on the left of the badge, and click it again to stop. If there's a grey or orange dot instead, the key isn't set yet: the badge says why. See below.
 - **BPM:** `~` means it was estimated from the audio. Live's tempo only follows it if you turn that on in the settings.
 
@@ -79,11 +80,36 @@ Click the jamkey icon in Chrome's toolbar. Except for the switch, the settings n
 - **Set Live's tempo:** off at first. When it's on, each new beat sets Live's tempo to its BPM, so synced delays follow. If you change the tempo in Live, it stays until the next beat. An estimated BPM can be wrong.
 - **Remembered keys:** how many beats jamkey knows the key of. **Forget all** also forgets the keys you picked by hand. The beat being played keeps its key until you open another one.
 - **Jams, Save in:** where new jams go, `Music > jamkey` at first. Jams you already have stay where they are.
+- **Jams, Ableton projects in:** where **Open in Ableton** makes its projects, `Music > jamkey > Projects` at first.
 - **Jams, Save the beats too:** on at first. Every beat that plays for 10 seconds or more while you record is saved in the jam's folder. jamkey never deletes these.
 - **Beats downloaded to find their key, Delete:** when a beat's key isn't written on YouTube, jamkey downloads the beat to listen to it. It deletes it once the key is found, unless you choose to keep it for 7, 30 or 90 days, or forever.
 - **Beats downloaded to find their key, Keep in:** where kept beats go, `Music > jamkey > beats` at first. They're `.m4a` files named after the video, ready to drag into Live.
 
 jamkey only deletes beats it saved itself. Rename or move one, and it's yours to keep.
+
+## Jams page and Ableton projects
+
+Click the jamkey icon, then **Browse**. Live needs to be open.
+
+- **What you see:** your jams, latest first, with the beats you sang on. Starred ones come first, and beats nobody sang on are folded away. The voice is green in the waveform.
+- **Listen:** click the play button, or anywhere in the waveform. It sounds as you heard it live.
+- **Star:** while recording, click the star on the badge when something was good. You can also star beats on the page, name a jam and add notes.
+- **Open in Ableton:** makes a project from your template and opens it. To use only one passage, drag over it in the waveform first.
+
+In the project:
+
+- the whole beat is on the first track without AutoTune, and Live's tempo and key are set
+- each voice is on the track that was armed, without AutoTune baked in, exactly in time with the beat
+- if you sang over the same part several times, the last one plays, and every pass is there as a take: right-click the track's header and choose **Show Take Lanes**
+- the audio is in the project's own `Samples` folder, and `Beat.txt` has the producer's name and link
+
+Good to know:
+
+- **Save the project in Live to keep your changes.** If you close it without saving, jamkey fills it again the next time you open it. Once saved, jamkey never touches it.
+- While a project is open, playing beats on YouTube doesn't change its key or tempo.
+- The template is the latest set in Live's `User Library > Templates` whose name doesn't contain "backup".
+- Moments when the beat played at another speed can be listened to, but aren't put in the project.
+- Projects go in `Music > jamkey > Projects`. You can change that in the settings.
 
 ## Recording a jam
 
@@ -126,6 +152,9 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | "Ableton isn't answering" | Live is probably still loading the set, or showing a dialog. The badge keeps trying. |
 | "No AutoTune with Key and Scale in this set" | Do step 3 for each AutoTune. |
 | "reload this page" | The extension was updated or reloaded. Reload the YouTube tab. |
+| "No mic in Ableton" | Live can't arm a track without a sound card. Connect it, and choose it in Live's **Settings > Audio**. |
+| "A project is open in Ableton: its key stays" | Open a new set in Live to jam again. |
+| "There's no template…" | In Live, save your set with **File > Save Live Set As Template**. |
 | "Plug in the Scarlett to record" | Connect it, then click the red dot again. |
 | "The mic is silent" | macOS is blocking the mic. Allow Ableton Live in System Settings > Privacy & Security > Microphone, then restart Live. |
 | "It couldn't be opened from here" | Run `./install.sh` again. Live must be in the Applications folder, or have run jamkey once. |
@@ -149,9 +178,9 @@ rm ~/Library/"Application Support"/Google/Chrome/NativeMessagingHosts/com.jamkey
 
 ## How it works
 
-- `extension/`: the Chrome badge, and the settings sheet (`popup.html`). Reads the title and description, shows the key, lets you correct it.
-- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatfiles.py` keeps and deletes downloaded beats, and `jambeats.py` saves the beats of a jam. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log.
-- `live/jamkey/`: the Ableton control script. Starts and stops the helper, and sets Live's tempo and the Key and Scale of every AutoTune that shows them in its panel (UDP 47811).
+- `extension/`: the Chrome badge, and the settings sheet (`popup.html`) and the Jams page (`jams.html`). Reads the title and description, shows the key, lets you correct it.
+- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatfiles.py` keeps and deletes downloaded beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, and `project.py` makes the Ableton project. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log.
+- `live/jamkey/`: the Ableton control script. Starts and stops the helper, and fills the projects, arms the singer's track, and sets Live's tempo and the Key and Scale of every AutoTune that shows them in its panel (UDP 47811).
 
 Remembered keys are in `~/Library/Application Support/jamkey/beats.json`, and settings in `settings.json` beside it.
 
@@ -162,4 +191,5 @@ python3.14 tests/test_keyparse.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_server.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_jam.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_settings.py
+~/Library/"Application Support"/jamkey/venv/bin/python tests/test_library.py
 ```
