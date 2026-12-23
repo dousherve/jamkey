@@ -31,6 +31,7 @@ def test_quoted():
         ('ALPHA WANN x NEKFEU TYPE BEAT - "1995"', "1995"),
         ('[FREE] Dancehall Type Beat - "RAGE" Trap Dancehall Type Beat', "RAGE"),
         ('J COLE TYPE BEAT - "SET ME FREE"', "SET ME FREE"),
+        ('Drake Type Beat - "X Factor"', "X Factor"),
         ('[FREE FOR PROFIT] "44" - Drill Beat [140 BPM/C-Minor]', "44"),
     ])
 

@@ -37,7 +37,6 @@ _QUOTED = re.compile(r'"\s*([^"]*\w[^"]*?)\s*"')
 def _tidy(text):
     text = re.sub(rf"[{_EMOJI}\uFE0F\u200b-\u200f\u202a-\u202e]", " ", text)
     text = re.sub(r"\s+", " ", text).strip(" -–—_|~•·,;:/+*\"")
-    text = re.sub(r"(?i)^[x×&+]\s+|\s+[x×&+]$", "", text)
     return text[:-1] if re.search(r"[^.]\.$", text) and text.count(".") == 1 else text
 
 
@@ -49,7 +48,7 @@ def _strip(text):
 
 
 def _describe(text):
-    return _tidy(_BEAT_WORDS.sub(" ", _strip(text)))
+    return re.sub(r"(?i)^[x×&+]\s+|\s+[x×&+]$", "", _tidy(_BEAT_WORDS.sub(" ", _strip(text))))
 
 
 def _bare(text):
