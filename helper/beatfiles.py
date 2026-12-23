@@ -1,4 +1,7 @@
-"""Keeps the beats jamkey downloads, for as long as the user wants. Only ever deletes files it saved itself."""
+"""Keeps the beats jamkey downloads, for as long as the user wants. Only ever deletes files it saved itself.
+
+Those downloaded to find their key are in downloads.json, and deleted after a while. Those the user asked for aren't.
+"""
 import json
 import os
 import re
@@ -73,6 +76,34 @@ def keep(path, video, title):
     except OSError as e:
         print("beats:", repr(e), file=sys.stderr, flush=True)
     tidy()
+
+
+def save(path, video, title):
+    """Copy a beat the user asked for to their folder, for good. Returns its path there."""
+    folder = settings.folder("beats")
+    folder.mkdir(parents=True, exist_ok=True)
+    half, to = folder / f".{video}.part", folder / file_name(title, video, Path(path).suffix)
+    try:
+        shutil.copyfile(path, half)
+        half.replace(to)
+    finally:
+        half.unlink(missing_ok=True)
+    return claim(video)
+
+
+def claim(video):
+    """If this beat is in the user's folder, it's theirs from now on: tidy() leaves it alone. Returns its path, or None."""
+    with lock:
+        path, files = find(video), load()
+        if path and any(f["path"] == path for f in files):
+            store([f for f in files if f["path"] != path])
+        return path
+
+
+def saved(video):
+    """This beat's path in the user's folder, if it's there for good."""
+    path = find(video)
+    return None if path and any(f["path"] == path for f in load()) else path
 
 
 def tidy():

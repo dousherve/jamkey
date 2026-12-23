@@ -1,15 +1,19 @@
-"""Makes an Ableton project from a beat of a jam: a copy of the user's template, the beat, and the voices on their tracks.
+"""Makes an Ableton project from a beat of a jam, or from a beat alone: a copy of the user's template, the beat, and the voices on their tracks.
 
 The Live script adds the clips when the set opens (jamkey.json says which), because only Live knows its own file format.
 """
+import errno
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+import threading
 import time
 import wave
+from collections import defaultdict
 from pathlib import Path
 
 import beatfiles
@@ -20,6 +24,8 @@ import sound
 from lang import say, translate
 
 PLAN = "jamkey.json"
+TEMPLATES = os.environ.get("JAMKEY_TEMPLATES", "~/Music/Ableton/User Library/Templates")
+getting = defaultdict(threading.Lock)  # a beat is only downloaded once, even for its project and for itself at the same time
 
 
 class Problem(Exception):
@@ -33,21 +39,51 @@ def plain(track):
 
 def template():
     """The latest set in the user's Templates folder."""
-    folder = Path("~/Music/Ableton/User Library/Templates").expanduser()
+    folder = Path(TEMPLATES).expanduser()
     sets = [p for p in folder.glob("*.als") if "backup" not in p.name.lower()]
     if not sets:
         raise Problem(say("There's no template in Ableton's User Library > Templates"))
     return max(sets, key=lambda p: p.stat().st_mtime)
 
 
-def beat_file(jam, video, title, tmp):
+def beat_file(jam, video, tmp):
     for e in jamlog.read(jam):
         if e["event"] == "audio" and e["id"] == video and (jam / e["file"]).exists():
             return jam / e["file"]
-    path = beatfiles.find(video) or beatfiles.download(video, tmp, beatfiles.GOOD, beatfiles.quietly)
+    return Path(beatfiles.find(video) or download(video, tmp))
+
+
+def download(video, tmp):
+    path = beatfiles.download(video, tmp, beatfiles.GOOD, beatfiles.quietly)
     if not path:
         raise Problem(say("The beat couldn't be downloaded from YouTube. Try again in a moment."))
-    return Path(path)
+    return path
+
+
+def get_beat(video, title, tmp):
+    """Put a beat in the user's folder, for good. Returns its path, and what went wrong with that folder: then the beat is in tmp."""
+    path = None
+    with getting[video]:
+        try:
+            if path := beatfiles.claim(video):
+                return path, None
+            path = download(video, tmp)
+            return beatfiles.save(path, video, title), None
+        except OSError as e:
+            return path or download(video, tmp), trouble(e, "beats")
+
+
+def trouble(e, which):
+    """What to say when something couldn't be written in this folder."""
+    print("project:", repr(e), file=sys.stderr, flush=True)
+    folder = near = settings.folder(which)
+    while not near.exists():
+        near = near.parent
+    if getattr(e, "errno", None) == errno.ENOSPC or min(shutil.disk_usage(p).free for p in (near, tempfile.gettempdir())) < 200_000_000:
+        return say("The disk is full. Make some room, then try again.")
+    if getattr(e, "errno", None) or isinstance(e, shutil.Error):
+        return say("Can't write in {folder}", folder=settings.nice(folder))
+    return say("The beat couldn't be read. Details are in helper.log.")  # afconvert's
 
 
 def passes(jam, video):
@@ -81,18 +117,11 @@ def make(jam, video, parts=None, language="en"):
     if not beat:
         raise Problem(say("This beat isn't in that jam"))
     base = template()
-    title = beatfiles.file_name(beat["title"] or video, video, "").removesuffix(f" [{video}]").strip() or video
-    projects = settings.folder("projects")
-    projects.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
-        new = Path(tmp) / "project"
-        samples = new / "Samples" / "Imported"
-        samples.mkdir(parents=True)
-        (new / "Ableton Project Info").mkdir()  # what makes a folder a project for Live
-        voice, heard = sound.Sound(jam, "voice"), sound.Sound(jam, "heard")
-        rate = voice.rate
-        sound.to_wav(beat_file(jam, video, title, tmp), samples / "Beat.wav", rate)
-        mono = sound.wav_samples(samples / "Beat.wav")
+    voice, heard = sound.Sound(jam, "voice"), sound.Sound(jam, "heard")
+    rate = voice.rate
+
+    def cut(mono, samples):
+        """The voices, each in its file, and where they go."""
         clips, shifts = [], {}
         for n, t in enumerate(takes(jam, video, parts), 1):
             p = t["pass"]
@@ -110,6 +139,50 @@ def make(jam, video, parts=None, language="en"):
                 w.setframerate(rate)
                 w.writeframes(voice.raw(a, b))
             clips.append({"file": f"Samples/Imported/{name}", "singer": t["singer"], "take": t["take"], "at": round(at, 5), "seconds": round((b - a) / rate, 5)})
+        return clips
+
+    with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
+        return create(base, beat, beat_file(jam, video, tmp), language, rate, jam.name, cut)
+
+
+def make_alone(video, title, about, language="en"):
+    """A project with just the beat, also left in the user's folder. about() gives its title, author, key and BPM: it may wait for them.
+
+    Returns the path of the new set, and what went wrong with the copy in the user's folder, if anything.
+    """
+    base = template()
+    with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
+        audio, wrong = get_beat(video, title, tmp)
+        return create(base, {**about(), "id": video}, audio, language), wrong
+
+
+def made_alone(video):
+    """The latest set of the projects made with just this beat, or None."""
+    sets = []
+    for path in settings.folder("projects").glob(f"[!.]*/{PLAN}"):
+        try:
+            plan = json.loads(path.read_text())
+            if plan["id"] == video and plan.get("alone"):
+                sets += [(p.stat().st_mtime, p) for p in path.parent.glob("[!.]*.als")]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            pass
+    return max(sets)[1] if sets else None
+
+
+def create(base, beat, audio, language, rate=48000, jam=None, cut=lambda mono, samples: []):
+    """Put a project together, then in the user's folder: nothing half-made is left there. cut() adds the voices of a jam."""
+    video = beat["id"]
+    title = beatfiles.file_name(beat["title"] or video, video, "").removesuffix(f" [{video}]").strip() or video
+    projects = settings.folder("projects")
+    projects.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
+        new, moving = Path(tmp) / "project", projects / f".{Path(tmp).name}"
+        samples = new / "Samples" / "Imported"
+        samples.mkdir(parents=True)
+        (new / "Ableton Project Info").mkdir()  # what makes a folder a project for Live
+        sound.to_wav(audio, samples / "Beat.wav", rate)
+        mono = sound.wav_samples(samples / "Beat.wav")
+        clips = cut(mono, samples)
         to = projects / title
         for n in range(2, 1000):
             if not to.exists():
@@ -119,13 +192,17 @@ def make(jam, video, parts=None, language="en"):
         shutil.copyfile(base, live_set)
         # Live's script only fills a set that hasn't been saved since: after that, it's the user's.
         plan = {"set": live_set.name, "size": live_set.stat().st_size, "title": beat["title"], "id": video, "key": beat["key"], "bpm": beat["bpm"],
-                "beat": "Samples/Imported/Beat.wav", "beatSeconds": round(len(mono) / rate, 5), "clips": clips, "lang": language}
+                "beat": "Samples/Imported/Beat.wav", "beatSeconds": round(len(mono) / rate, 5), "clips": clips, "alone": jam is None, "lang": language}
         (new / PLAN).write_text(json.dumps(plan, ensure_ascii=False, indent=1))
         (new / "Beat.txt").write_text("\n".join(line for line in translate([
             beat["title"], say("By {author}", author=beat["author"]) if beat.get("author") else None, f"https://youtu.be/{video}", "",
             say("Key: {key}", key=keyparse.name(beat["key"])) if beat["key"] else None, say("BPM: {bpm}", bpm=beat["bpm"]) if beat["bpm"] else None,
-            say("From the jam of {jam}", jam=jam.name), say("Made {date} by jamkey", date=time.strftime("%Y-%m-%d")), ""], language) if line is not None))
-        shutil.move(new, to)
+            say("From the jam of {jam}", jam=jam) if jam else None, say("Made {date} by jamkey", date=time.strftime("%Y-%m-%d")), ""], language) if line is not None))
+        try:
+            shutil.move(new, moving)  # another disk takes a while
+            moving.rename(to)
+        finally:
+            shutil.rmtree(moving, ignore_errors=True)
     return to / live_set.name
 
 
