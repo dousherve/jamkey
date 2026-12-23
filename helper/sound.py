@@ -81,14 +81,18 @@ def loudness(folder):
     return out
 
 
+def loud(voice):
+    """For every BLOCK, whether it's above this room's silence."""
+    level = 20 * np.log10(np.maximum(voice, 1e-6))
+    return level > np.clip(np.percentile(level, 10) + 14, -52, -36)
+
+
 def singing(voice, gap=2.0, pad=0.5, least=0.4):
     """Where there's voice, from its loudness: [(start, end)] in seconds. Joins what's less than a gap apart."""
     if not len(voice):
         return []
-    level = 20 * np.log10(np.maximum(voice, 1e-6))
-    loud = level > np.clip(np.percentile(level, 10) + 14, -52, -36)  # above this room's silence
     phrases = []
-    for i in np.flatnonzero(loud):
+    for i in np.flatnonzero(loud(voice)):
         start, end = i * BLOCK, (i + 1) * BLOCK
         if phrases and start - phrases[-1][1] <= gap:
             phrases[-1][1] = end

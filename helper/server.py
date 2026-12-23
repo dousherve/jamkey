@@ -21,6 +21,7 @@ import jam
 import jambeats
 import keyparse
 import library
+import lyrics
 import project
 import settings
 
@@ -336,7 +337,7 @@ class Handler(BaseHTTPRequestHandler):
     def browse(self, body):
         """The Jams page."""
         if self.path == "/jams":
-            return self.reply(200, {"jams": library.jams(), **status()})
+            return self.reply(200, {"jams": library.jams(), "lyrics": settings.option("lyrics"), "canWrite": lyrics.TOOL.exists(), **status()})
         folder = library.find(str(body["jam"]))
         if self.path == "/show":
             settings.show(folder)
@@ -413,6 +414,7 @@ def main():
     jam.adopt()
     threading.Thread(target=beatfiles.tidy, daemon=True).start()
     threading.Thread(target=jambeats.watch, daemon=True).start()
+    threading.Thread(target=lyrics.watch, daemon=True).start()
     threading.Thread(target=jam.watch, args=(armed,), daemon=True).start()
     print("ready", flush=True)
     server.serve_forever()
