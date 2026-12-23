@@ -40,7 +40,7 @@
 
   /* The beat: its picture, its title, and the key and BPM on a small line under it. */
   .beat, .play, #up, .note, .bottom { flex: none }
-  .beat { display: flex; align-items: flex-start; gap: 11px; min-height: 66px }
+  .beat { display: flex; align-items: flex-start; gap: 11px; min-height: 67px }
   .beat img { flex: none; width: 96px; height: 54px; margin-top: 3px; border-radius: 10px; object-fit: cover; background: var(--card) }
   .beat > div { flex: 1; min-width: 0 }
   h1 { margin: 0; font-size: 17px; line-height: 21px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
@@ -464,7 +464,7 @@ function render() {
   }
   $("#restart").disabled = !b;
   $("#next").disabled = !now.next || !now.youtube;
-  $("#up").hidden = !now.next;
+  $("#up").style.visibility = b || now.next ? "" : "hidden"; // it keeps its place, so nothing moves while the next title loads
   write($("#up b span"), now.next?.title ?? "");
   $("#drop").hidden = !now.lined;
   roll();
