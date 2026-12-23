@@ -134,10 +134,10 @@ function draw() {
 let typing;
 $(".search").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(() => jams && draw(), 100); });
 
-// "Wednesday 23 December", "Mercredi 23 décembre"
+// "Wednesday 23 December", "Mercredi 23 décembre", "Vendredi 1er janvier"
 function day(date) {
   const text = date.toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { weekday: "long", day: "numeric", month: "long", ...(date.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) });
-  return text[0].toUpperCase() + text.slice(1);
+  return text[0].toUpperCase() + (lang === "fr" ? text.slice(1).replace(/\b1 /, "1er ") : text.slice(1));
 }
 const hour = (date) => date.toLocaleTimeString(lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" });
 
