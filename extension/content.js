@@ -18,9 +18,9 @@ root.innerHTML = `
   /* Pills like YouTube's own buttons: one for your jams, one for the key. */
   .badge, .jam { position: relative; isolation: isolate; flex: none; box-sizing: border-box }
   .badge { height: 40px; padding: 0 14px 0 6px; border-radius: 20px; white-space: nowrap; font-size: 12px; line-height: 16px;
-    display: grid; grid: "dot key bpm button" auto "dot note note button" auto / auto auto 1fr auto; align-content: center;
+    display: grid; grid: "dot key bpm get button" auto "dot note note get button" auto / auto auto 1fr auto auto; align-content: center;
     background: var(--tint) }
-  .badge:has(:is(.next, .retry, .live):not([hidden])) { padding-right: 6px }
+  .badge:has(:is(.get, .next, .retry, .live):not([hidden])) { padding-right: 6px }
   /* The light on YouTube's buttons: a thin rim fading out downwards, and a soft glow from the top. */
   .light { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none }
   .light::before { content: ""; position: absolute; inset: 0; padding: .5px; border-radius: inherit; background: linear-gradient(var(--tint), transparent 75%);
@@ -38,13 +38,21 @@ root.innerHTML = `
   select option { font-size: 13px }
   .bpm { grid-area: bpm; margin-left: 8px; align-self: center; opacity: .7; font-variant-numeric: tabular-nums }
   .note { grid-area: note; margin-left: 8px; opacity: .7 }
+  /* The beat's project, or the beat alone: a menu behind an icon. */
+  .badge > .get { grid-area: get; align-self: center; position: relative; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -4px 0 -4px 8px; border-radius: 14px }
+  .get:hover { background: color-mix(in srgb, currentColor 10%, transparent) }
+  .get:has(select:focus-visible:not(.mouse)) { outline: 2px solid currentColor; outline-offset: 2px }
+  .get svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+  .get.wait svg { animation: pulse 1s ease-in-out infinite alternate }
+  .badge .get select { position: absolute; inset: 0; width: 100%; margin: 0; padding: 0; appearance: none; field-sizing: fixed; opacity: 0 }
+  .get select option { color: initial }
   a { color: inherit; text-underline-offset: 2px }
   .note:has(a:hover) { opacity: 1 }
   button { grid-area: button; align-self: center; height: 28px; margin-left: 14px; padding: 0 12px; border: 0; border-radius: 14px; cursor: pointer;
     font: inherit; font-weight: 500; color: inherit; background: color-mix(in srgb, currentColor 10%, transparent) }
   button:hover { background: color-mix(in srgb, currentColor 20%, transparent) }
   /* Only for the keyboard; the key menu outlines the whole pill. */
-  button:focus-visible, a:focus-visible, .badge:has(select:focus-visible:not(.mouse)) { outline: 2px solid currentColor; outline-offset: 2px }
+  button:focus-visible, a:focus-visible, .badge:has(.words select:focus-visible:not(.mouse)) { outline: 2px solid currentColor; outline-offset: 2px }
   select { outline: none }
   /* Record, who sings, the star, and the jams you have. */
   .jam { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px; border-radius: 20px; white-space: nowrap; font-size: 12px; line-height: 16px; background: var(--tint) }
@@ -75,6 +83,7 @@ root.innerHTML = `
   .line select { flex: none; margin: 0 0 0 -4px } /* its text starts right under the title's */
   .line :is(.bpm, .note):empty { display: none }
   .line .note { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; order: 1 }
+  .line .badge > .get { width: 24px; height: 24px; margin: 0 0 0 -2px }
   .line .badge > button { order: 2; height: 24px; margin-left: 4px; font-size: 12px }
   .line .jam { position: absolute }
   /* No room there: the jams join the line. */
@@ -85,7 +94,7 @@ root.innerHTML = `
   .corner { position: fixed; left: 24px; bottom: 24px; z-index: 2019; animation: rise .2s ease-out }
   .corner > * { background: linear-gradient(var(--tint) 0 0) var(--page); box-shadow: 0 4px 16px rgb(0 0 0 / .25), 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent) }
   @keyframes rise { from { opacity: 0; transform: translateY(8px) } }
-  @media (prefers-reduced-motion: reduce) { .busy .dot, .rec i, .corner, .star svg { animation: none !important } }
+  @media (prefers-reduced-motion: reduce) { .busy .dot, .rec i, .corner, .star svg, .get svg { animation: none !important } .get.wait svg { opacity: .4 } }
 </style>
 <div class="spot corner"><div class="jam" role="group" aria-label="Jams">
   <span class="light"></span>
@@ -98,12 +107,13 @@ root.innerHTML = `
   <span class="dot"></span>
   <span class="words"><select aria-label="Key sent to AutoTune"></select><div class="note"></div></span>
   <span class="bpm"></span>
+  <span class="get"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11.5M7 10.5l5 5 5-5M4 16.5v1.5a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1.5"/></svg><select><option value="" hidden></option><option value="/make"></option><option value="again"></option><option value="/download"></option></select></span>
   <button class="next" title="Try the next likely key (Option+K)">Wrong key?</button>
   <button class="retry">Try again</button>
   <button class="live">Open Ableton</button>
 </div></div>`;
 const $ = (s) => root.querySelector(s);
-const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec"), dot = $(".dot"), live = $(".live"), star = $(".star"), mic = $(".mic"), browse = $(".browse"), jam = $(".jam");
+const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec"), dot = $(".dot"), live = $(".live"), star = $(".star"), mic = $(".mic"), browse = $(".browse"), jam = $(".jam"), get = $(".get"), menu = $(".get select");
 select.add(new Option("", "chromatic"));
 say(select.options[0], () => t("Chromatic"));
 for (const mode of ["minor", "major"]) NOTES.forEach((_, i) => select.add(new Option(keyName({ root: i, mode }), `${mode}:${i}`)));
@@ -259,6 +269,7 @@ function render(b) {
   live.hidden = b.status !== "offline" || b.opening;
   jam.hidden = ["offline", "error"].includes(b.status); // the jams come from the helper too
   retry.hidden = b.status !== "failed";
+  renderGet();
   // While recording, the button stays whatever happens: it's how you stop.
   rec.hidden = !(recording || inLive);
   dot.hidden = ready && inLive;
@@ -316,6 +327,46 @@ setInterval(async () => {
   if (b && b.status !== "offline") hearRecording(b);
 }, 2000);
 
+// The beat's Ableton project, or the beat alone: it goes on if you change beats meanwhile.
+const underWay = [];
+let opening = -Infinity; // when Live was opening the project: it closes the helper, then starts another one
+const DOING = ["making", "opening", "downloading"];
+function renderGet() {
+  const [, project, again, alone] = menu.options, words = { "/make": t("Making the project…"), "/download": t("Downloading the beat…") };
+  get.hidden = jam.hidden;
+  get.classList.toggle("wait", underWay.length > 0);
+  get.title = menu.ariaLabel = words[underWay.at(-1)] ?? t("Get this beat");
+  project.text = shown?.made ? t("Open the project") : t("Open in Ableton");
+  again.text = t("Make a new one");
+  again.hidden = !shown?.made;
+  alone.text = t("Download the beat");
+}
+async function fetchBeat(path, again) {
+  const id = beat?.id, send = (path, body) => chrome.runtime.sendMessage({ path, body: { id, ...body } }).catch(() => ({ status: "error" }));
+  const tell = (say) => { notice = { say, until: Date.now() + 10000 }; if (shown && !badge.hidden) render(shown); };
+  if (!id) return;
+  underWay.push(path);
+  renderGet();
+  let b = await send(path, { again }), told;
+  const now = () => (path === "/make" ? b.making : b.download) ?? {};
+  while (DOING.includes(now().state)) {
+    if (now().state !== "downloading") opening = Date.now();
+    if (now().problem && !told) { // it opens, but its beat isn't in your folder
+      told = now().problem;
+      tell(() => told);
+    }
+    await new Promise((done) => setTimeout(done, 700));
+    b = await send("/beat");
+  }
+  underWay.splice(underWay.indexOf(path), 1);
+  renderGet();
+  const { state, folder, problem = b.problem } = now(), during = !!recording;
+  if (problem ?? b.error) tell(() => problem ?? (b.error === "not found" ? t("Restart Ableton Live to finish updating jamkey.") : t("That didn't work. Details are in helper.log.")));
+  else if (state === "saved") tell(() => t("The beat is in {folder}", { folder }));
+  else if (state === "made") tell(() => (during ? t("Open it after the jam: the project is in {folder}", { folder }) : t("The project is in {folder}", { folder })));
+  play(); // the menu may have changed, or Live be opening the set
+}
+
 async function ask(path, extra = {}) {
   const id = beat?.id;
   if (!id || !on) return;
@@ -323,6 +374,7 @@ async function ask(path, extra = {}) {
   let b;
   try { b = await chrome.runtime.sendMessage({ path, body: { id, ...extra } }); } catch { b = { status: "error" }; }
   if (beat?.id !== id || !b || !on) return; // moved on to another beat, or turned off
+  if (b.status === "offline" && Date.now() - opening < 90000) b.opening = true;
   shown = b;
   hearRecording(b);
   render(b);
@@ -367,18 +419,25 @@ select.addEventListener("change", () => {
   select.value = value(shown?.key);
   play(true, true);
 });
-// After a click, give the keyboard back to YouTube: Space should pause the beat, not reopen this menu.
-select.addEventListener("mousedown", () => {
-  select.classList.add("mouse");
-  let opened = false;
-  const watch = () => {
-    if (select.matches(":open")) opened = true;
-    else if (opened) return select.blur();
-    if (select.classList.contains("mouse")) requestAnimationFrame(watch);
-  };
-  requestAnimationFrame(watch);
+menu.addEventListener("change", () => {
+  const wanted = menu.value;
+  menu.value = "";
+  fetchBeat(wanted === "again" ? "/make" : wanted, wanted === "again");
 });
-select.addEventListener("blur", () => select.classList.remove("mouse"));
+// After a click, give the keyboard back to YouTube: Space should pause the beat, not reopen this menu.
+for (const list of [select, menu]) {
+  list.addEventListener("mousedown", () => {
+    list.classList.add("mouse");
+    let opened = false;
+    const watch = () => {
+      if (list.matches(":open")) opened = true;
+      else if (opened) return list.blur();
+      if (list.classList.contains("mouse")) requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+  });
+  list.addEventListener("blur", () => list.classList.remove("mouse"));
+}
 spot.addEventListener("mousedown", (e) => e.target.closest("button, a") && e.preventDefault());
 next.addEventListener("click", tryNext);
 retry.addEventListener("click", () => play(true));

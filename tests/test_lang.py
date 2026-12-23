@@ -118,6 +118,7 @@ def test_live():
     plan = {"set": "x.als", "size": 3, "title": "Dark", "key": {"root": 5, "mode": "minor"}, "bpm": 90, "beat": "b.wav", "beatSeconds": 60, "clips": [{"file": "a.wav", "singer": "LH", "take": n, "at": 0} for n in (1, 2)], "lang": "fr"}
     def fill(language, mac="en"): (folder / "jamkey.json").write_text(json.dumps({**plan, "lang": language})); live.mac_language = lambda: mac; shown.clear(); list(s._fill()); return shown
     assert fill("fr") == ["jamkey ajoute la prod et les voix…", "jamkey\u00a0: Fa mineur sur 1 voix", "jamkey\u00a0: Dark, 3 clips. Enregistre le set pour le garder."] and [t.name for t in voice.lanes] == ["Prise 1", "Prise 2"], shown
+    jam, plan["clips"] = plan["clips"], []; assert fill("fr")[::2] == ["jamkey ajoute la prod…", "jamkey\u00a0: Dark. Enregistre le set pour le garder."], shown; plan["clips"] = jam  # a beat alone
     assert fill("en", "fr")[0].startswith("jamkey is") and fill(None, "fr")[0].startswith("jamkey ajoute") and voice.made[-1].name == "Prise 2"
 
 def test_translate():

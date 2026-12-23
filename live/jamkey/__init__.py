@@ -1,6 +1,6 @@
 """jamkey control script for Ableton Live: sets Key and Scale on every AutoTune in the set, and the tempo.
 
-It also arms the singer's track, and fills the projects that jamkey makes from a jam.
+It also arms the singer's track, and fills the projects that jamkey makes from a jam or a beat.
 """
 import json
 import os
@@ -26,6 +26,8 @@ FRENCH = {
     "{note} Major": "{note} majeur",
     "{note} Minor": "{note} mineur",
     "jamkey is adding the beat and the voices...": "jamkey ajoute la prod et les voix…",
+    "jamkey is adding the beat...": "jamkey ajoute la prod…",
+    "jamkey: {title}. Save the set to keep it.": "jamkey : {title}. Enregistre le set pour le garder.",
     "jamkey: {title}, {count} clips. Save the set to keep it.": "jamkey : {title}, {count} clips. Enregistre le set pour le garder.",
     "jamkey couldn't finish this project. The audio is in its Samples folder.": "jamkey n'a pas pu finir ce projet. L'audio est dans son dossier Samples.",
     "Take {number}": "Prise {number}",
@@ -173,7 +175,7 @@ class jamkey(ControlSurface):
         if os.path.basename(song.file_path) != plan["set"] or os.path.getsize(song.file_path) != plan["size"] or any(t.arrangement_clips for t in song.tracks if t.has_audio_input):
             return  # saved since: it's the user's now
         language = self._project_language()
-        self.show_message(say(language, "jamkey is adding the beat and the voices..."))
+        self.show_message(say(language, "jamkey is adding the beat and the voices..." if plan["clips"] else "jamkey is adding the beat..."))
         song.tempo = tempo = float(plan["bpm"] or 120)
         for _ in range(50):  # plug-ins may still be loading
             key = plan["key"]
@@ -217,7 +219,8 @@ class jamkey(ControlSurface):
         view = Live.Application.get_application().view
         view.show_view("Arranger")
         view.focus_view("Arranger")
-        self.show_message(say(language, "jamkey: {title}, {count} clips. Save the set to keep it.", title=plan["title"], count=len(plan["clips"]) + 1))
+        self.show_message(say(language, "jamkey: {title}, {count} clips. Save the set to keep it." if plan["clips"] else "jamkey: {title}. Save the set to keep it.",
+                              title=plan["title"], count=len(plan["clips"]) + 1))
         self.log_message("jamkey filled %s" % song.file_path)
 
     def _set_key(self, root, mode, language=None):
