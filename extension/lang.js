@@ -12,7 +12,7 @@ const FRENCH = {
   "Open in the Finder": "Ouvrir dans le Finder",
   "Open Ableton": "Ouvrir Ableton",
   "Restart Ableton Live to finish updating jamkey.": "Redémarre Ableton Live pour finir la mise à jour de jamkey.",
-  "Saved in {folder}": "Sauvé dans {folder}",
+  "Saved in {folder}": "Enregistré dans {folder}",
   // The toolbar icon
   "jamkey is on": "jamkey est activé",
   "jamkey is off": "jamkey est désactivé",
@@ -157,8 +157,10 @@ const CHROME = chrome.i18n.getUILanguage().startsWith("fr") ? "fr" : "en";
 const language = async () => (await chrome.storage.local.get({ lang: CHROME })).lang;
 let lang = CHROME;
 
+// A value called {note} is a key's: G# is Sol# in French, Bb is Sib.
+const NOTE_NAMES = { C: "Do", D: "Ré", E: "Mi", F: "Fa", G: "Sol", A: "La", B: "Si" };
 const french = (words) => words.replace(/ (?=[?!:;»])|(?<=«) /g, "\u00a0");
-const t = (words, values = {}, to = lang) => (to === "fr" ? french(FRENCH[words] ?? words) : words).replace(/\{(\w+)\}/g, (_, name) => values[name]);
+const t = (words, values = {}, to = lang) => (to === "fr" ? french(FRENCH[words] ?? words) : words).replace(/\{(\w+)\}/g, (_, name) => (to === "fr" && name === "note" ? values.note.replace(/^[A-G]/, (letter) => NOTE_NAMES[letter]) : values[name]));
 // "1 beat", "2 beats". French says "0 prod".
 const count = (n, one, many) => t(new Intl.PluralRules(lang).select(n) === "one" ? one : many, { n });
 const listed = (names) => new Intl.ListFormat(lang === "fr" ? "fr" : "en-GB").format(names);

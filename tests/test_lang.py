@@ -6,12 +6,14 @@ import lang
 
 def values(text): return sorted(re.findall(r"\{(\w+)\}", text))
 
+SHORTER = {"Plug in the {device} to record"}  # in French, just "la carte son"
+
 def check(texts, french, where):
     """Nothing missing, nothing left over, the same values, and French typography."""
     assert not (missing := set(texts) - set(french)), f"{where}: no French for {missing}"
     assert not (unused := set(french) - set(texts)), f"{where}: not said anywhere: {unused}"
     for en, fr in french.items():
-        assert fr.strip() and values(en) == values(fr), (where, en, fr)
+        assert fr.strip() and (values(en) == values(fr) or en in SHORTER), (where, en, fr)
         assert not re.search(r"\w[?!;»]|\w:(?!\w)|«\w|\.\.\.|\"|\u00a0|\u202f|\s\s", fr), (where, "typography", fr)
 
 def constants(node):
@@ -112,22 +114,32 @@ def test_live():
     folder = pathlib.Path(tempfile.mkdtemp()); (folder / "x.als").write_bytes(b"set"); voice = Track("LH", True)
     song = Thing(tracks=[Track("Beat", False), voice], return_tracks=[], file_path=str(folder / "x.als")); s = live.jamkey.__new__(live.jamkey); Surface.__init__(s, song)
     s._set_key(8, "minor", "fr"); assert [p.str_for_value(p.value) for p in voice.devices[0].parameters] == ["G#", "Minor"] and (song.root_note, song.scale_name) == (8, "Minor")  # Live's own values don't change
-    s._set_key(None, "chromatic", "fr"); s._set_key(8, "major"); assert shown == ["jamkey\u00a0: G# mineur sur 1 voix", "jamkey\u00a0: Chromatique sur 1 voix", "jamkey: G# Major on 1 voice"], shown
+    s._set_key(None, "chromatic", "fr"); s._set_key(8, "major"); assert shown == ["jamkey\u00a0: Sol# mineur sur 1 voix", "jamkey\u00a0: Chromatique sur 1 voix", "jamkey: G# Major on 1 voice"], shown
     plan = {"set": "x.als", "size": 3, "title": "Dark", "key": {"root": 5, "mode": "minor"}, "bpm": 90, "beat": "b.wav", "beatSeconds": 60, "clips": [{"file": "a.wav", "singer": "LH", "take": n, "at": 0} for n in (1, 2)], "lang": "fr"}
     def fill(language, mac="en"): (folder / "jamkey.json").write_text(json.dumps({**plan, "lang": language})); live.mac_language = lambda: mac; shown.clear(); list(s._fill()); return shown
-    assert fill("fr") == ["jamkey ajoute la prod et les voix…", "jamkey\u00a0: F mineur sur 1 voix", "jamkey\u00a0: Dark, 3 clips. Enregistre le set pour le garder."] and [t.name for t in voice.lanes] == ["Prise 1", "Prise 2"], shown
+    assert fill("fr") == ["jamkey ajoute la prod et les voix…", "jamkey\u00a0: Fa mineur sur 1 voix", "jamkey\u00a0: Dark, 3 clips. Enregistre le set pour le garder."] and [t.name for t in voice.lanes] == ["Prise 1", "Prise 2"], shown
     assert fill("en", "fr")[0].startswith("jamkey is") and fill(None, "fr")[0].startswith("jamkey ajoute") and voice.made[-1].name == "Prise 2"
 
 def test_translate():
     a = {"problem": lang.say("Can't write in {folder}", folder="~/{x}"), "n": 1, "list": [lang.say("Key: {key}", key=lang.say("{note} Minor", note="G#")), "Choose", None]}
     assert a["problem"] == "Can't write in ~/{x}" and lang.translate(a, "en") is a
-    assert lang.translate(a, "fr") == {"problem": "Impossible d'écrire dans ~/{x}", "n": 1, "list": ["Tonalité\u00a0: G# mineur", "Choose", None]}  # only what jamkey says
-    assert lang.translate(lang.recognize("Plug in the Scarlett to record"), "fr") == "Branche la Scarlett pour enregistrer" and lang.recognize("?") == "?"
+    assert lang.translate(a, "fr") == {"problem": "Impossible d'écrire dans ~/{x}", "n": 1, "list": ["Tonalité\u00a0: Sol# mineur", "Choose", None]}  # only what jamkey says
+    assert lang.translate(lang.recognize("Plug in the Scarlett to record"), "fr") == "Branche la carte son pour enregistrer" and lang.recognize("?") == "?"
     assert [lang.wanted(x) for x in ({}, {"lang": "fr"}, {"lang": "en"}, {"lang": "de"}, {"lang": ["fr"]}, [])] == ["en", "fr", "en", "en", "en", "en"]
+
+def test_notes():
+    """C, D# and Bb are Do, Ré# and Sib in French, the same way in the three places that say them."""
+    import keyparse, shutil, subprocess
+    want = {"C": "Do", "C#": "Do#", "D#": "Ré#", "E": "Mi", "F": "Fa", "Gb": "Solb", "A": "La", "Bb": "Sib", "B": "Si"}
+    assert {n: lang.translate(keyparse.name({"root": 0, "mode": "minor", "note": n}), "fr") for n in want} == {n: f"{fr} mineur" for n, fr in want.items()}
+    if not shutil.which("node"): return print("skipped in Chrome's part: no node")
+    code = "const chrome = { i18n: { getUILanguage: () => 'fr' }, storage: { local: { get: async () => ({ lang: 'fr' }) }, onChanged: { addListener() {} } } };" + "".join((ROOT / "extension" / f).read_text() for f in ("lang.js", "shared.js"))
+    code += f"; console.log(JSON.stringify({json.dumps(list(want))}.map((note) => [keyName({{ root: 0, mode: 'major', note }}), keyName({{ root: 0, mode: 'major', note }}, 'en')])))"
+    assert json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout) == [[f"{fr} majeur", f"{n} Major"] for n, fr in want.items()]
 
 def test_two_readers():
     r = Rig(48710, JAMKEY_FAKE_MISSING="1").helper(); both = lambda path, **b: [r.post(path, **b, lang=x) for x in ("fr", "en")] + [r.post(path, **b)]
-    assert [s["recordProblem"] for s in (r.post("/record", on=True, lang="fr"), *both("/status"))] == ["Branche la Scarlett pour enregistrer", "Branche la Scarlett pour enregistrer", *["Plug in the Scarlett to record"] * 2]  # said by another process
+    assert [s["recordProblem"] for s in (r.post("/record", on=True, lang="fr"), *both("/status"))] == ["Branche la carte son pour enregistrer", "Branche la carte son pour enregistrer", *["Plug in the Scarlett to record"] * 2]  # said by another process
     assert [s["problem"] for s in both("/wave", jam="x", id=A)] == ["Cette jam n'est plus là", *["This jam isn't there any more"] * 2]
     r.p.terminate(); r = Rig(48720); (r.tmp / "jams").rmdir(); (r.tmp / "jams").write_text(""); r.helper(); r.post("/record", on=True, lang="en")
     assert [s["recordProblem"] for s in both("/settings")][:2] == [f"Impossible d'écrire dans {r.tmp}/jams", f"Couldn't write in {r.tmp}/jams"]
