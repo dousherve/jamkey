@@ -34,6 +34,10 @@ def test_beats():
     assert k.looks_like_beat("[FREE] Trap Type Beat - Rolex") and k.looks_like_beat("Maes x Zz - MAUVE | Instru Rap")
     assert not k.looks_like_beat("How to cook pasta", "Email: a@b.c") and not k.looks_like_beat("I Am Legend trailer")
 
+def test_same_beats_in_chrome():
+    js = (pathlib.Path(__file__).parent.parent / "extension/content.js").read_text()
+    assert f"const BEAT = /{k._BEAT.pattern.removeprefix('(?i)')}/i;" in js
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):

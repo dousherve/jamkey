@@ -63,6 +63,7 @@ With your set open in Live, play a type beat on YouTube. A badge appears next to
 ## Use
 
 - **Turn it on or off:** click the jamkey icon in Chrome's toolbar and use the switch, or press Option+Shift+K. A green icon is on, grey is off. When it's off, the badge is hidden and AutoTune keeps its current key. You can change the shortcut in `chrome://extensions/shortcuts`.
+- **Open Live:** when it's closed, click **Open Ableton** on the badge of a beat, or **Open** in the jamkey sheet. The key is set as soon as your set has loaded.
 - **Settings:** in the same sheet, under the switch. See below.
 - **Where the badge is:** next to YouTube's like button. If that row is too narrow or off screen, the badge moves to the bottom left corner.
 - **Change beat:** just open another one. The key follows the beat playing in the tab you're looking at.
@@ -121,13 +122,13 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 |---|---|
 | jamkey isn't in the Control Surface menu | Restart Live. If your User Library isn't in `~/Music/Ableton/User Library`, copy `live/jamkey` into its `Remote Scripts` folder, and again after each update. |
 | No badge on YouTube | If the video wasn't detected as a beat, click the jamkey icon, then **Use it**. Otherwise, check that the toolbar icon is green, then reload the page. Check that jamkey is turned on in `chrome://extensions`. |
-| "open Ableton to sync the key" | Open Live and check step 2. If both are fine, look at `helper.log` (below). |
+| "jamkey needs Ableton" | Click **Open Ableton**. If Live is already open, check step 2 of the install. If that's fine, look at `helper.log` (below). |
 | "Ableton isn't answering" | Live is probably still loading the set, or showing a dialog. The badge keeps trying. |
 | "No AutoTune with Key and Scale in this set" | Do step 3 for each AutoTune. |
 | "reload this page" | The extension was updated or reloaded. Reload the YouTube tab. |
 | "Plug in the Scarlett to record" | Connect it, then click the red dot again. |
 | "The mic is silent" | macOS is blocking the mic. Allow Ableton Live in System Settings > Privacy & Security > Microphone, then restart Live. |
-| "Open Ableton Live to change the other settings" | Do that, then click the icon again. |
+| "It couldn't be opened from here" | Run `./install.sh` again. Live must be in the Applications folder, or have run jamkey once. |
 | "Restart Ableton Live to finish updating jamkey" | Quit Live and open it again: it's still running the previous version. |
 | "Can't write in…" | Choose another folder, or connect the disk it's on. If macOS asks to let Live use the folder, allow it. |
 | `heard.wav` is silent | Choose the Scarlett as the Mac's sound output. In Focusrite Control 2, check that Loopback is in its default mode, Audio Capture. |
@@ -143,12 +144,13 @@ Logs: `~/Library/Application Support/jamkey/helper.log`, and Live's own log in `
 
 ```sh
 rm -rf ~/Library/"Application Support"/jamkey ~/Music/Ableton/"User Library"/"Remote Scripts"/jamkey
+rm ~/Library/"Application Support"/Google/Chrome/NativeMessagingHosts/com.jamkey.live.json
 ```
 
 ## How it works
 
 - `extension/`: the Chrome badge, and the settings sheet (`popup.html`). Reads the title and description, shows the key, lets you correct it.
-- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatfiles.py` keeps and deletes downloaded beats, and `jambeats.py` saves the beats of a jam. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log.
+- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatfiles.py` keeps and deletes downloaded beats, and `jambeats.py` saves the beats of a jam. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log.
 - `live/jamkey/`: the Ableton control script. Starts and stops the helper, and sets Live's tempo and the Key and Scale of every AutoTune that shows them in its panel (UDP 47811).
 
 Remembered keys are in `~/Library/Application Support/jamkey/beats.json`, and settings in `settings.json` beside it.

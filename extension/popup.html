@@ -41,6 +41,8 @@
   time { font-weight: 500; font-variant-numeric: tabular-nums }
   #recording button { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px 0 12px; background: #e0002d; color: #fff; font-weight: 600 }
   #recording button:enabled:hover { background: #c00026 }
+  #live button { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px 0 12px; background: var(--green); color: #0c1a16; font-weight: 600 }
+  #live button:enabled:hover { background: color-mix(in srgb, var(--green), currentColor 12%) }
   svg { width: 10px; height: 10px; fill: currentColor }
   .title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
   #message { margin-top: 16px; padding: 10px 12px; border-radius: 12px; background: var(--card); color: var(--text) }
@@ -57,6 +59,9 @@
 </div>
 <div class="card now" id="video" hidden>
   <div class="row"><div>Not detected as a beat<div class="sub title"></div></div><button>Use it</button></div>
+</div>
+<div class="card now" id="live" hidden>
+  <div class="row"><div><span id="liveTitle"></span><div class="sub" id="liveNote" role="status"></div></div><button><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5.6v8.8L9.6 5z"/></svg>Open</button></div>
 </div>
 <p id="message" role="status" hidden></p>
 <main hidden>

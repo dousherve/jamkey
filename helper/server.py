@@ -310,8 +310,16 @@ def leave_all():
     os._exit(0)
 
 
+def note_live():
+    """Remember which Live runs us, for open_live.sh."""
+    out = subprocess.run(["/bin/ps", "-o", "comm=", "-p", str(os.getppid())], capture_output=True, text=True).stdout.strip()
+    if out.endswith(".app/Contents/MacOS/Live"):
+        (HERE.parent / "live-app").write_text(out.removesuffix("/Contents/MacOS/Live"))
+
+
 def main():
     load_cache()
+    note_live()
     signal.signal(signal.SIGTERM, lambda *_: leave_all())
     threading.Thread(target=quit_with_parent, daemon=True).start()
     for _ in range(20):  # the previous helper may still be closing

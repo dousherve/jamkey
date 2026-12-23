@@ -10,18 +10,32 @@ const ask = async (path, body = {}) => {
       body: JSON.stringify(body),
     });
     answer = await r.json();
+    chrome.storage.session.remove("live");
   } catch {
-    answer = { status: "offline" };
+    const { live } = await chrome.storage.session.get("live");
+    answer = { status: "offline", opening: !!live && !live.failed && Date.now() - live.at < 90000 };
   }
   showRecording(!!answer.recording);
   return answer;
 };
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (msg.path === "/folder" && sender.origin === location.origin) return void chooseFolder(msg.body);
+  if (msg.path === "/live") {
+    openLive().then(() => ask("/status")).then(respond);
+    return true;
+  }
   if (!PATHS.has(msg.path)) return;
   ask(msg.path, msg.body).then(respond);
   return true;
 });
+
+// Ableton is closed, and the helper with it: Chrome starts a small script that opens it (open_live.sh).
+const openLive = async () => {
+  const live = { at: Date.now() };
+  await chrome.storage.session.set({ live });
+  const answer = await chrome.runtime.sendNativeMessage("com.jamkey.live", {}).catch(() => ({}));
+  await chrome.storage.session.set({ live: { ...live, running: !!answer.running, failed: !answer.opened } });
+};
 
 // The Mac's folder dialog closes the settings sheet: bring it back afterwards, with the answer.
 const chooseFolder = async (body) => {

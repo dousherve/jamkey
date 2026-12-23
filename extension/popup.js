@@ -17,8 +17,10 @@ async function ask(path, body = {}) {
 function show(answer) {
   const known = !!answer && "remembered" in answer;
   $("main").hidden = !known;
-  $("#message").hidden = known;
-  $("#message").textContent = answer ? "Restart Ableton Live to finish updating jamkey." : "Open Ableton Live to change the other settings.";
+  $("#message").hidden = known || !answer;
+  $("#message").textContent = "Restart Ableton Live to finish updating jamkey.";
+  offline = !answer;
+  showLive();
   recording = answer?.recording ?? null;
   tick();
   if (known) {
@@ -44,6 +46,27 @@ function tick() {
   if (recording) $("time").textContent = clock(Math.max(0, Date.now() - recording) / 1000);
 }
 setInterval(tick, 500);
+
+// Ableton is closed, or on its way.
+let offline = false;
+async function showLive() {
+  const { live } = await chrome.storage.session.get("live");
+  const opening = !!live && !live.failed && Date.now() - live.at < 90000;
+  $("#live").hidden = !offline;
+  $("#live button").hidden = opening;
+  $("#liveTitle").textContent = opening ? "Opening Ableton…" : "jamkey needs Ableton";
+  $("#liveNote").textContent =
+    opening ? "The settings show up here when it's ready." :
+    live?.failed ? "It couldn't be opened from here. Open it yourself, or run install.sh again." :
+    live?.running ? "It's open, but jamkey isn't on in it. In Live, check Settings > Tempo & MIDI." :
+    "Open it to sync keys and change the settings.";
+}
+$("#live button").addEventListener("click", async () => {
+  $("#live button").hidden = true;
+  await chrome.runtime.sendMessage({ path: "/live" });
+  ask("/settings");
+});
+setInterval(() => offline && ask("/settings"), 2000);
 
 async function paint() {
   on.checked = (await chrome.storage.local.get({ on: true })).on;

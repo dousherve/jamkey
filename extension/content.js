@@ -1,6 +1,9 @@
 const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const SOURCE = { description: "from the description", audio: "heard in the audio", you: "picked by you" };
 
+// The helper decides what's a beat (keyparse.py). While Ableton is closed, the title has to do.
+const BEAT = /\btype\s*beat|\binstru(?:mental)?s?\b|\b(?:free|rap|trap|drill)\s+beat|\briddim\b|\bbeat\s+(?:instrumental|rap)|\bprod(?:\.|\s+by)/i;
+
 let beat = null; // what page.js read: { id, title, description }
 let shown = null; // the helper's last answer
 let timer = 0;
@@ -59,10 +62,11 @@ root.innerHTML = `
   <span class="bpm"></span>
   <button class="next" title="Try the next likely key (Option+K)">Wrong key?</button>
   <button class="retry">Try again</button>
+  <button class="live">Open Ableton</button>
   <button class="rec"><i></i><span></span></button>
 </div></div>`;
 const $ = (s) => root.querySelector(s);
-const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec");
+const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec"), live = $(".live");
 select.add(new Option("Chromatic", "chromatic"));
 for (const mode of ["minor", "major"]) NOTES.forEach((n, i) => select.add(new Option(`${n} ${mode === "minor" ? "Minor" : "Major"}`, `${mode}:${i}`)));
 select.append(document.createElement("hr"), new Option("Forget and find again", "again"));
@@ -85,7 +89,7 @@ function place() {
   const from = row?.querySelector("#owner"), to = row?.querySelector("#top-level-buttons-computed");
   const box = row?.getBoundingClientRect(), left = from?.getBoundingClientRect().right, right = to?.getBoundingClientRect().left;
   const seen = right > left && box.top > 40 && box.bottom <= innerHeight && !document.fullscreenElement;
-  const now = [seen, right - left, right - box?.left, to?.getBoundingClientRect().top - box?.top, badge.className, bpm.textContent, note.textContent, select.value, next.hidden, retry.hidden, rec.hidden, rec.textContent.length].join();
+  const now = [seen, right - left, right - box?.left, to?.getBoundingClientRect().top - box?.top, badge.className, bpm.textContent, note.textContent, select.value, next.hidden, retry.hidden, live.hidden, rec.hidden, rec.textContent.length].join();
   if (now === placed && host.isConnected) return;
   placed = now;
   if (seen) {
@@ -96,7 +100,7 @@ function place() {
       return badge.offsetWidth <= right - left - 24;
     };
     // Tight: keep only the key and the button, the tooltip has the rest. Without a key, the note is the message.
-    if (fits(false) || (!select.hidden && Date.now() > notice.until && fits(true))) {
+    if (fits(false) || ((!select.hidden || !live.hidden) && Date.now() > notice.until && fits(true))) {
       host.style.margin = 0;
       const at = host.getBoundingClientRect(), like = to.getBoundingClientRect();
       host.style.margin = `${like.top + like.height / 2 - 20 - at.top}px 0 0 ${right - 8 - badge.offsetWidth - at.left}px`;
@@ -160,22 +164,23 @@ setInterval(tellPosition, 5000);
 
 function render(b) {
   shown = b;
-  if (b.status === "notbeat") return void (badge.hidden = true); // the settings sheet can still use it
-  const ready = b.status === "ready", busy = b.status === "listening", inLive = b.voices > 0;
+  if (b.status === "notbeat" || (b.status === "offline" && !BEAT.test(beat?.title))) return void (badge.hidden = true); // the settings sheet can still use it
+  const ready = b.status === "ready", busy = b.status === "listening" || !!b.opening, inLive = b.voices > 0;
   badge.hidden = false;
   badge.classList.toggle("busy", busy);
-  badge.style.setProperty("--dot", !b.voices ? "#7b818c" : ready ? "#35d0a5" : "#f0b43c");
+  badge.style.setProperty("--dot", !b.voices && !b.opening ? "#7b818c" : ready ? "#35d0a5" : "#f0b43c");
   select.hidden = !["ready", "listening", "failed"].includes(b.status);
   select.value = value(b.key);
   select.options[select.length - 1].disabled = !ready;
   bpm.textContent = b.bpm ? `${b.bpmGuess ? "~" : ""}${b.bpm} BPM` : "";
   next.hidden = !ready || !(b.options?.length > 1);
+  live.hidden = b.status !== "offline" || b.opening;
   retry.hidden = b.status !== "failed";
   rec.hidden = ["offline", "error"].includes(b.status);
   renderRecording();
   note.textContent =
     Date.now() < notice.until ? notice.text :
-    b.status === "offline" ? "jamkey: open Ableton to sync the key" :
+    b.status === "offline" ? b.opening ? "Opening Ableton…" : "jamkey needs Ableton" :
     b.status === "error" ? "jamkey: reload this page" :
     b.voices === null || b.voices === undefined ? "Ableton isn't answering" :
     !inLive ? "No AutoTune with Key and Scale in this set" :
@@ -247,6 +252,11 @@ select.addEventListener("blur", () => select.classList.remove("mouse"));
 badge.addEventListener("mousedown", (e) => e.target.closest("button") && e.preventDefault());
 next.addEventListener("click", tryNext);
 retry.addEventListener("click", () => play(true));
+live.addEventListener("click", async () => {
+  render({ ...shown, opening: true });
+  await chrome.runtime.sendMessage({ path: "/live" }).catch(() => {});
+  play(); // and again until it answers
+});
 rec.addEventListener("click", async () => {
   if (rec.disabled) return;
   rec.disabled = true;
