@@ -116,13 +116,13 @@ Several phones can use it at the same time: each one scans the code, which stays
 - **Mic:** only a tap on a name turns it on. Opening the page or recording never does.
 - **Search beats:** type an artist, a mood or a style; jamkey adds "type beat". Tap a beat to play it now, or **Play next** to line it up: it starts when this one ends, or when you tap **Next beat**. Before you type, you see the beats you played last.
 - **Up next:** what YouTube plays next, or the beat you lined up. The cross goes back to YouTube's.
-- **Download the beat, or make its Ableton project:** tap the beat's picture, then choose. Both happen on the Mac: nothing is saved on the phone. The project opens in Live, in place of the set that's open, so Live may ask on the Mac whether to save it. While a jam is recording, the project is made but not opened: tap **Open the project** after the recording.
+- **Make the beat's Ableton project, or download the beat:** tap the beat's picture, then choose. Both happen on the Mac: nothing is saved on the phone. The project has the beat's name, unless you type another one first. It opens in Live, in place of the set that's open, so Live may ask on the Mac whether to save it. While a jam is recording, the project is made but not opened: tap **Open the project** after the recording.
 - **YouTube must be open** in Chrome on the Mac. The page plays beats in that tab.
 - **The screen stays on** after your first tap, as long as the page is open.
 - **On its side:** turn the phone: the mics and Record go on the left, the beat on the right.
 - **English or French:** the page follows the phone's language. To change it, tap the jamkey logo. Each phone keeps its own.
 
-What it means for safety: the phone can do what's on the page and nothing else. It can make the Mac download the beat that's playing, and make and open its Ableton project, but it can't read, choose or delete your files, and it can't reach your recordings or settings. Without the code, nobody can use it. But the connection isn't encrypted: others on the same Wi-Fi could see which beat you're playing and what you tap, and someone able to tamper with the network could do more. Use it at home, and turn it off elsewhere.
+What it means for safety: the phone can do what's on the page and nothing else. It can make the Mac download the beat that's playing, and make, name and open its Ableton project, but it can't read, choose or delete your files, and it can't reach your recordings or settings. Without the code, nobody can use it. But the connection isn't encrypted: others on the same Wi-Fi could see which beat you're playing and what you tap, and someone able to tamper with the network could do more. Use it at home, and turn it off elsewhere.
 
 ## Settings
 

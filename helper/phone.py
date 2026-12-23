@@ -288,13 +288,12 @@ def beat_id(video):
 
 
 def typed(name):
-    """A project's name, typed on a phone. It becomes a file's, so nothing in it may lead to another folder, or hide what it says."""
-    if name is None:
-        return None
-    if not isinstance(name, str) or len(name) > 100:
-        raise ValueError("bad name")
-    name.encode()  # half a character isn't text: a ValueError too
-    return re.sub(r"[/\\:\s\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]+", " ", name).strip(" .") or None
+    """A project's name, typed on a phone. The helper takes out what a folder's name can't have."""
+    if name is not None:
+        if not isinstance(name, str) or len(name) > 200:
+            raise ValueError("bad name")
+        name.encode()  # half a character isn't text: a ValueError too
+    return name
 
 
 def level(volume):

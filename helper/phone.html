@@ -137,14 +137,14 @@
   #notes { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); gap: 8px }
   #languages .row { margin: 0 }
   #files button { display: flex; align-items: center; gap: 14px; width: 100%; height: 88px; padding: 0 16px; border-radius: 20px; text-align: left }
-  #files > div { margin-top: 10px; border-radius: 20px; background: var(--card) }
+  .named { margin-bottom: 10px; border-radius: 20px; background: var(--card) }
   /* The project's name: a field until there's a project, then just its name */
   #files label { display: block; margin: 0 8px; padding: 8px 12px 6px; border: solid transparent; border-width: 8px 0 0; border-radius: 20px 20px 12px 12px; background: var(--page) padding-box }
   #files label span { display: block; color: var(--soft); font-size: 13px; line-height: 16px }
   #files input { display: block; width: 100%; height: 24px; background: none; outline: none; font-size: 17px; font-weight: 600; text-overflow: ellipsis; user-select: text; -webkit-user-select: text }
   #files input::placeholder { color: var(--soft); opacity: 1 }
   #files label:focus-within { box-shadow: inset 0 0 0 2px var(--green) }
-  #files label:has(:read-only) { background: none }
+  #files label:has(input:read-only) { background: none }
   #files button:disabled { opacity: 1 }
   #files span { flex: 1; min-width: 0 }
   #files b { display: block; font-size: 18px; line-height: 24px }
@@ -206,6 +206,7 @@
     #search { min-height: 0; max-width: 720px }
     dialog { max-width: 680px; padding-top: 14px }
     dialog button { height: 46px }
+    #files button { height: 76px } /* the sheet fits on the smallest iPhone */
     dialog h2, dialog .row { margin-bottom: 8px }
     #notes { grid-template-columns: repeat(6, 1fr) }
     #chromatic { height: 44px }
@@ -255,9 +256,9 @@
   <button id="chromatic" data-t>Chromatic</button>
 </dialog>
 <dialog id="files" aria-label="On the Mac"><div class="edge"></div><h2 data-t>On the Mac</h2>
-  <button data-get="download"><svg class="thin" viewBox="0 0 24 24"><path/></svg><span><b></b><small></small></span></button>
-  <div><label><span data-t>Project name</span><input id="called" type="text" enterkeyhint="go" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="100"></label>
+  <div class="named"><label><span data-t>Project name</span><input id="called" type="text" enterkeyhint="go" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="100"></label>
     <button data-get="project"><svg class="thin" viewBox="0 0 24 24"><path/></svg><span><b></b><small></small></span></button></div>
+  <button data-get="download"><svg class="thin" viewBox="0 0 24 24"><path/></svg><span><b></b><small></small></span></button>
 </dialog>
 <dialog id="languages" aria-label="Language"><div class="edge"></div><h2 data-t>Language</h2>
   <div class="row"><button data-lang="en" lang="en">English</button><button data-lang="fr" lang="fr">Français</button></div>
@@ -563,7 +564,7 @@ function render() {
 let whole = false;
 try { whole = !!localStorage.getItem("whole"); } catch {}
 function measure() {
-  const app = !!navigator.standalone, upright = innerWidth < innerHeight, root = document.documentElement;
+  const app = !!navigator.standalone, root = document.documentElement, upright = root.clientWidth < root.clientHeight; // not innerHeight: the keyboard changes it
   if (app && upright && whole !== $("#clock").offsetHeight > 0) {
     whole = !whole;
     try { localStorage.setItem("whole", whole ? "yes" : ""); } catch {}
@@ -808,6 +809,7 @@ function showFiles() {
     if (called.value !== text) called.value = text;
   }
 }
+called.addEventListener("focus", () => setTimeout(() => !called.readOnly && called.setSelectionRange(0, 999))); // typing replaces it. The iPhone puts its own cursor first.
 called.addEventListener("input", () => { typed = called.value; });
 called.addEventListener("keydown", (e) => e.key === "Enter" && !e.isComposing && $("[data-get=project]").click());
 $("#get").addEventListener("click", () => {
@@ -819,10 +821,10 @@ $("#get").addEventListener("click", () => {
 });
 for (const button of $$("#files button")) button.addEventListener("click", async () => {
   if (button.waiting) return;
-  const what = asked = button.dataset.get, name = called.value;
+  const what = asked = button.dataset.get;
   called.blur();
   render();
-  const answer = await tap(button, `/${what}`, { id: wish, ...(what === "project" && { name }) });
+  const answer = await tap(button, `/${what}`, { id: wish, ...(what === "project" && { name: typed }) });
   asked = "";
   if (!answer || answer.problem) files.close(); // the page says why
   render();
