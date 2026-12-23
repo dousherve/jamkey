@@ -98,7 +98,7 @@ def test_in_the_background():
     assert wait(lambda: (g := get()) and g["new"]["lyricsState"] is None and g)["old"]["lyricsState"] == "writing"  # the latest first
     g = wait(lambda: (g := get()) and all(j["lyricsState"] is None for j in g.values()) and g); assert [x["text"] for x in g["new"]["beats"][0]["lyrics"]] == [text(10)] and "turns" not in g["new"], g
     r.post("/settings", lyrics=None); assert all(not j["beats"][0]["lyrics"] and j["lyricsState"] is None for j in get().values()) and r.post("/jams")["lyrics"] is None
-    calls(); r.post("/settings", lyrics="es"); wait(lambda: len(CALLS.read_text().split("\n")) == 3 if CALLS.exists() else False); assert all(c.startswith("es-ES") for c in calls()); r.p.terminate()
+    calls(); r.post("/settings", lyrics="es"); wait(lambda: len(CALLS.read_text().split("\n")) == 3 if CALLS.exists() else False); assert all(c.startswith("es-ES") for c in calls()); wait(lambda: all(j["lyricsState"] is None for j in get().values())); r.p.terminate()  # both saved, not just started
     r = Rig(48410, JAMKEY_JAMS=str(TMP / "server"), FAKE_TRANSCRIBE="fail").helper(); wait(lambda: {j["lyricsState"] for j in r.post("/jams")["jams"]} == {"failed"}); assert len(r.post("/jams")["jams"][0]["beats"][0]["lyrics"]) == 1; r.p.terminate()
     r = Rig(48420, JAMKEY_JAMS=str(TMP / "server"), JAMKEY_TRANSCRIBE="/nothing").helper(); a = r.post("/jams"); assert a["canWrite"] is False and len(a["jams"]) == 2; r.p.terminate()
 
