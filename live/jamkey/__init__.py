@@ -1,4 +1,4 @@
-"""Jam Key control script for Ableton Live: sets Key and Scale on every AutoTune in the set."""
+"""jamkey control script for Ableton Live: sets Key and Scale on every AutoTune in the set."""
 import json
 import os
 import socket
@@ -7,14 +7,14 @@ import subprocess
 from _Framework.ControlSurface import ControlSurface
 
 PORT = 47811
-HOME = os.path.expanduser("~/Library/Application Support/JamKey")
+HOME = os.path.expanduser("~/Library/Application Support/jamkey")
 # Order of the first entries in the Scale menu of AutoTune and AutoTune Advanced.
 SCALES = {"chromatic": 0, "major": 1, "minor": 2}
 NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
 
 def create_instance(c_instance):
-    return JamKey(c_instance)
+    return jamkey(c_instance)
 
 
 def all_devices(devices):
@@ -45,7 +45,7 @@ def set_menu(param, label, position):
     return True
 
 
-class JamKey(ControlSurface):
+class jamkey(ControlSurface):
     def __init__(self, c_instance):
         super().__init__(c_instance)
         self._socket = self._helper = None
@@ -57,10 +57,10 @@ class JamKey(ControlSurface):
             self._helper = subprocess.Popen(
                 [os.path.join(HOME, "venv/bin/python"), os.path.join(HOME, "helper/server.py")],
                 stdin=subprocess.DEVNULL, stdout=log, stderr=log, cwd=HOME)
-            self.log_message("JamKey ready, helper pid %s" % self._helper.pid)
+            self.log_message("jamkey ready, helper pid %s" % self._helper.pid)
         except Exception as e:
-            self.log_message("JamKey could not start: %r" % e)
-            self.show_message("Jam Key could not start: %s" % e)
+            self.log_message("jamkey could not start: %r" % e)
+            self.show_message("jamkey could not start: %s" % e)
 
     def update_display(self):
         super().update_display()
@@ -74,7 +74,7 @@ class JamKey(ControlSurface):
                 voices = self._set_key(request["root"], request["mode"])
                 self._socket.sendto(json.dumps({"voices": voices}).encode(), sender)
             except Exception as e:
-                self.log_message("JamKey error: %r" % e)
+                self.log_message("jamkey error: %r" % e)
 
     def _set_key(self, root, mode):
         song, voices = self.song(), 0
@@ -92,8 +92,8 @@ class JamKey(ControlSurface):
         label = "Chromatic" if root is None else "%s %s" % (NAMES[root], mode.capitalize())
         if root is not None:
             song.root_note, song.scale_name = root, mode.capitalize()
-        self.show_message("Jam Key: %s on %d voice%s" % (label, voices, "" if voices == 1 else "s"))
-        self.log_message("JamKey set %s on %d" % (label, voices))
+        self.show_message("jamkey: %s on %d voice%s" % (label, voices, "" if voices == 1 else "s"))
+        self.log_message("jamkey set %s on %d" % (label, voices))
         return voices
 
     def disconnect(self):

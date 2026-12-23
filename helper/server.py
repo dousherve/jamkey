@@ -1,4 +1,4 @@
-"""Jam Key helper: receives beats from the Chrome extension, finds their key, tells Ableton Live.
+"""jamkey helper: receives beats from the Chrome extension, finds their key, tells Ableton Live.
 
 Started and stopped by the Ableton control script; listens on this Mac only.
 """

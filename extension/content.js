@@ -54,9 +54,9 @@ function render(b) {
   use.hidden = !["notbeat", "failed"].includes(b.status);
   use.textContent = b.status === "failed" ? "Try again" : "Use this video";
   note.textContent =
-    b.status === "offline" ? "Jam Key: open Ableton to sync the key" :
+    b.status === "offline" ? "jamkey: open Ableton to sync the key" :
     b.status === "notbeat" ? "Not a beat?" :
-    b.status === "error" ? "Jam Key: reload this page" :
+    b.status === "error" ? "jamkey: reload this page" :
     b.voices === null || b.voices === undefined ? "Ableton isn't answering" :
     !inLive ? "No AutoTune with Key and Scale in this set" :
     busy ? "Finding the key…" :
