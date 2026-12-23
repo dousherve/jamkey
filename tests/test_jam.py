@@ -14,8 +14,8 @@ class Rig:
     def __init__(self, port, **env):
         self.port, self.tmp = port, pathlib.Path(tempfile.mkdtemp())
         self.env = {**os.environ, "JAMKEY_PORT": str(port), "JAMKEY_LIVE_PORT": str(port + 1), "JAMKEY_CACHE": str(self.tmp / "b.json"), "JAMKEY_JAMS": str(self.tmp / "jams"),
-                    "JAMKEY_STATE": str(self.tmp / "recording.json"), "JAMKEY_FAKE_CARD": str(ROOT / "tests/fake_card.py"), "JAMKEY_TRASH": str(self.tmp / "trash.sh"), **env}
-        (self.tmp / "trash.sh").write_text(f'#!/bin/bash\nmv "$1" "{self.tmp}/trash/"\n'); (self.tmp / "trash.sh").chmod(0o755); (self.tmp / "trash").mkdir(); (self.tmp / "jams").mkdir()
+                    "JAMKEY_STATE": str(self.tmp / "recording.json"), "JAMKEY_FAKE_CARD": str(ROOT / "tests/fake_card.py"), **env}
+        (self.tmp / "jams").mkdir()
         self.live = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); self.live.bind(("127.0.0.1", port + 1))
         threading.Thread(target=self.answer, daemon=True).start()
 
@@ -102,12 +102,10 @@ def test_recorder_killed():
     assert s["recording"] is None and "unexpectedly" in s["recordProblem"], s
     assert len(read(r.jams()[0] / "voice.wav")) > 4 * 48000; r.p.terminate()
 
-def test_old_jams():
-    r = Rig(47970); old, new, mine, other = (r.tmp / "jams" / n for n in ("2026-01-01 20.00.00", "2026-12-20 20.00.00", "Best jam ever", "2026-01-02 20.00.00"))
-    for d in (old, new, mine, other): d.mkdir(); (d / "voice.wav").write_text("x")
-    for d in (old, new, mine): (d / "log.jsonl").write_text("{}")
-    for d in (old, mine): os.utime(d / "log.jsonl", (time.time() - 31 * 86400,) * 2)
-    r.helper(); time.sleep(1.5); assert [p.name for p in r.jams()] == [other.name, new.name, mine.name] and (r.tmp / "trash" / old.name / "voice.wav").exists(), r.jams(); r.p.terminate()
+def test_old_jams_are_kept():
+    r = Rig(47970); old = r.tmp / "jams" / "2026-01-01 20.00.00"; old.mkdir(); (old / "voice.wav").write_text("x"); (old / "log.jsonl").write_text("{}")
+    os.utime(old / "log.jsonl", (time.time() - 400 * 86400,) * 2)
+    r.helper(); r.post("/record", on=True); time.sleep(3); r.post("/record", on=False); assert (old / "voice.wav").exists() and len(r.jams()) == 2; r.p.terminate()
 
 if __name__ == "__main__":
     def run(n, f):

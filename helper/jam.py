@@ -1,7 +1,6 @@
-"""Starts, follows and stops the recording of a jam, and tidies up old ones."""
+"""Starts, follows and stops the recording of a jam. Jams are never deleted: that's up to the user."""
 import json
 import os
-import re
 import shutil
 import signal
 import subprocess
@@ -15,8 +14,6 @@ import jamlog
 HERE = Path(__file__).resolve().parent
 JAMS = Path(os.environ.get("JAMKEY_JAMS", "~/Music/jamkey")).expanduser()
 STATE = Path(os.environ.get("JAMKEY_STATE", HERE.parent / "recording.json"))  # also the recorder's heartbeat
-KEEP_DAYS = 30
-FOLDER = re.compile(r"\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d")  # rename a jam and it's yours to keep
 WHY = {"unplugged": "The sound card was unplugged. The jam is saved up to there.", "full": "The disk is almost full. The jam is saved up to there."}
 
 lock = threading.RLock()
@@ -138,23 +135,10 @@ def adopt():
         follow()
 
 
-def tidy():
-    """Move jams older than KEEP_DAYS to the Trash."""
-    if not JAMS.is_dir():
-        return
-    for jam in JAMS.iterdir():
-        if FOLDER.fullmatch(jam.name) and (jam / "log.jsonl").exists() and jam != folder:
-            if time.time() - (jam / "log.jsonl").stat().st_mtime > KEEP_DAYS * 86400:
-                subprocess.run([os.environ.get("JAMKEY_TRASH", "/usr/bin/trash"), str(jam)], stdin=subprocess.DEVNULL)
-
-
 def watch(armed):
     """While recording, tell the recorder we're here and note who is armed. armed() returns track names, or None."""
-    last, tidied = None, 0
+    last = None
     while True:
-        if time.time() - tidied > 86400:
-            tidied = time.time()
-            tidy()
         with lock:
             recording = since
             if folder:

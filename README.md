@@ -84,7 +84,7 @@ Each jam is a folder in `Music > jamkey`, named after the date and time:
 Good to know:
 
 - To hear and record the beat, the Mac's sound output must be the Scarlett.
-- It takes about 1.5 GB per hour. A jam goes to the Trash after 30 days. **To keep one, rename its folder.**
+- It takes about 1.5 GB per hour. jamkey never deletes a jam: remove the folders you don't want yourself. You can rename them too.
 - Opening another set in Live doesn't interrupt the recording. Closing Live stops it within about a minute, and turning jamkey off in Chrome stops it at once.
 - If the Scarlett is unplugged or something crashes, what was recorded until then is saved.
 
