@@ -58,7 +58,7 @@ Save the set as your default template so you only do this once.
 
 ### 5. Check that it works
 
-With your set open in Live, play a type beat on YouTube. A badge appears next to the like button with the key, a green dot and the number of voices set, for example "from the description · 2 voices". Key and Scale change on every AutoTune.
+With your set open in Live, play a type beat on YouTube. A badge appears next to the like button with a record button, the key and the number of voices set, for example "from the description · 2 voices". Key and Scale change on every AutoTune.
 
 ## Use
 
@@ -69,7 +69,7 @@ With your set open in Live, play a type beat on YouTube. A badge appears next to
 - **Change beat:** just open another one. The key follows the beat playing in the tab you're looking at.
 - **Wrong key:** click **Wrong key?** or press Option+K to try the next likely key, or pick one from the menu. jamkey remembers your choice for that beat. To undo it, choose **Forget and find again** at the bottom of the menu.
 - **No badge on a beat:** jamkey didn't detect it as one, so it left everything alone. Click the jamkey icon in the toolbar, then **Use it**.
-- **Record a jam:** click the red dot on the badge, and click it again to stop. See below.
+- **Record a jam:** click the red dot on the left of the badge, and click it again to stop. If there's a grey or orange dot instead, the key isn't set yet: the badge says why. See below.
 - **BPM:** `~` means it was estimated from the audio. Live's tempo only follows it if you turn that on in the settings.
 
 ## Settings

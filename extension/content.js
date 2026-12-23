@@ -16,9 +16,10 @@ root.innerHTML = `
   :host { all: initial; color: #0f0f0f; font-family: Roboto, Arial, sans-serif; color-scheme: light; --tint: rgb(0 0 0 / .05); --glow: rgb(255 255 255 / .2); --page: #fff }
   :host-context(html[dark]) { color: #f1f1f1; color-scheme: dark; --tint: rgb(255 255 255 / .1); --glow: rgb(255 255 255 / .05); --page: #0f0f0f }
   /* A pill like YouTube's own buttons. */
-  .badge { position: relative; isolation: isolate; box-sizing: border-box; height: 40px; padding: 0 6px 0 14px; border-radius: 20px; white-space: nowrap; font-size: 12px; line-height: 16px;
-    display: grid; grid: "dot key bpm button rec" auto "dot note note button rec" auto / auto auto 1fr auto auto; align-content: center; gap: 0 8px;
+  .badge { position: relative; isolation: isolate; box-sizing: border-box; height: 40px; padding: 0 14px 0 6px; border-radius: 20px; white-space: nowrap; font-size: 12px; line-height: 16px;
+    display: grid; grid: "lead key bpm button" auto "lead note note button" auto / auto auto 1fr auto; align-content: center; gap: 0 8px;
     background: var(--tint) }
+  .badge:has(:is(.next, .retry, .live):not([hidden])) { padding-right: 6px }
   /* The light on YouTube's buttons: a thin rim fading out downwards, and a soft glow from the top. */
   .light { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none }
   .light::before { content: ""; position: absolute; inset: 0; padding: .5px; border-radius: inherit; background: linear-gradient(var(--tint), transparent 75%);
@@ -26,21 +27,22 @@ root.innerHTML = `
   .light::after { content: ""; position: absolute; inset: -50% 0 50%; border-radius: inherit; background: var(--glow); filter: blur(10px) }
   .badge > span:has(select) { display: contents }
   .badge[hidden], [hidden] { display: none !important }
-  .dot { grid-area: dot; align-self: center; margin-right: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--dot, #7b818c) }
+  /* On the left: the record button when all is well, else the status dot in the same place. */
+  .dot { grid-area: lead; align-self: center; margin: 0 9.5px; width: 9px; height: 9px; border-radius: 50%; background: var(--dot, #7b818c) }
   .busy .dot { animation: pulse 1s ease-in-out infinite alternate }
   @keyframes pulse { to { opacity: .25 } }
   select { grid-area: key; margin-left: -4px; padding: 0 4px 0 0; border: 0; background: transparent; color: inherit; cursor: pointer;
     font: inherit; font-size: 14px; font-weight: 500; line-height: 20px; field-sizing: content }
   select option { font-size: 13px }
   .bpm { grid-area: bpm; align-self: center; opacity: .7; font-variant-numeric: tabular-nums }
-  .note { grid-area: note; padding-right: 8px; opacity: .7 }
+  .note { grid-area: note; opacity: .7 }
   button { grid-area: button; align-self: center; height: 28px; margin-left: 6px; padding: 0 12px; border: 0; border-radius: 14px; cursor: pointer;
     font: inherit; font-weight: 500; color: inherit; background: color-mix(in srgb, currentColor 10%, transparent) }
   button:hover { background: color-mix(in srgb, currentColor 20%, transparent) }
   /* Only for the keyboard; the key menu outlines the whole pill. */
   button:focus-visible, .badge:has(select:focus-visible:not(.mouse)) { outline: 2px solid currentColor; outline-offset: 2px }
   select { outline: none }
-  .rec { grid-area: rec; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 28px; margin-left: 0; padding: 0; font-variant-numeric: tabular-nums }
+  .rec { grid-area: lead; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 28px; margin-left: 0; padding: 0; font-variant-numeric: tabular-nums }
   .rec i { width: 10px; height: 10px; border-radius: 50%; background: #ff0033 }
   .rec span:empty { display: none }
   .rec.live { padding: 0 10px }
@@ -58,15 +60,15 @@ root.innerHTML = `
 <div class="spot corner"><div class="badge" role="status" hidden>
   <span class="light"></span>
   <span class="dot"></span>
+  <button class="rec"><i></i><span></span></button>
   <span><select aria-label="Key sent to AutoTune"></select><div class="note"></div></span>
   <span class="bpm"></span>
   <button class="next" title="Try the next likely key (Option+K)">Wrong key?</button>
   <button class="retry">Try again</button>
   <button class="live">Open Ableton</button>
-  <button class="rec"><i></i><span></span></button>
 </div></div>`;
 const $ = (s) => root.querySelector(s);
-const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec"), live = $(".live");
+const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec"), dot = $(".dot"), live = $(".live");
 select.add(new Option("Chromatic", "chromatic"));
 for (const mode of ["minor", "major"]) NOTES.forEach((n, i) => select.add(new Option(`${n} ${mode === "minor" ? "Minor" : "Major"}`, `${mode}:${i}`)));
 select.append(document.createElement("hr"), new Option("Forget and find again", "again"));
@@ -168,7 +170,7 @@ function render(b) {
   const ready = b.status === "ready", busy = b.status === "listening" || !!b.opening, inLive = b.voices > 0;
   badge.hidden = false;
   badge.classList.toggle("busy", busy);
-  badge.style.setProperty("--dot", !b.voices && !b.opening ? "#7b818c" : ready ? "#35d0a5" : "#f0b43c");
+  badge.style.setProperty("--dot", !b.voices && !b.opening ? "#7b818c" : "#f0b43c");
   select.hidden = !["ready", "listening", "failed"].includes(b.status);
   select.value = value(b.key);
   select.options[select.length - 1].disabled = !ready;
@@ -176,7 +178,9 @@ function render(b) {
   next.hidden = !ready || !(b.options?.length > 1);
   live.hidden = b.status !== "offline" || b.opening;
   retry.hidden = b.status !== "failed";
-  rec.hidden = ["offline", "error"].includes(b.status);
+  // While recording, the button stays whatever happens: it's how you stop.
+  rec.hidden = ["offline", "error"].includes(b.status) || !(recording || (ready && inLive));
+  dot.hidden = !rec.hidden;
   renderRecording();
   note.textContent =
     Date.now() < notice.until ? notice.text :

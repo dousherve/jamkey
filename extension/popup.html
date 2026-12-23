@@ -27,7 +27,9 @@
   .row > :first-child { flex: 1; min-width: 0 }
   .path, .sub { color: var(--soft); font-size: 12px; line-height: 16px; overflow-wrap: anywhere }
   button, select { height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--press); color: inherit; font: inherit; font-weight: 500; cursor: pointer }
-  select { padding: 0 6px }
+  select { appearance: none; padding: 0 30px 0 12px }
+  .combo { position: relative }
+  .combo::after { content: ""; position: absolute; right: 13px; top: 10px; width: 6px; height: 6px; border: solid; border-width: 0 1.5px 1.5px 0; rotate: 45deg; pointer-events: none }
   button:disabled { opacity: .45; cursor: default }
   :is(button, select):enabled:hover { background: color-mix(in srgb, var(--press), currentColor 8%) }
   :focus-visible { outline: 2px solid var(--green); outline-offset: 2px }
@@ -44,6 +46,7 @@
   #live button { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px 0 12px; background: var(--green); color: #0c1a16; font-weight: 600 }
   #live button:enabled:hover { background: color-mix(in srgb, var(--green), currentColor 12%) }
   svg { width: 10px; height: 10px; fill: currentColor }
+  .out { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
   .title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
   #message { margin-top: 16px; padding: 10px 12px; border-radius: 12px; background: var(--card); color: var(--text) }
   #problem { margin-top: 12px; color: var(--red) }
@@ -61,7 +64,7 @@
   <div class="row"><div>Not detected as a beat<div class="sub title"></div></div><button>Use it</button></div>
 </div>
 <div class="card now" id="live" hidden>
-  <div class="row"><div><span id="liveTitle"></span><div class="sub" id="liveNote" role="status"></div></div><button><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5.6v8.8L9.6 5z"/></svg>Open</button></div>
+  <div class="row"><div><span id="liveTitle"></span><div class="sub" id="liveNote" role="status"></div></div><button><svg class="out" viewBox="0 0 12 12" aria-hidden="true"><path d="M5 2H3a1.5 1.5 0 0 0-1.5 1.5V9A1.5 1.5 0 0 0 3 10.5h5.5A1.5 1.5 0 0 0 10 9V7M7.5 1.25h3.25V4.5M10.5 1.5 5.75 6.25"/></svg>Open</button></div>
 </div>
 <p id="message" role="status" hidden></p>
 <main hidden>
@@ -78,13 +81,13 @@
   </div>
   <h2>Beats downloaded to find their key</h2>
   <div class="card">
-    <div class="row"><label for="keep">Delete</label><select id="keep">
+    <div class="row"><label for="keep">Delete</label><span class="combo"><select id="keep">
       <option value="0">Once the key is found</option>
       <option value="7">After 7 days</option>
       <option value="30">After 30 days</option>
       <option value="90">After 90 days</option>
       <option value="null">Never</option>
-    </select></div>
+    </select></span></div>
     <div class="row" data-folder="beats"><div>Keep in<div class="path"></div></div><button class="show">Show</button><button class="change">Change</button></div>
   </div>
 </main>
