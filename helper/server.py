@@ -126,20 +126,33 @@ def run(video, b, *cmd):
     return out
 
 
+def download(video, to, choices, run):
+    """Returns the path of the audio, or None. YouTube sometimes refuses a download, then accepts it a moment later."""
+    for n, formats in enumerate(choices):
+        if run("yt-dlp", "-q", "--no-playlist", "-f", formats, "-o", f"{to}/{n}.%(ext)s", f"https://www.youtube.com/watch?v={video}") is not None:
+            return next((str(p) for p in Path(to).glob(f"{n}.*")), None)
+
+
+def quietly(*cmd):
+    """Run a step that goes on when the beat is skipped."""
+    try:
+        return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=120, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def listen(video, b):
     """Download the beat's audio, detect its key, then keep or delete the audio."""
     with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
-        # The small version is enough to find the key. YouTube sometimes refuses a download, then accepts it a moment later.
-        keep = settings.keep_days() != 0
-        path = None
-        for n, formats in enumerate(("140/bestaudio" if keep else "139/140/bestaudio", "140/bestaudio", "bestaudio/best")):
-            if run(video, b, "yt-dlp", "-q", "--no-playlist", "-f", formats, "-o", f"{tmp}/{n}.%(ext)s", f"https://www.youtube.com/watch?v={video}") is not None:
-                path = next((str(p) for p in Path(tmp).glob(f"{n}.*")), None)
-                break
-        out = run(video, b, sys.executable, str(HERE / "analyze.py"), path) if path else None
+        step = lambda *cmd: run(video, b, *cmd)
+        path = download(video, tmp, ("139/140/bestaudio", "140/bestaudio", "bestaudio/best"), step)
+        out = step(sys.executable, str(HERE / "analyze.py"), path) if path else None
         heard(video, b, out and json.loads(out))
-        if keep and path and b["status"] != "skipped":
-            beatfiles.keep(path, video, b["title"])
+        if path and b["status"] != "skipped" and settings.keep_days() != 0:
+            # That was the small version, quick to get. Keep the good one, now that the key isn't waiting for it.
+            better = Path(tmp, "better")
+            better.mkdir()
+            beatfiles.keep(download(video, better, ("140/bestaudio",) * 3, quietly) or path, video, b["title"])
 
 
 def heard(video, b, found):
