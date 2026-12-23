@@ -207,20 +207,21 @@ addEventListener("pagehide", () => { tellPosition(true); tellPhone({ gone: true 
 setInterval(tellPosition, 5000);
 
 // While a phone may control jamkey, the helper knows what this tab is playing, and may ask for something else.
-let phone = false, upNext = null, blocked = false, arriving;
+let phone = false, upNext = null, volume = null, blocked = false, arriving;
 function tellPhone(more = {}) {
   if (!phone || (!on && !more.gone)) return;
   const v = video(), playing = !!v && !v.paused && !v.ended, ad = document.querySelector("#movie_player")?.classList.contains("ad-showing");
   if (playing) blocked = false;
-  const body = { id: beat?.id ?? null, title: beat?.title, author: beat?.author, playing, ended: !!v?.ended && !ad, next: upNext, blocked, ...more };
+  const body = { id: beat?.id ?? null, title: beat?.title, author: beat?.author, playing, ended: !!v?.ended && !ad, next: upNext, volume, blocked, ...more };
   chrome.runtime.sendMessage({ path: "/player", body }).catch(() => {});
 }
 const start = () => video()?.play().catch((e) => { if (e.name === "NotAllowedError") { blocked = true; tellPhone(); } }); // nobody has clicked in this tab yet
-function obey({ order, id }) {
+function obey({ order, id, level }) {
   const v = video(), ad = document.querySelector("#movie_player")?.classList.contains("ad-showing");
   if (order === "tell") tellPhone();
   if (order === "look" && beat) ask("/beat");
   if (order === "use") play(true);
+  if (order === "volume") window.postMessage({ jamkeySetVolume: level }, location.origin);
   if (order === "pause") v?.pause();
   if (order === "restart" && v && !ad) v.currentTime = 0;
   if (order === "play" || order === "restart") start();
@@ -342,6 +343,7 @@ const tryNext = () => {
 window.addEventListener("message", (e) => {
   if (e.source !== window || !e.data) return;
   if ("jamkeyNext" in e.data) { upNext = e.data.jamkeyNext; tellPhone(); }
+  if ("jamkeyVolume" in e.data) { volume = e.data.jamkeyVolume; tellPhone(); }
   if (!("jamkey" in e.data)) return;
   beat = e.data.jamkey;
   tellPhone();

@@ -14,7 +14,7 @@
 <title>jamkey</title>
 <style>
   :root { color-scheme: light dark; --page: light-dark(#fff, #141618); --card: light-dark(#f0f2f3, #24272a); --text: light-dark(#14171a, #f3f5f6); --soft: light-dark(#59616a, #a8b0b8);
-    --line: light-dark(#e2e5e8, #2c3034); --green: light-dark(#1fae86, #35d0a5); --red: #e0002d }
+    --line: light-dark(#e2e5e8, #2c3034); --rail: light-dark(#d5dade, #3a3f44); --green: light-dark(#1fae86, #35d0a5); --red: #e0002d }
   * { box-sizing: border-box }
   [hidden] { display: none !important }
   html { background: var(--page); -webkit-text-size-adjust: 100% }
@@ -64,6 +64,15 @@
   #drop svg { width: 14px; height: 14px; stroke-width: 3 }
   .note { padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, #f0b43c 22%, var(--page)); font-size: 15px }
 
+  /* Slide from anywhere on the row: a tap changes nothing, so nobody gets a sudden loud beat. */
+  #volume { flex: none; display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 4px; touch-action: none; cursor: pointer }
+  #volume svg { width: 24px; height: 24px; color: var(--soft) }
+  #volume input { appearance: none; flex: 1; min-width: 0; height: 26px; border-radius: 13px; background: none; pointer-events: none }
+  #volume input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--text) calc(13px + (100% - 26px) * var(--level, 0)), var(--rail) 0) }
+  #volume input::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; margin-top: -9px; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgb(0 0 0 / .35), 0 0 0 .5px rgb(0 0 0 / .12) }
+  #volume.off { opacity: .4 }
+  #volume .waves, #volume.zero .cross { display: initial }
+  #volume .cross, #volume.zero .waves { display: none }
   #mic { flex: 1; min-height: 84px; padding: 6px; gap: 6px; border-radius: 28px; background: var(--card) }
   #mic button { border-radius: 22px; color: var(--soft); font-size: 32px; line-height: 38px; font-weight: 700; overflow: hidden; text-overflow: ellipsis }
   #mic small { display: block; font-size: 13px; line-height: 18px; font-weight: 500 }
@@ -153,6 +162,7 @@
   </div>
   <div id="up"><span data-t>Up next</span><b></b><button id="drop" aria-label="Go back to YouTube's choice"><svg class="thin" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
   <div class="note" role="status" hidden></div>
+  <div id="volume"><svg class="thin" viewBox="0 0 24 24"><path d="M11 5 6.5 9H3v6h3.5l4.5 4z" fill="currentColor"/><path class="waves" d="M15 9.2a4 4 0 0 1 0 5.6M17.8 6.4a8 8 0 0 1 0 11.2"/><path class="cross" d="m15.5 9.5 5 5m0-5-5 5"/></svg><input type="range" min="0" max="100" aria-label="Volume"></div>
   <div class="row" id="mic" role="group" aria-label="Who's singing"></div>
   <div class="gap" hidden></div>
   <div class="bottom">
@@ -196,6 +206,7 @@ const FR = {
   "Next beat": "Prod suivante",
   "Up next": "À suivre",
   "Go back to YouTube's choice": "Revenir au choix de YouTube",
+  "Volume": "Volume",
   "Who's singing": "Qui est au micro",
   "Mic on": "Micro allumé",
   "Mic off": "Micro coupé",
@@ -400,6 +411,7 @@ function render() {
     b?.status === "failed" ? t("Couldn't find the key, choose it here") : "";
   for (const note of $$(".note")) { write(note, words); note.hidden = !words; }
 
+  showVolume();
   const mic = $("#mic");
   mic.hidden = !inLive || now.singers.length > 4;
   $(".gap").hidden = !mic.hidden;
@@ -433,6 +445,48 @@ $("#restart").addEventListener("click", (e) => tap(e.currentTarget, "/player", {
 $("#use").addEventListener("click", (e) => tap(e.currentTarget, "/player", { do: "use" }));
 $("#next").addEventListener("click", (e) => tap(e.currentTarget, "/next", {}, 2500)); // time for the next one to show up
 $("#drop").addEventListener("click", (e) => tap(e.currentTarget, "/line-up", { id: null }));
+// The volume of the YouTube video. While you slide, the phone is right; the rest of the time, the Mac is.
+const slider = $("#volume"), range = $("#volume input");
+let grab = null, mine = 0, wanted = null, sending = false; // where the finger was; until when the phone is right
+function showVolume() {
+  const off = now.volume == null, level = grab || sending || Date.now() < mine ? wanted : now.volume ?? 0;
+  slider.classList.toggle("off", off);
+  slider.classList.toggle("zero", !off && !level);
+  range.disabled = off;
+  range.value = level;
+  range.style.setProperty("--level", level / 100);
+}
+async function setVolume(level) {
+  if (level === wanted && (grab || sending)) return;
+  wanted = level;
+  mine = Date.now() + 1500;
+  showVolume();
+  if (sending) return; // the loop below will take it
+  sending = true;
+  try {
+    for (let sent = null; sent !== wanted;) {
+      const answer = await ask("/volume", { level: sent = wanted });
+      if (answer.problem) { say(answer.problem); break; }
+      await pause(50);
+    }
+  } catch { if (!gone) say(t("The Mac didn't answer. Try again.")); }
+  sending = false;
+  mine = Date.now() + 1500; // its answer is on the way
+  setTimeout(showVolume, 1600);
+}
+slider.addEventListener("pointerdown", (e) => {
+  if (range.disabled || grab) return;
+  grab = { id: e.pointerId, x: e.clientX, from: wanted = +range.value };
+  slider.setPointerCapture(e.pointerId);
+});
+slider.addEventListener("pointermove", (e) => {
+  if (grab?.id !== e.pointerId) return;
+  const level = Math.round(grab.from + ((e.clientX - grab.x) / (range.clientWidth - 26)) * 100), kept = Math.min(100, Math.max(0, level));
+  if (level !== kept) Object.assign(grab, { x: e.clientX, from: kept }); // past the end: coming back works at once
+  setVolume(kept);
+});
+for (const end of ["pointerup", "pointercancel"]) slider.addEventListener(end, (e) => { if (grab?.id === e.pointerId) { grab = null; showVolume(); } });
+range.addEventListener("input", () => setVolume(+range.value)); // VoiceOver, keyboard
 $("#mic").addEventListener("click", (e) => {
   const button = e.target.closest("button"), s = now.singers[[...$("#mic").children].indexOf(button)];
   if (s) tap(button, "/singer", { name: s.armed ? null : s.name });

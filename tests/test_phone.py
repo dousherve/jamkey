@@ -85,6 +85,10 @@ def test_buttons():
     orders = lambda: r.post("/orders", run=run)["orders"]
     def does(path, /, **body): o = later(orders); time.sleep(.2); assert "problem" not in (a := p.ask(path, **body)), a; return o()
     assert does("/player", do="pause") == [{"tab": 1, "order": "pause"}] and does("/next") == [{"tab": 1, "order": "open", "id": B}]
+    assert p.ask("/state")["volume"] is None and does("/volume", level=40) == [{"tab": 1, "order": "volume", "level": 40}] and [p.ask("/volume", **x) for x in ({}, {"level": 101}, {"level": -1}, {"level": True}, {"level": "5"}, {"level": 5.5}, {"level": None})] == [400] * 7
+    for n in (10, 20, 30): p.ask("/volume", level=n)
+    p.ask("/player", do="pause"); assert [(o["order"], o.get("level")) for o in orders()] == [("volume", 30), ("pause", None)]  # sliding: only the last one
+    tab(1, A, playing=True, volume=30, next={"id": B, "title": "Next one"}); assert p.ask("/state")["volume"] == 30
     first = later(orders); time.sleep(.2); second = later(orders); time.sleep(.2); p.ask("/player", do="play"); assert first() == [] and second()[0]["order"] == "play"  # Chrome restarted the extension
     assert does("/choose", id=A, root=3, mode="minor") == [{"tab": 1, "order": "look"}] and r.post("/beat", id=A)["key"]["root"] == 3 and p.ask("/choose", id=A, root=99, mode="minor") == 400
     seen = p.ask("/state")["seen"]; w = later(p.ask, "/state", seen=seen); time.sleep(.3); t = time.time(); tab(1, A, playing=False, next={"id": B, "title": "Next one"}); assert w()["beat"]["playing"] is False and time.time() - t < .5  # told at once
