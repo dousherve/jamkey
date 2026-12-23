@@ -1,7 +1,7 @@
 """The phone page's door, with a pretend phone, extension and Ableton. No internet, nothing on the network."""
 import hashlib, hmac, html.parser, http.client, json, os, pathlib, re, secrets, socket, stat, sys, threading, time, urllib.error
 from test_jam import Rig, A, B, ROOT
-import phone
+import lang, phone
 
 def name(): return phone.name()
 
@@ -42,7 +42,8 @@ def test_french():
     Texts().feed(page.split("<script>")[0]); said.difference_update({"English", "Français"})
     assert not bare, bare  # words on the page that nobody translates
     assert said == set(french), (said - set(french), set(french) - said)
-    rest = re.sub(r"\bt\([^()]*\)", "", re.sub(r"//.*", "", script)); left = [x for x in re.findall(r'"([A-Z][a-z]+[^"]*)"', rest) + re.findall(r"`([A-Z][a-z]+ [^`]*)`", rest) if x not in ("English", "Français", "X-Jamkey", "NotAllowedError")]; assert not left, left
+    rest = re.sub(r"\bt\([^()]*\)", "", re.sub(r"//.*|const DO_RE_MI.*", "", script)); left = [x for x in re.findall(r'"([A-Z][a-z]+[^"]*)"', rest) + re.findall(r"`([A-Z][a-z]+ [^`]*)`", rest) if x not in ("English", "Français", "X-Jamkey", "NotAllowedError")]; assert not left, left
+    assert json.loads(re.search(r"const DO_RE_MI = (.*?);", page)[1]) == lang.NOTES  # the same notes as on the Mac
     for en, fr in french.items():
         assert fr and re.findall(r"\{\w+\}", en) == re.findall(r"\{\w+\}", fr) and not re.search(r"[^ ][?!:;»]|«[^ ]|\b(vous|votre|beats?)\b", fr), fr
 
@@ -99,7 +100,7 @@ def test_buttons():
     assert p.ask("/star")["starred"] and p.ask("/record", on=False)["recording"] is None and len(r.jams()) == 1 and '"star"' in (r.jams()[0] / "log.jsonl").read_text()
     r.post("/player", tab=1, gone=True); r.post("/player", tab=2, gone=True); r.post("/player", tab=3, gone=True); assert p.ask("/state")["youtube"] is False and p.ask("/player", do="play")["problem"] == no
     r.p.terminate(); r.p.wait(5); r.env["JAMKEY_FAKE_MISSING"] = "1"; r.helper(); time.sleep(.3)
-    assert [p.ask("/record", on=True, lang=x)["recordProblem"] for x in ("fr", "en")] == ["Branche la Scarlett pour enregistrer", "Plug in the Scarlett to record"]; r.p.terminate(); r.p.wait(5)
+    assert [p.ask("/record", on=True, lang=x)["recordProblem"] for x in ("fr", "en")] == ["Branche la carte son pour enregistrer", "Plug in the Scarlett to record"]; r.p.terminate(); r.p.wait(5)
 
 if __name__ == "__main__":
     want = sys.argv[1:]

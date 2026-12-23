@@ -38,7 +38,7 @@
   .beat img { flex: none; width: 96px; height: 54px; margin-top: 3px; border-radius: 10px; object-fit: cover; background: var(--card) }
   .beat > div { flex: 1; min-width: 0 }
   h1 { margin: 0; font-size: 17px; line-height: 21px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
-  .keys { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; margin-top: 1px; color: var(--soft); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums }
+  .keys { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; margin-top: 1px; color: var(--soft); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums }
   .keys button { position: relative; height: 24px; background: none; font-weight: 600; white-space: nowrap }
   .keys button::after { content: ""; position: absolute; inset: -8px -6px -12px } /* easier to hit than it looks */
   #key { display: flex; align-items: center; gap: 2px; color: var(--text) }
@@ -126,7 +126,7 @@
   #away button { justify-self: center; height: 44px; margin-top: 16px; padding: 0 18px; border-radius: 22px; font-size: 16px; font-weight: 600 }
   #awake { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: .01; pointer-events: none }
   /* Small iPhones */
-  @media (max-width: 389px) { .beat img { width: 80px; height: 45px } }
+  @media (max-width: 401px) { .beat img { width: 76px; height: 43px } } /* "Sol# mineur ~144 BPM Mauvaise ?" on one line */
   @media (max-height: 600px) { main { gap: 10px } .play button { height: 64px } #star, #rec { height: 92px } #star svg { width: 34px; height: 34px } #mic { min-height: 72px } }
   @media (prefers-reduced-motion: reduce) { .busy { animation: none } }
 </style>
@@ -231,7 +231,10 @@ for (const en in FR) FR[en] = FR[en].replace(/ (?=[?!:;»])|(?<=«) /g, "\u00a0"
 // The phone's own language, until another one is chosen on it.
 let lang = navigator.language?.toLowerCase().startsWith("fr") ? "fr" : "en";
 try { lang = localStorage.getItem("lang") ?? lang; } catch {}
-const t = (en, values = {}) => (lang === "fr" ? FR[en] ?? en : en).replace(/\{(\w+)\}/g, (_, name) => values[name]);
+// Notes too: G# is Sol# in French, Bb is Sib.
+const DO_RE_MI = { "C": "Do", "D": "Ré", "E": "Mi", "F": "Fa", "G": "Sol", "A": "La", "B": "Si" };
+const noteName = (note) => (lang === "fr" ? note.replace(/^[A-G]/, (letter) => DO_RE_MI[letter]) : note);
+const t = (en, values = {}) => (lang === "fr" ? FR[en] ?? en : en).replace(/\{(\w+)\}/g, (_, name) => (name === "note" ? noteName(values.note) : values[name]));
 
 // ---- Signing. Browsers only have it built in on https pages, so here's SHA-256.
 const primes = [];
@@ -456,11 +459,11 @@ addEventListener("contextmenu", (e) => e.target.closest("button") && e.preventDe
 // The key
 const dialog = $("dialog");
 let mode = "minor", chosen = ""; // for this beat, even if another one starts meanwhile
-$("#notes").append(...NOTES.map((note) => { const n = document.createElement("button"); n.textContent = note; return n; }));
-const paintKeys = () => {
+$("#notes").append(...NOTES.map(() => document.createElement("button")));
+const paintKeys = () => { // each time it opens, so in the language of the moment
   const key = now.beat?.key;
   for (const m of $$("#modes button")) m.ariaPressed = String(m.dataset.mode === mode);
-  [...$("#notes").children].forEach((n, i) => { n.ariaPressed = String(!!key && key.root === i && key.mode === mode); n.textContent = key?.root === i && key.note ? key.note : NOTES[i]; });
+  [...$("#notes").children].forEach((n, i) => { n.ariaPressed = String(!!key && key.root === i && key.mode === mode); n.textContent = noteName((key?.root === i && key.note) || NOTES[i]); });
   $("#chromatic").ariaPressed = String(now.beat?.status === "ready" && !key);
 };
 $("#key").addEventListener("click", () => { mode = now.beat.key?.mode ?? "minor"; chosen = now.beat.id; paintKeys(); dialog.showModal(); dialog.focus(); });
