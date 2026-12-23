@@ -10,12 +10,17 @@ const host = document.createElement("div");
 const root = host.attachShadow({ mode: "closed" });
 root.innerHTML = `
 <style>
-  :host { all: initial; color: #0f0f0f; font-family: Roboto, Arial, sans-serif; color-scheme: light; --chip: 5%; --page: #fff }
-  :host-context(html[dark]) { color: #f1f1f1; color-scheme: dark; --chip: 10%; --page: #0f0f0f }
+  :host { all: initial; color: #0f0f0f; font-family: Roboto, Arial, sans-serif; color-scheme: light; --tint: rgb(0 0 0 / .05); --glow: rgb(255 255 255 / .2); --page: #fff }
+  :host-context(html[dark]) { color: #f1f1f1; color-scheme: dark; --tint: rgb(255 255 255 / .1); --glow: rgb(255 255 255 / .05); --page: #0f0f0f }
   /* A pill like YouTube's own buttons. */
-  .badge { box-sizing: border-box; height: 40px; padding: 0 6px 0 14px; border-radius: 20px; white-space: nowrap; font-size: 12px; line-height: 16px;
+  .badge { position: relative; isolation: isolate; box-sizing: border-box; height: 40px; padding: 0 6px 0 14px; border-radius: 20px; white-space: nowrap; font-size: 12px; line-height: 16px;
     display: grid; grid: "dot key bpm button" auto "dot note note button" auto / auto auto 1fr auto; align-content: center; gap: 0 8px;
-    background: color-mix(in srgb, currentColor var(--chip), transparent) }
+    background: var(--tint) }
+  /* The light on YouTube's buttons: a thin rim fading out downwards, and a soft glow from the top. */
+  .light { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none }
+  .light::before { content: ""; position: absolute; inset: 0; padding: .5px; border-radius: inherit; background: linear-gradient(var(--tint), transparent 75%);
+    mask: linear-gradient(#fff 0 0) content-box exclude, linear-gradient(#fff 0 0) }
+  .light::after { content: ""; position: absolute; inset: -50% 0 50%; border-radius: inherit; background: var(--glow); filter: blur(10px) }
   .badge > span:has(select) { display: contents }
   .badge[hidden], [hidden] { display: none !important }
   .dot { grid-area: dot; align-self: center; margin-right: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--dot, #7b818c) }
@@ -43,6 +48,7 @@ root.innerHTML = `
   @media (prefers-reduced-motion: reduce) { .busy .dot, .corner { animation: none } }
 </style>
 <div class="spot corner"><div class="badge" role="status" hidden>
+  <span class="light"></span>
   <span class="dot"></span>
   <span><select aria-label="Key sent to AutoTune"></select><div class="note"></div></span>
   <span class="bpm"></span>
@@ -55,11 +61,20 @@ select.add(new Option("Chromatic", "chromatic"));
 for (const mode of ["minor", "major"]) NOTES.forEach((n, i) => select.add(new Option(`${n} ${mode === "minor" ? "Minor" : "Major"}`, `${mode}:${i}`)));
 document.documentElement.append(host);
 
+// YouTube tries different colours on different people: copy the light of the buttons next door.
+function matchLight(row) {
+  const shape = row?.querySelector("#actions yt-light-shape");
+  if (!shape?.firstElementChild) return;
+  const rim = getComputedStyle(shape, "::before").backgroundImage.match(/rgba?\([^)]*\)/);
+  if (rim) host.style.setProperty("--tint", rim[0]);
+  host.style.setProperty("--glow", getComputedStyle(shape.firstElementChild).backgroundColor);
+}
 // Sit between Subscribe and the like button when that row is on screen and has room, else float in the corner.
 let placed = "";
 function place() {
   if (badge.hidden) return;
   const row = document.querySelector("ytd-watch-metadata #top-row");
+  matchLight(row);
   const from = row?.querySelector("#owner"), to = row?.querySelector("#top-level-buttons-computed");
   const box = row?.getBoundingClientRect(), left = from?.getBoundingClientRect().right, right = to?.getBoundingClientRect().left;
   const seen = right > left && box.top > 40 && box.bottom <= innerHeight && !document.fullscreenElement;
