@@ -253,9 +253,11 @@ def hear(body):
         bell.notify_all()
 
 
-def wait_for_orders():
+def wait_for_orders(body):
     """The extension's open question: what do the phones want?"""
     global asked, turn
+    if body.get("run") != RUN:  # it doesn't know this helper yet: it has to tell about its tabs first
+        return {"on": load()["on"], "run": RUN, "orders": []}
     end = time.monotonic() + WAIT
     with bell:
         turn += 1

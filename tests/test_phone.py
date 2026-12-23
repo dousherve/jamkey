@@ -79,7 +79,8 @@ def test_buttons():
     tab = lambda n, video, **k: r.post("/player", tab=n, id=video, title=f"Beat {video[:1] if video else ''}", author="Me", **k)
     r.post("/play", id=A, title="Dark type beat", description="Key: F minor\n138 BPM"); tab(1, A, playing=True, next={"id": B, "title": "Next one"}); tab(2, B, playing=False); tab(3, None)
     s = p.ask("/state"); assert s["beat"]["key"] == {"root": 5, "mode": "minor"} and s["beat"]["playing"] and s["next"] == {"id": B, "title": "Next one"} and not s["lined"] and [x["name"] for x in s["singers"]] == ["LH", "Napp"], s
-    orders = lambda: r.post("/orders")["orders"]
+    t = time.time(); run = r.post("/orders")["run"]; assert time.time() - t < 1  # a helper the extension doesn't know answers at once
+    orders = lambda: r.post("/orders", run=run)["orders"]
     def does(path, /, **body): o = later(orders); time.sleep(.2); assert "problem" not in (a := p.ask(path, **body)), a; return o()
     assert does("/player", do="pause") == [{"tab": 1, "order": "pause"}] and does("/next") == [{"tab": 1, "order": "open", "id": B}]
     first = later(orders); time.sleep(.2); second = later(orders); time.sleep(.2); p.ask("/player", do="play"); assert first() == [] and second()[0]["order"] == "play"  # Chrome restarted the extension

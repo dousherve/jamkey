@@ -50,7 +50,7 @@ const listen = async () => {
   let tries = 0;
   while (await isOn()) {
     try {
-      const answer = await (await fetch(HELPER + "/orders", { method: "POST", body: "{}" })).json();
+      const answer = await (await fetch(HELPER + "/orders", { method: "POST", body: JSON.stringify({ run }) })).json();
       tries = 0;
       phone = !!answer.on;
       await chrome.storage.local.set({ phone });

@@ -298,7 +298,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/player":  # a YouTube tab, for the phones
                 return self.reply(200, phone.hear(body) or {})
             if self.path == "/orders":
-                return self.reply(200, phone.wait_for_orders())
+                return self.reply(200, phone.wait_for_orders(body))
             if self.path == "/record":
                 record(body["on"] is True)
                 return self.reply(200, {**status(), "jams": settings.nice(settings.folder("jams"))})

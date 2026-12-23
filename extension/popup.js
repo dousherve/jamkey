@@ -17,7 +17,8 @@ async function ask(path, body = {}) {
 
 function show(answer) {
   const known = !!answer && "remembered" in answer;
-  $("main").hidden = !known;
+  $("main").hidden = !known || phoneOpen;
+  $("#phoneView").hidden = !known || !phoneOpen;
   $("#message").hidden = known || !answer;
   $("#message").textContent = t("Restart Ableton Live to finish updating jamkey.");
   offline = !answer;
@@ -120,9 +121,8 @@ for (const row of folders) {
   row.querySelector(".change").addEventListener("click", () => chrome.runtime.sendMessage({ path: "/folder", body: { which } }));
   say(row.querySelector(".change"), () => (which === "jams" ? t("Change the folder for your jams") : which === "projects" ? t("Change the folder for Ableton projects") : t("Change the folder for downloaded beats")), "ariaLabel");
 }
-// The page for phones (helper/phone.py). The code hides once a phone has used it.
+// The page for phones (helper/phone.py): its switch, code and phones are behind one row, so the sheet needs no scrolling.
 const phone = $("#phone");
-let codeShown = false;
 async function askPhone(body = {}) {
   let answer;
   try {
@@ -132,22 +132,29 @@ async function askPhone(body = {}) {
   if (!answer || !("on" in answer)) return;
   phone.checked = answer.on;
   chrome.storage.local.set({ phone: answer.on }); // the service worker and the tabs start listening
-  const phones = answer.phones ?? 0, working = answer.on && !answer.problem;
-  $("#phoneCode").hidden = !working || (phones > 0 && !codeShown);
+  const phones = answer.phones ?? 0, working = answer.on && !answer.problem, connected = count(phones, "{n} phone", "{n} phones");
+  $("#phoneRow .sub").textContent = !answer.on ? "" : answer.problem ? t("Not working") : phones ? connected : t("On");
+  $("#phoneCode").hidden = !working;
   $("#phones").hidden = !working || !phones;
-  $("#phones div").textContent = count(phones, "{n} phone", "{n} phones");
-  $("#showCode").textContent = codeShown ? t("Hide code") : t("Show code");
+  $("#phones div").textContent = connected;
   $("#phoneProblem").hidden = !answer.problem;
   $("#phoneProblem").textContent = answer.problem ?? "";
   if (!answer.code) return;
-  if ("on" in body || codeShown === "now") { codeShown &&= true; $("#phoneCode").scrollIntoView({ block: "center" }); }
   const n = answer.code.length;
   $("#code").setAttribute("viewBox", `0 0 ${n} ${n}`);
   $("#code path").setAttribute("d", answer.code.flatMap((row, y) => [...row.matchAll(/1+/g)].map((m) => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`)).join(""));
 }
-phone.addEventListener("change", () => { codeShown = false; askPhone({ on: phone.checked }); });
-$("#showCode").addEventListener("click", () => { codeShown = codeShown ? false : "now"; askPhone(); });
-$("#disconnect").addEventListener("click", () => { codeShown = false; askPhone({ disconnect: true }); });
+let phoneOpen = false;
+function openPhone(open) {
+  phoneOpen = open;
+  $("main").hidden = open;
+  $("#phoneView").hidden = !open;
+  $(open ? "#back" : "#phoneRow").focus();
+}
+$("#phoneRow").addEventListener("click", () => openPhone(true));
+$("#back").addEventListener("click", () => openPhone(false));
+phone.addEventListener("change", () => askPhone({ on: phone.checked }));
+$("#disconnect").addEventListener("click", () => askPhone({ disconnect: true }));
 setInterval(() => offline || askPhone(), 2000);
 // Yours, or Chrome's until you choose. Every tab follows.
 const languages = document.querySelectorAll("#language button");

@@ -82,11 +82,11 @@ With your set open in Live, play a type beat on YouTube. The badge appears: the 
 
 You're at the mic, the Mac isn't. A page on your phone has the buttons you need: record, star, who's singing, the key, play, restart, next beat, and a search for new ones.
 
-1. On the Mac, click the jamkey icon in Chrome's toolbar and turn on **Control from a phone**. If the Mac asks to accept incoming connections, allow it.
+1. On the Mac, click the jamkey icon in Chrome's toolbar and then **Control from a phone**, and turn it on. If the Mac asks to accept incoming connections, allow it.
 2. Scan the code with the phone's camera. The phone must be on the same Wi-Fi.
 3. Keep the page open. It reconnects by itself, even after you restart Live.
 
-Several phones can use it at the same time: each one scans the code (**Show code** brings it back). **Disconnect** cuts them all off, and makes a new code.
+Several phones can use it at the same time: each one scans the code, which stays there. **Disconnect** cuts them all off, and makes a new code.
 
 - **Record:** one tap starts it. To stop, hold the red button for a moment, so a stray tap can't cut a jam in two.
 - **Mic:** only a tap on a name turns it on. Opening the page or recording never does.

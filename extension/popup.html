@@ -22,7 +22,7 @@
   .row .switch::before { width: 16px; height: 16px }
   .row .switch:checked::before { translate: 14px }
   .card { border-radius: 12px; background: var(--card) }
-  .row { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 8px 8px 12px }
+  .row { display: flex; align-items: center; gap: 8px; min-height: 47px; padding: 6px 8px 6px 12px }
   .row + .row { border-top: 1px solid var(--line) }
   .row > :first-child { flex: 1; min-width: 0 }
   .path, .sub { color: var(--soft); font-size: 12px; line-height: 16px; overflow-wrap: anywhere }
@@ -38,10 +38,10 @@
   :focus-visible { outline: 2px solid var(--green); outline-offset: 2px }
   .sure, .sure:enabled:hover { background: var(--red); color: light-dark(#fff, #14171a) }
   /* A whole row to click, with the same arrow the Mac's own settings have. */
-  #browse { width: 100%; height: auto; min-height: 40px; border-radius: 12px 12px 0 0; background: none; font-weight: inherit; text-align: left }
-  #browse:enabled:hover { background: var(--press) }
-  #browse:focus-visible { outline-offset: -2px }
-  #browse svg { margin-right: 4px; color: var(--soft) }
+  .go { width: 100%; height: auto; min-height: 40px; border-radius: 12px 12px 0 0; background: none; font-weight: inherit; text-align: left }
+  .go:enabled:hover { background: var(--press) }
+  .go:focus-visible { outline-offset: -2px }
+  .go svg { margin-right: 4px; color: var(--soft) }
   .pick { display: flex; padding: 2px; border-radius: 9px; background: var(--press) }
   .pick button { height: 24px; border-radius: 7px; background: none; font-size: 12px }
   .pick button[aria-pressed="true"], .pick button[aria-pressed="true"]:hover { background: var(--page); box-shadow: 0 1px 2px rgb(0 0 0 / .2) }
@@ -60,8 +60,11 @@
   svg { width: 10px; height: 10px; fill: currentColor }
   .out { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
   .title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-  #code { width: 124px; height: 124px; padding: 10px; border-radius: 8px; background: #fff; color: #111; flex: none }
-  #phoneCode { align-items: center; gap: 12px }
+  /* The phone's own view, behind its row. */
+  #back { display: flex; align-items: center; gap: 6px; margin: 12px 0 8px -4px; padding: 0 10px 0 6px; background: none }
+  #phoneCode { flex-direction: column; gap: 10px; padding: 16px 12px 14px; text-align: center }
+  #phoneCode .sub { margin-top: 2px }
+  #code { flex: none; width: 200px; height: 200px; padding: 14px; border-radius: 12px; background: #fff; color: #111 }
   #message { margin-top: 16px; padding: 10px 12px; border-radius: 12px; background: var(--card); color: var(--text) }
   #problem { margin-top: 12px; color: var(--red) }
   @media (prefers-reduced-motion: reduce) { .switch, .switch::before { transition: none } #recording i { animation: none } }
@@ -83,24 +86,17 @@
 <p id="message" role="status" hidden></p>
 <main hidden>
   <p id="problem" role="alert" hidden></p>
-  <h2>Key and tempo</h2>
-  <div class="card">
+  <div class="card now">
+    <button class="row go" id="phoneRow"><span>Control from a phone</span><span class="sub"></span><svg class="out" viewBox="0 0 12 12" aria-hidden="true"><path d="m4.5 2.5 3.5 3.5-3.5 3.5"/></svg></button>
     <div class="row"><label for="tempo">Set Live's tempo<div class="sub">To the beat's BPM, even an estimate (~)</div></label><input type="checkbox" role="switch" class="switch" id="tempo"></div>
     <div class="row"><div>Remembered keys<div class="sub" id="remembered"></div></div><button id="forget">Forget all</button></div>
   </div>
   <h2>Jams</h2>
   <div class="card">
-    <button class="row" id="browse"><span>Browse your jams</span><svg class="out" viewBox="0 0 12 12" aria-hidden="true"><path d="m4.5 2.5 3.5 3.5-3.5 3.5"/></svg></button>
+    <button class="row go" id="browse"><span>Browse your jams</span><svg class="out" viewBox="0 0 12 12" aria-hidden="true"><path d="m4.5 2.5 3.5 3.5-3.5 3.5"/></svg></button>
     <div class="row" data-folder="jams"><div>Save in<a class="path" href="#" title="Open in the Finder"></a></div><button class="change">Change</button></div>
     <div class="row"><label for="jamBeats">Save the beats too<div class="sub">In the jam's folder, after 10 seconds</div></label><input type="checkbox" role="switch" class="switch" id="jamBeats"></div>
     <div class="row" data-folder="projects"><div>Ableton projects in<a class="path" href="#" title="Open in the Finder"></a></div><button class="change">Change</button></div>
-  </div>
-  <h2>Phone</h2>
-  <div class="card">
-    <div class="row"><label for="phone">Control from a phone<div class="sub">On the same Wi-Fi. Turn it off when you're not at home.</div></label><input type="checkbox" role="switch" class="switch" id="phone"></div>
-    <div class="row" id="phoneCode" hidden><svg id="code" role="img" aria-label="QR code"><path/></svg><div>Scan with the phone's camera<div class="sub">Whoever has this code can control jamkey until you click Disconnect.</div></div></div>
-    <div class="row" id="phones" hidden><div></div><button id="showCode">Show code</button><button id="disconnect">Disconnect</button></div>
-    <div class="row" id="phoneProblem" role="alert" hidden></div>
   </div>
   <h2>Beats downloaded to find their key</h2>
   <div class="card">
@@ -114,6 +110,15 @@
     <div class="row" data-folder="beats"><div>Keep in<a class="path" href="#" title="Open in the Finder"></a></div><button class="change">Change</button></div>
   </div>
 </main>
+<section id="phoneView" hidden>
+  <button id="back"><svg class="out" viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2.5 4 6l3.5 3.5"/></svg>Settings</button>
+  <div class="card">
+    <div class="row"><label for="phone">Control from a phone<div class="sub">On the same Wi-Fi. Turn it off when you're not at home.</div></label><input type="checkbox" role="switch" class="switch" id="phone"></div>
+    <div class="row" id="phoneCode" hidden><svg id="code" role="img" aria-label="QR code"><path/></svg><div>Scan with the phone's camera<div class="sub">Whoever has this code can control jamkey until you click Disconnect.</div></div></div>
+    <div class="row" id="phones" hidden><div></div><button id="disconnect">Disconnect</button></div>
+    <div class="row" id="phoneProblem" role="alert" hidden></div>
+  </div>
+</section>
 <div class="row" id="language"><div>Language</div><div class="pick" role="group" aria-label="Language" translate="no"><button lang="en">English</button><button lang="fr">Français</button></div></div>
 <script src="lang.js"></script>
 <script src="shared.js"></script>
