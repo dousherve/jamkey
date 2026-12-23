@@ -45,10 +45,10 @@ def save(folder, video, title):
         if not path:
             print("jam beats: couldn't download", video, file=sys.stderr, flush=True)
             return  # tried again the next time Live opens
-        to = folder / "beats" / beatfiles.file_name(title, video, Path(path).suffix)
+        to = folder / "Prods" / beatfiles.file_name(title, video, Path(path).suffix)
         to.parent.mkdir(exist_ok=True)
         (shutil.copyfile if kept else shutil.move)(path, to)
-        jamlog.add(folder, "audio", id=video, file=f"beats/{to.name}")
+        jamlog.add(folder, "audio", id=video, file=f"Prods/{to.name}")
 
 
 def watch():
