@@ -1,0 +1,214 @@
+"""Jam Key helper: receives beats from the Chrome extension, finds their key, tells Ableton Live.
+
+Started and stopped by the Ableton control script; listens on this Mac only.
+"""
+import json
+import os
+import re
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import keyparse
+
+PORT = int(os.environ.get("JAMKEY_PORT", 47810))
+LIVE = ("127.0.0.1", int(os.environ.get("JAMKEY_LIVE_PORT", 47811)))
+ORIGIN = "chrome-extension://hedlkmjefnlpbcenhdjpefafihchniic"
+HERE = Path(__file__).resolve().parent
+CACHE = Path(os.environ.get("JAMKEY_CACHE", HERE.parent / "beats.json"))
+os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", "/usr/bin:/bin")
+
+lock = threading.RLock()
+beats = {}
+current = None
+job = None  # (video id, process) of the analysis under way
+
+
+def load_cache():
+    try:
+        beats.update(json.loads(CACHE.read_text()))
+    except (OSError, ValueError):
+        pass
+
+
+def save_cache():
+    done = {i: {k: v for k, v in b.items() if k != "voices"} for i, b in beats.items() if b["status"] == "ready"}
+    tmp = CACHE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(done, ensure_ascii=False, indent=1))
+    tmp.replace(CACHE)
+
+
+def tell_live(key):
+    """Set the key in Live (None = Chromatic). Returns the number of AutoTunes set, or None if Live didn't answer."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.settimeout(1.0)
+        s.sendto(json.dumps({"root": key and key["root"], "mode": key["mode"] if key else "chromatic"}).encode(), LIVE)
+        try:
+            return json.loads(s.recv(1024))["voices"]
+        except (OSError, ValueError, KeyError):
+            return None
+
+
+def view(video):
+    b = beats.get(video) or {"status": "unknown"}
+    return {**b, "id": video, "current": video == current}
+
+
+def apply(video):
+    """Send this beat's key to Live if it is still the beat being played."""
+    with lock:
+        if video == current:
+            beats[video]["voices"] = tell_live(beats[video].get("key"))
+
+
+def stop_job():
+    global job
+    if job:
+        try:
+            os.killpg(job[1].pid, signal.SIGTERM)
+        except OSError:
+            pass
+        job = None
+
+
+def run(video, b, *cmd):
+    """Run one step of an analysis; returns stdout, or None if it failed or the beat was skipped."""
+    global job
+    with lock:
+        if b["status"] != "listening":
+            return None
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        job = (video, p)
+    try:
+        out, err = p.communicate(timeout=90)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        out, err = p.communicate()
+    if p.returncode:
+        if b["status"] == "listening":  # not just skipped
+            print(video, cmd[0], "failed:", err.strip()[-300:], file=sys.stderr, flush=True)
+        return None
+    return out
+
+
+def listen(video, b):
+    """Download the beat's audio, detect its key, then delete the audio."""
+    with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
+        # YouTube sometimes refuses a download, then accepts it a moment later.
+        for n, formats in enumerate(("139/140/bestaudio", "140/bestaudio", "bestaudio/best")):
+            path = f"{tmp}/{n}"
+            if run(video, b, "yt-dlp", "-q", "--no-playlist", "-f", formats, "-o", path, f"https://www.youtube.com/watch?v={video}") is not None:
+                break
+        out = run(video, b, sys.executable, str(HERE / "analyze.py"), path) if os.path.exists(path) else None
+    with lock:
+        if b["status"] != "listening":
+            return  # skipped, or a key was picked by hand meanwhile
+        if out:
+            found = json.loads(out)
+            b.update(status="ready", source="audio", key=found["keys"][0], options=found["keys"], bpm=b["bpm"] or found["bpm"], bpmGuess=not b["bpm"])
+            save_cache()
+        else:
+            b["status"] = "failed"
+    apply(video)
+
+
+def play(video, title, description):
+    global current
+    with lock:
+        if video == current and beats.get(video, {}).get("status") in ("ready", "listening"):
+            if beats[video].get("voices"):
+                return
+        if video != current:
+            stop_job()
+            if beats.get(current, {}).get("status") == "listening":
+                beats[current]["status"] = "skipped"
+        current = video
+        b = beats.get(video)
+        if not b or b["status"] in ("failed", "skipped"):
+            key = keyparse.parse_key(title, description)
+            b = beats[video] = {"title": title[:200], "status": "ready" if key else "listening", "source": "description", "key": key, "bpm": keyparse.parse_bpm(title, description)}
+            if key:
+                save_cache()
+            else:
+                threading.Thread(target=listen, args=(video, b), daemon=True).start()
+    apply(video)
+
+
+def choose(video, key):
+    with lock:
+        beats[video].update(status="ready", source="you", key=key)
+        save_cache()
+    apply(video)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        # Only our extension may talk to us: web pages can't forge this header.
+        if self.headers.get("Origin") != ORIGIN:
+            return self.reply(403, {"error": "forbidden"})
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 200_000)))
+            video = body["id"]
+            if not re.fullmatch(r"[\w-]{11}", video):
+                raise ValueError("bad video id")
+            if self.path == "/play":
+                title, description = str(body["title"]), str(body.get("description", ""))
+                if not body.get("force") and video not in beats and not keyparse.looks_like_beat(title, description):
+                    return self.reply(200, {"id": video, "status": "notbeat"})
+                play(video, title, description)
+            elif self.path == "/choose":
+                root, mode = body.get("root"), body["mode"]
+                if mode not in ("major", "minor", "chromatic") or (mode != "chromatic" and root not in range(12)) or video not in beats:
+                    raise ValueError("bad key")
+                choose(video, None if mode == "chromatic" else {"root": root, "mode": mode})
+            elif self.path != "/beat":
+                return self.reply(404, {"error": "not found"})
+            self.reply(200, view(video))
+        except (KeyError, ValueError, TypeError) as e:
+            self.reply(400, {"error": str(e)})
+
+    def reply(self, code, data):
+        out = json.dumps(data).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+
+    def log_message(self, *a):
+        pass
+
+
+def quit_with_parent():
+    """Live crashed or quit: don't linger."""
+    parent = os.getppid()
+    while os.getppid() == parent:
+        time.sleep(1)
+    stop_job()
+    os._exit(0)
+
+
+def main():
+    load_cache()
+    signal.signal(signal.SIGTERM, lambda *_: (stop_job(), os._exit(0)))
+    threading.Thread(target=quit_with_parent, daemon=True).start()
+    for _ in range(20):  # the previous helper may still be closing
+        try:
+            server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+            break
+        except OSError:
+            time.sleep(0.5)
+    else:
+        sys.exit(f"port {PORT} is busy")
+    print("ready", flush=True)
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

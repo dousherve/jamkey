@@ -1,0 +1,72 @@
+"""Read the key and BPM a beatmaker wrote in a YouTube title or description."""
+import re
+
+NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+_SEMI = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+_FR = {"do": "C", "ré": "D", "re": "D", "mi": "E", "fa": "F", "sol": "G", "la": "A", "si": "B"}
+
+_ACC = r"(?:\s?(?P<acc>#|♯|♭|(?i:sharp|flat|dièse|bémol))|(?P<flat>b))?"
+_WORD = r"(?P<mode>(?i:minor|major|mineur|majeur|min|maj))"
+_L, _R = r"(?<![A-Za-z0-9#♯♭'’])", r"(?![A-Za-z#♯♭'’])"
+_LABEL = r"(?i:\b(?:key|scale|tonalit[ée]|gamme|clé))(?i:\s+(?:and|&)\s+bpm)?[^A-Za-z\n]{0,14}"
+
+# "Key: F#m", "KEY - Bb M", "BPM and KEY: 176 D Major"
+_LABELLED = re.compile(_LABEL + r"(?P<note>[A-Ga-g])" + _ACC + r"[\s\-]?(?P<mode>(?i:minor|major|mineur|majeur|min|maj)|m|M)" + _R)
+# "85 bpm C minor", "D#Major"
+_SPELLED = re.compile(_L + r"(?P<note>[A-Ga-g])" + _ACC + r"[\s\-]?" + _WORD + _R)
+# "140 BPM / F#m": too short to trust without a BPM on the same line
+_SHORT = re.compile(_L + r"(?P<note>[A-G])" + _ACC + r"(?P<mode>m)" + _R)
+_FRENCH = re.compile(r"(?i)(?<!\w)(?P<fr>do|ré|re|mi|fa|sol|la|si)\s?(?P<acc>#|♯|♭|dièse|bémol)?\s(?P<mode>mineur|majeur)\b")
+_BPM = re.compile(r"(?i)(?<![\d.])(\d{2,3})(?:[.,]\d+)?\s*bpm\b|\b(?:bpm|tempo)\b(?:\s+(?:and|&)\s+key)?[^A-Za-z0-9\n]{0,8}(\d{2,3})(?!\d)")
+_BEAT = re.compile(r"(?i)\btype\s*beat|\binstru(?:mental)?s?\b|\b(?:free|rap|trap|drill)\s+beat|\briddim\b|\bbeat\s+(?:instrumental|rap)|\bprod(?:\.|\s+by)")
+
+
+def _key(m):
+    g = m.groupdict()
+    note = _FR[g["fr"].lower()] if g.get("fr") else g["note"].upper()
+    acc = (g.get("acc") or "").lower()
+    shift = 1 if acc in ("#", "♯", "sharp", "dièse") else -1 if acc in ("♭", "flat", "bémol") or g.get("flat") else 0
+    mode = g["mode"]
+    minor = mode == "m" or (mode != "M" and mode.lower().startswith("min"))
+    return {"root": (_SEMI[note] + shift) % 12, "mode": "minor" if minor else "major"}
+
+
+def _article(m, line):
+    """True when "a major"/"a min" is probably English ("a major label"), not the key of A."""
+    if m["note"] not in "aA" or m.groupdict().get("acc") or m.groupdict().get("flat"):
+        return False
+    rest = line[m.end():].strip()
+    return not (_BPM.search(line) or not rest or rest[0] in "|)]-–/,•")
+
+
+def parse_key(title, description=""):
+    lines = [title] + description.split("\n")
+    for line in lines:
+        if m := _LABELLED.search(line):
+            return _key(m)
+    for line in lines:
+        for m in _SPELLED.finditer(line):
+            if not _article(m, line):
+                return _key(m)
+        if m := _FRENCH.search(line):
+            return _key(m)
+    for line in lines:
+        if _BPM.search(line) and (m := _SHORT.search(line)):
+            return _key(m)
+    return None
+
+
+def parse_bpm(title, description=""):
+    for m in _BPM.finditer(title + "\n" + description):
+        bpm = int(m[1] or m[2])
+        if 50 <= bpm <= 220:
+            return bpm
+    return None
+
+
+def looks_like_beat(title, description=""):
+    return bool(_BEAT.search(title)) or parse_key(title, description) is not None
+
+
+def name(key):
+    return f"{NAMES[key['root']]} {key['mode'].capitalize()}"
