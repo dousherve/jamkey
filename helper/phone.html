@@ -137,7 +137,14 @@
   #notes { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); gap: 8px }
   #languages .row { margin: 0 }
   #files button { display: flex; align-items: center; gap: 14px; width: 100%; height: 88px; padding: 0 16px; border-radius: 20px; text-align: left }
-  #files button + button { margin-top: 10px }
+  .named { margin-bottom: 10px; border-radius: 20px; background: var(--card) }
+  /* The project's name: a field until there's a project, then just its name */
+  #files label { display: block; margin: 0 8px; padding: 8px 12px 6px; border: solid transparent; border-width: 8px 0 0; border-radius: 20px 20px 12px 12px; background: var(--page) padding-box }
+  #files label span { display: block; color: var(--soft); font-size: 13px; line-height: 16px }
+  #files input { display: block; width: 100%; height: 24px; background: none; outline: none; font-size: 17px; font-weight: 600; text-overflow: ellipsis; user-select: text; -webkit-user-select: text }
+  #files input::placeholder { color: var(--soft); opacity: 1 }
+  #files label:focus-within { box-shadow: inset 0 0 0 2px var(--green) }
+  #files label:has(input:read-only) { background: none }
   #files button:disabled { opacity: 1 }
   #files span { flex: 1; min-width: 0 }
   #files b { display: block; font-size: 18px; line-height: 24px }
@@ -199,6 +206,10 @@
     #search { min-height: 0; max-width: 720px }
     dialog { max-width: 680px; padding-top: 14px }
     dialog button { height: 46px }
+    #files button { height: 76px } /* the sheet fits on the smallest iPhone */
+    /* The keyboard leaves little room: the sheet goes to the top, so the button under the name shows too */
+    #files:has(#called:focus:not(:read-only)) { margin: 0 auto auto; padding-top: 4px; border-radius: 0 0 28px 28px }
+    #files:has(#called:focus:not(:read-only)) h2 { display: none }
     dialog h2, dialog .row { margin-bottom: 8px }
     #notes { grid-template-columns: repeat(6, 1fr) }
     #chromatic { height: 44px }
@@ -248,8 +259,9 @@
   <button id="chromatic" data-t>Chromatic</button>
 </dialog>
 <dialog id="files" aria-label="On the Mac"><div class="edge"></div><h2 data-t>On the Mac</h2>
+  <div class="named"><label><span data-t>Project name</span><input id="called" type="text" enterkeyhint="go" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="100"></label>
+    <button data-get="project"><svg class="thin" viewBox="0 0 24 24"><path/></svg><span><b></b><small></small></span></button></div>
   <button data-get="download"><svg class="thin" viewBox="0 0 24 24"><path/></svg><span><b></b><small></small></span></button>
-  <button data-get="project"><svg class="thin" viewBox="0 0 24 24"><path/></svg><span><b></b><small></small></span></button>
 </dialog>
 <dialog id="languages" aria-label="Language"><div class="edge"></div><h2 data-t>Language</h2>
   <div class="row"><button data-lang="en" lang="en">English</button><button data-lang="fr" lang="fr">Français</button></div>
@@ -302,6 +314,7 @@ const FR = {
   "Into your beats folder, on the Mac": "Dans ton dossier de prods, sur le Mac",
   "In {folder}, on the Mac": "Dans {folder}, sur le Mac",
   "Make the Ableton project": "Créer le projet Ableton",
+  "Project name": "Nom du projet",
   "Making the project…": "Création du projet…",
   "Opening the project…": "Ouverture du projet…",
   "Open the project": "Ouvrir le projet",
@@ -554,7 +567,7 @@ function render() {
 let whole = false;
 try { whole = !!localStorage.getItem("whole"); } catch {}
 function measure() {
-  const app = !!navigator.standalone, upright = innerWidth < innerHeight, root = document.documentElement;
+  const app = !!navigator.standalone, root = document.documentElement, upright = root.clientWidth < root.clientHeight; // not innerHeight: the keyboard changes it
   if (app && upright && whole !== $("#clock").offsetHeight > 0) {
     whole = !whole;
     try { localStorage.setItem("whole", whole ? "yes" : ""); } catch {}
@@ -769,7 +782,8 @@ $("#wrong").addEventListener("click", (e) => {
 // open there, so a stray tap on the picture only opens a sheet.
 const files = $("#files"), ARROW = "M12 4v11m-5-5 5 5 5-5M5 20h14", CHECK = "m5 12.5 4.5 4.5L19 7.5", LANES = "M4 6h8M9 12h11M4 18h12";
 const working = (job) => ["downloading", "making", "opening"].includes(job?.state);
-let wish = null, asked = ""; // the beat the sheet is for; what was tapped, until the Mac says something about it
+const called = $("#called"); // the project's name
+let wish = null, asked = "", typed = null; // the beat the sheet is for; what was tapped, until the Mac says something about it; the name, if it isn't the Mac's idea
 function showFiles() {
   const jobs = now.jobs, { download, project } = jobs && jobs.id === now.beat?.id ? jobs : {}, busy = working(download) || working(project);
   $("#get i").classList.toggle("busy", busy);
@@ -791,14 +805,36 @@ function showFiles() {
     button.querySelector("path").setAttribute("d", state === "saved" ? CHECK : kind === "project" ? LANES : ARROW);
     button.querySelector("svg").classList.toggle("busy", working(job));
     button.disabled = working(job) || state === "saved" || state === "made" && !!now.recording;
+    if (kind === "download") continue;
+    called.readOnly = working(job) || state === "made";
+    called.placeholder = jobs.name ?? "";
+    const text = called.readOnly && job.folder || (typed ?? jobs.name ?? "");
+    if (called.value !== text) called.value = text;
   }
 }
-$("#get").addEventListener("click", () => { wish = now.beat.id; files.showModal(); files.focus(); render(); });
+let since = 0;
+called.addEventListener("focus", (e) => {
+  since = e.timeStamp;
+  setTimeout(() => !called.readOnly && called.setSelectionRange(0, 999)); // typing replaces it. The iPhone puts its own cursor first.
+});
+// Leaving the field can move the sheet: not before the tap has done its work
+files.addEventListener("mousedown", (e) => e.target !== called && e.preventDefault());
+files.addEventListener("click", (e) => e.target.closest("label, button") || e.timeStamp - since < 500 || called.blur()); // sooner, it's the tap that chose the field
+called.addEventListener("input", () => { typed = called.value; });
+called.addEventListener("keydown", (e) => e.key === "Enter" && !e.isComposing && $("[data-get=project]").click());
+$("#get").addEventListener("click", () => {
+  if (wish !== now.beat.id) typed = null;
+  wish = now.beat.id;
+  files.showModal();
+  files.focus();
+  render();
+});
 for (const button of $$("#files button")) button.addEventListener("click", async () => {
   if (button.waiting) return;
-  asked = button.dataset.get;
+  const what = asked = button.dataset.get;
+  called.blur();
   render();
-  const answer = await tap(button, `/${button.dataset.get}`, { id: wish });
+  const answer = await tap(button, `/${what}`, { id: wish, ...(what === "project" && { name: typed }) });
   asked = "";
   if (!answer || answer.problem) files.close(); // the page says why
   render();

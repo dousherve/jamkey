@@ -61,10 +61,14 @@ def store(files):
     tmp.replace(INDEX)
 
 
+def clean(name):
+    """A name for a file or a folder. It may be empty."""
+    name = re.sub(r"[/:\\\s\x00-\x1f\x7f-\x9f]+", " ", name).strip(" .")
+    return name.encode(errors="ignore")[:180].decode(errors="ignore").strip(" .")  # file names can't pass 255 bytes
+
+
 def file_name(title, video, suffix):
-    title = re.sub(r"[/:\\\s\x00-\x1f]+", " ", title).strip(" .")
-    title = title.encode()[:180].decode(errors="ignore").strip()  # file names can't pass 255 bytes
-    return f"{title} [{video}]{suffix}".strip()
+    return f"{clean(title)} [{video}]{suffix}".strip()
 
 
 def find(video):

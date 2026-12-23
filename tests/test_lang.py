@@ -72,7 +72,7 @@ def test_extension():
     assert not left, f"not translated: {left}"
     check([t for t in said if t != "jamkey"], french, "extension/lang.js")
 
-NOT_SAID = {"Content-Type", "Enter", "KeyK", "Space", "header img", "line packed", "AbortError", "NotAllowedError", "not found", "height: 28px; margin-top: 4px"}  # code (selectors start with # or .)
+NOT_SAID = {"Content-Type", "Enter", "Escape", "KeyK", "Space", "header img", "line packed", "AbortError", "NotAllowedError", "not found", "height: 28px; margin-top: 4px"}  # code (selectors start with # or .)
 
 def test_manifest():
     ext = ROOT / "extension"; en, fr = (json.loads((ext / "_locales" / l / "messages.json").read_text()) for l in ("en", "fr")); manifest = (ext / "manifest.json").read_text()

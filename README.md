@@ -94,6 +94,7 @@ Good to know:
 - **Quality:** it's the best sound YouTube has, kept whole in a 32-bit float WAV. YouTube compresses everything it gets, so the producer's own WAV is still better if you buy the beat. Count about 23 MB per minute.
 - If the key is still being found, the project waits for it. If there's none, the project has no key.
 - Either way, the beat goes in `~/Music/jamkey/Prods`, or the folder you chose in the settings. You asked for it, so jamkey never deletes it.
+- jamkey asks what to call the project, and suggests the beat's own name, found in the video's title: "Falling" for `(FREE) R&B Type Beat - "Falling"`. Press Return to take it, type another one, or press Escape to cancel. The file in `Prods` and `Beat.txt` keep the whole title.
 - If you already made a project from this beat, the menu says **Open the project**. **Make a new one** is just below.
 - While you record, the project is made but not opened: that would cut AutoTune in the middle of a take. Open it from the same menu after the jam.
 - Live may ask whether to save the set that's open. That's up to you.
@@ -116,13 +117,13 @@ Several phones can use it at the same time: each one scans the code, which stays
 - **Mic:** only a tap on a name turns it on. Opening the page or recording never does.
 - **Search beats:** type an artist, a mood or a style; jamkey adds "type beat". Tap a beat to play it now, or **Play next** to line it up: it starts when this one ends, or when you tap **Next beat**. Before you type, you see the beats you played last.
 - **Up next:** what YouTube plays next, or the beat you lined up. The cross goes back to YouTube's.
-- **Download the beat, or make its Ableton project:** tap the beat's picture, then choose. Both happen on the Mac: nothing is saved on the phone. The project opens in Live, in place of the set that's open, so Live may ask on the Mac whether to save it. While a jam is recording, the project is made but not opened: tap **Open the project** after the recording.
+- **Make the beat's Ableton project, or download the beat:** tap the beat's picture, then choose. Both happen on the Mac: nothing is saved on the phone. The project has the beat's name, unless you type another one first. It opens in Live, in place of the set that's open, so Live may ask on the Mac whether to save it. While a jam is recording, the project is made but not opened: tap **Open the project** after the recording.
 - **YouTube must be open** in Chrome on the Mac. The page plays beats in that tab.
 - **The screen stays on** after your first tap, as long as the page is open.
 - **On its side:** turn the phone: the mics and Record go on the left, the beat on the right.
 - **English or French:** the page follows the phone's language. To change it, tap the jamkey logo. Each phone keeps its own.
 
-What it means for safety: the phone can do what's on the page and nothing else. It can make the Mac download the beat that's playing, and make and open its Ableton project, but it can't read, choose or delete your files, and it can't reach your recordings or settings. Without the code, nobody can use it. But the connection isn't encrypted: others on the same Wi-Fi could see which beat you're playing and what you tap, and someone able to tamper with the network could do more. Use it at home, and turn it off elsewhere.
+What it means for safety: the phone can do what's on the page and nothing else. It can make the Mac download the beat that's playing, and make, name and open its Ableton project, but it can't read, choose or delete your files, and it can't reach your recordings or settings. Without the code, nobody can use it. But the connection isn't encrypted: others on the same Wi-Fi could see which beat you're playing and what you tap, and someone able to tamper with the network could do more. Use it at home, and turn it off elsewhere.
 
 ## Settings
 
@@ -149,7 +150,7 @@ Click the last button in the recording pill, or the jamkey icon and then **Brows
 - **Search:** looks in lyrics, titles, names and notes. Accents and capitals don't matter, and the start of a word is enough. If nothing has all your words, you get the closest lines.
 - **Star:** while recording, click the star on the badge when something was good. You can also star beats on the page, name a jam and add notes.
 - **Share:** makes a small `.m4a` of what you heard, beat and voices, and opens the Mac's share menu to send it. To share only one passage, drag over it in the waveform first. If the button changes to **Send**, the file took a while to make: click it to open the menu. The files stay in `~/Music/jamkey/Shared`.
-- **Open in Ableton:** makes a project from your template and opens it. To use only one passage, drag over it in the waveform first.
+- **Open in Ableton:** asks for a name, makes a project from your template and opens it. To use only one passage, drag over it in the waveform first.
 
 In the project:
 
@@ -255,7 +256,7 @@ rm ~/Library/"Application Support"/Google/Chrome/NativeMessagingHosts/com.jamkey
 ## How it works
 
 - `extension/`: the Chrome badge, and the settings sheet (`popup.html`) and the Jams page (`jams.html`). Reads the title and description, shows the key, lets you correct it. `lang.js` has every text in French; the English is in the code. The two texts Chrome shows itself are in `_locales`.
-- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatfiles.py` downloads, keeps and deletes beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, `project.py` makes the Ableton project, from a jam or from a beat alone, and `share.py` the files to send. `home-icon.png` is the phone page's icon, drawn in `home-icon.svg`. `lyrics.py` writes the lyrics: it sends the sung parts to `transcribe.swift`, a small tool around the transcriber built into macOS, and cuts the words into lines where the singer breathes. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `phone.py` serves the page for phones (`phone.html`) on port 47812 of the local network, only while it's turned on, with its own short list of actions; every request is signed with the secret from the QR code (`qr.py`), which is never sent. What it wants done on YouTube goes through the extension. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log. `lang.py` has the helper's messages in French: each request says which language it wants, so the Mac and each phone can have their own.
+- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatname.py` finds a beat's own name in its title, `beatfiles.py` downloads, keeps and deletes beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, `project.py` makes the Ableton project, from a jam or from a beat alone, and `share.py` the files to send. `home-icon.png` is the phone page's icon, drawn in `home-icon.svg`. `lyrics.py` writes the lyrics: it sends the sung parts to `transcribe.swift`, a small tool around the transcriber built into macOS, and cuts the words into lines where the singer breathes. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `phone.py` serves the page for phones (`phone.html`) on port 47812 of the local network, only while it's turned on, with its own short list of actions; every request is signed with the secret from the QR code (`qr.py`), which is never sent. What it wants done on YouTube goes through the extension. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log. `lang.py` has the helper's messages in French: each request says which language it wants, so the Mac and each phone can have their own.
 - `live/jamkey/`: the Ableton control script. Starts and stops the helper, and fills the projects, arms the singer's track, and sets Live's tempo and the Key and Scale of every AutoTune that shows them in its panel (UDP 47811).
 
 Remembered keys are in `~/Library/Application Support/jamkey/beats.json`, and settings in `settings.json` beside it. `phone.json` holds the phones' secret.
@@ -264,6 +265,7 @@ Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a p
 
 ```sh
 python3.14 tests/test_keyparse.py
+python3.14 tests/test_beatname.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_server.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_jam.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_settings.py

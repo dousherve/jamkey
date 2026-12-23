@@ -1,5 +1,5 @@
 """The phone page's door, with a pretend phone, extension and Ableton. No internet, nothing on the network."""
-import hashlib, hmac, html.parser, http.client, json, os, pathlib, re, secrets, socket, stat, sys, threading, time, urllib.error
+import hashlib, hmac, html.parser, http.client, json, os, pathlib, re, secrets, shutil, socket, stat, sys, threading, time, urllib.error
 from test_jam import Rig, A, B, ROOT
 import lang, phone
 
@@ -42,7 +42,7 @@ def test_french():
     Texts().feed(page.split("<script>")[0]); said.difference_update({"English", "Français"})
     assert not bare, bare  # words on the page that nobody translates
     assert said == set(french), (said - set(french), set(french) - said)
-    rest = re.sub(r"\bt\([^()]*\)", "", re.sub(r"//.*|const DO_RE_MI.*", "", script)); left = [x for x in re.findall(r'"([A-Z][a-z]+[^"]*)"', rest) + re.findall(r"`([A-Z][a-z]+ [^`]*)`", rest) if x not in ("English", "Français", "X-Jamkey", "NotAllowedError")]; assert not left, left
+    rest = re.sub(r"\bt\([^()]*\)", "", re.sub(r"//.*|const DO_RE_MI.*", "", script)); left = [x for x in re.findall(r'"([A-Z][a-z]+[^"]*)"', rest) + re.findall(r"`([A-Z][a-z]+ [^`]*)`", rest) if x not in ("English", "Français", "X-Jamkey", "NotAllowedError", "Enter")]; assert not left, left
     assert json.loads(re.search(r"const DO_RE_MI = (.*?);", page)[1]) == lang.NOTES  # the same notes as on the Mac
     for en, fr in french.items():
         assert fr and re.findall(r"\{\w+\}", en) == re.findall(r"\{\w+\}", fr) and not re.search(r"[^ ][?!:;»]|«[^ ]|\b(vous|votre|beats?)\b", fr), fr
@@ -125,21 +125,37 @@ def test_on_the_mac():
             time.sleep(.1)
         raise AssertionError((j, states))
     r.post("/play", id=B, title="Second type beat", description="Key: A minor"); r.post("/play", id=A, **DARK); assert ask("/state")["jobs"] is None and ask("/project", id=A)["problem"] == "Another beat is playing now"
-    tab(A); assert ask("/state")["jobs"] == {"id": A, "download": None, "project": None}
+    tab(A); assert ask("/state")["jobs"] == {"id": A, "name": "Dark", "download": None, "project": None}
     for path in ("/download", "/project"): assert ask(path, id=B, lang="fr")["problem"] == "Une autre prod joue maintenant" and [ask(path, **x) for x in ({}, {"id": None}, {"id": "../../etc"}, {"id": [A]})] == [400] * 4
     assert not r.asked() and not r.files("projects") and not r.files("beats")  # nothing yet
     assert ask("/download", id=A)["jobs"]["download"]["state"] == "downloading"; tab(B); assert ask("/state")["jobs"]["id"] == A  # still told about it when the next beat starts
     until("download", None, id=B); tab(A); assert until("download", "saved") == {"state": "saved", "problem": None, "folder": "beats"} and r.files("projects") == [] and not r.opened()
     # While recording: made, not opened. Then a second tap opens it.
-    assert ask("/record", on=True)["recording"] and ask("/project", id=A, path="/etc", again=True)["jobs"]["project"]["state"] in ("making", "made"); assert until("project", "made")["folder"] == "Dark type beat"; time.sleep(.3); assert not r.opened()
-    ask("/record", on=False); ask("/project", id=A); assert until("project", "opening"); time.sleep(.3); assert r.opened() == [str(t / "projects/Dark type beat/Dark type beat.als")] and r.files("projects") == ["Dark type beat"] and r.asked() == [A]
+    assert ask("/record", on=True)["recording"] and ask("/project", id=A, path="/etc", again=True)["jobs"]["project"]["state"] in ("making", "made"); assert until("project", "made")["folder"] == "Dark"; time.sleep(.3); assert not r.opened()
+    ask("/record", on=False); ask("/project", id=A); assert until("project", "opening"); time.sleep(.3); assert r.opened() == [str(t / "projects/Dark/Dark.als")] and r.files("projects") == ["Dark"] and r.asked() == [A]
     # Live restarts the helper: the phone goes on, and the project is there to open again.
-    r.stop(); r.helper(); time.sleep(.3); tab(A); assert (j := ask("/state")["jobs"])["project"]["state"] == "made" and j["download"]["state"] == "saved"
+    r.stop(); r.helper(); time.sleep(.3); tab(A); assert (j := ask("/state")["jobs"])["project"] == {"state": "made", "problem": None, "folder": "Dark"} and j["download"]["state"] == "saved"
     # What goes wrong: with the folder's name, never the path.
-    (t / "open").write_text("#!/bin/sh\nexit 1"); r.post("/play", id=A, **DARK); ask("/project", id=A); assert until("project", "failed")["problem"] == "Ableton couldn't open the project. It's in Dark type beat"
-    assert ask("/state", lang="fr")["jobs"]["project"]["problem"] == "Ableton n'a pas pu ouvrir le projet. Il est dans Dark type beat"
+    (t / "open").write_text("#!/bin/sh\nexit 1"); r.post("/play", id=A, **DARK); ask("/project", id=A); assert until("project", "failed")["problem"] == "Ableton couldn't open the project. It's in Dark"
+    assert ask("/state", lang="fr")["jobs"]["project"]["problem"] == "Ableton n'a pas pu ouvrir le projet. Il est dans Dark"
     assert not any(str(t) in x for x in log)
     r.stop()
+
+def test_project_name():
+    """A name typed on the phone, or jamkey's. It's only ever a name: never a path, and always in the projects folder."""
+    from test_project import Studio, DARK
+    file = pathlib.Path(__import__("tempfile").mkdtemp()) / "phone.json"; r = Studio(48640, JAMKEY_PHONE_HOST="127.0.0.1", JAMKEY_PHONE_PORT="48642", JAMKEY_PHONE=str(file)); t = r.tmp; r.post("/phone", on=True); p = Phone(48642, json.loads(file.read_text())["secret"])
+    r.post("/play", id=A, **DARK); r.post("/player", tab=1, id=A, title="Beat", author="Me", playing=True); p.ask("/record", on=True)  # so that nothing opens
+    around = lambda: sorted(x.name for x in t.iterdir() if x.name not in ("projects", "beats", "yt.log")); before = around()
+    for bad in (["x"], {"a": 1}, 7, True, "x" * 201, "../" * 100, "\ud800"): assert p.ask("/project", id=A, name=bad) == 400, bad
+    assert p.ask("/state")["jobs"]["project"] is None and not r.files("projects") and not r.asked()
+    def make(**name):
+        p.ask("/project", id=A, **name); made = pathlib.Path(r.until(A, "making", "made")["folder"]); told = p.ask("/state")["jobs"]["project"]; assert told == {"state": "made", "problem": None, "folder": made.name}, told
+        assert made.parent == t / "projects" and r.files("projects") == [made.name] and (made / f"{made.name}.als").exists() and around() == before, name; return made
+    for name, want in (("Irréel", "Irréel"), ("../../etc/passwd", "etc passwd"), ("/etc", "etc"), ("..", "Dark"), ("/", "Dark"), ("a\\b:c\n\0d\x7f", "a b c d"), ("  ", "Dark"), (None, "Dark"), ("été 🔥" * 20, "été 🔥" * 18), ("x" * 200, "x" * 180), ("AC/DC: Part 2", "AC DC Part 2"), ("$(x) `y`", "$(x) `y`")):
+        made = make(name=name); assert made.name == want, (name, made.name); shutil.rmtree(made)
+    assert make().name == "Dark" and make(name="Another").name == "Dark"  # there's one already: it's that one
+    assert r.asked() == [A] and not r.opened(); r.post("/record", on=False); r.stop()
 
 if __name__ == "__main__":
     want = sys.argv[1:]

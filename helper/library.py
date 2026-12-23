@@ -124,7 +124,7 @@ def view(folder):
         n = about.get(b["id"], {})
         words = [{**x, "at": round(at, 2), "end": round(at + x["end"] - x["at"], 2)} for x in lines if (at := along(b["pieces"], x["at"])) is not None]
         beats.append({**{k: v for k, v in b.items() if k != "pieces"}, "lyrics": words, "starred": n.get("star", bool(b["stars"])), "note": n.get("note", ""),
-                      "project": bool(n.get("project")) and Path(n["project"]).exists()})
+                      "suggested": project.suggested(b["id"], b["title"], b["author"]), "project": bool(n.get("project")) and Path(n["project"]).exists()})
     return {**{k: v for k, v in jam.items() if k != "turns"}, "name": mine.get("name", ""), "beats": beats, "lyricsState": state}
 
 
@@ -186,13 +186,13 @@ def audio(folder, video, start=None, end=None):
     return 44 + size, chunks()
 
 
-def to_ableton(folder, video, start=None, end=None, again=False, language="en"):
+def to_ableton(folder, video, start=None, end=None, again=False, language="en", name=None):
     """Make the project (or find the one made before) and open it."""
     path = Path(notes(folder).get("beats", {}).get(video, {}).get("project", ""))
     if start is not None:
-        path = project.make(folder, video, back(parts(folder, video), start, end), language)
+        path = project.make(folder, video, back(parts(folder, video), start, end), language, name)
     elif again or path.suffix != ".als" or not path.exists():
-        path = project.make(folder, video, language=language)
+        path = project.make(folder, video, language=language, name=name)
     note(folder, video, project=str(path))
     project.open_set(path)
     return settings.nice(path.parent)

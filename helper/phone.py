@@ -287,6 +287,15 @@ def beat_id(video):
     return video
 
 
+def typed(name):
+    """A project's name, typed on a phone. The helper takes out what a folder's name can't have."""
+    if name is not None:
+        if not isinstance(name, str) or len(name) > 200:
+            raise ValueError("bad name")
+        name.encode()  # half a character isn't text: a ValueError too
+    return name
+
+
 def level(volume):
     """A volume, from 0 to 100. None: not known."""
     if volume is not None and (type(volume) is not int or not 0 <= volume <= 100):
@@ -338,7 +347,7 @@ def files(playing):
     """The download and the Ableton project of the beat playing now, or of the one a phone asked for until that's done."""
     def both(video):
         how = {"download": helper.download_state(video), "project": helper.project_state(video) or made_before(video)}
-        return {"id": video, **{k: h and {"state": h["state"], "problem": pathless(h.get("problem")), "folder": h.get("folder") and Path(h["folder"]).name} for k, h in how.items()}}
+        return {"id": video, "name": helper.suggested_name(video), **{k: h and {"state": h["state"], "problem": pathless(h.get("problem")), "folder": h.get("folder") and Path(h["folder"]).name} for k, h in how.items()}}
     if wanted and wanted != playing:
         mine = both(wanted)
         if any(mine[k] and mine[k]["state"] in ("downloading", "making", "opening") for k in ("download", "project")):
@@ -350,7 +359,7 @@ def made_before(video):
     """A project from another day opens instead of a new one. Looking through them all takes time: once every 10 seconds is enough."""
     global looked
     if looked[0] != video or time.monotonic() > looked[1]:
-        looked = (video, time.monotonic() + 10, {"state": "made"} if project.made_alone(video) else None)
+        looked = (video, time.monotonic() + 10, {"state": "made", "folder": path.parent} if (path := project.made_alone(video)) else None)
     return looked[2]
 
 
@@ -432,7 +441,7 @@ def seek(body):
     order("seek", id=beat_id(body["id"]), to=number(body["to"], 1e6))
 
 
-def on_the_mac(start, body):
+def on_the_mac(start, body, **more):
     """For the beat playing now, and no other. It all stays on the Mac: the phone gets no file."""
     global wanted
     video = beat_id(body["id"])
@@ -440,7 +449,7 @@ def on_the_mac(start, body):
         if video != tabs.get(front(), {}).get("id"):
             raise Problem(say("Another beat is playing now"))
     try:
-        start(video, lang.wanted(body))
+        start(video, lang.wanted(body), **more)
     except project.Problem as e:
         raise Problem(pathless(e.args[0]))
     wanted = video
@@ -453,7 +462,7 @@ def download(body):
 
 def make_project(body):
     """Live opens it when it's ready, unless a jam is recording."""
-    return on_the_mac(helper.make_project, body)
+    return on_the_mac(helper.make_project, body, name=typed(body.get("name")))
 
 
 def after(body):
