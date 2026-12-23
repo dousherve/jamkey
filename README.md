@@ -55,11 +55,12 @@ Save the set as your default template so you only do this once.
 
 ### 5. Check that it works
 
-With your set open in Live, play a type beat on YouTube. A badge appears at the bottom left with the key, a green dot and the number of voices set, for example "from the description · 2 voices". Key and Scale change on every AutoTune.
+With your set open in Live, play a type beat on YouTube. A badge appears next to the like button with the key, a green dot and the number of voices set, for example "from the description · 2 voices". Key and Scale change on every AutoTune.
 
 ## Use
 
 - **Turn it on or off:** click the jamkey icon in Chrome's toolbar, or press Option+Shift+K. Green is on, grey is off. When it's off, the badge is hidden and AutoTune keeps its current key. You can change the shortcut in `chrome://extensions/shortcuts`.
+- **Where the badge is:** next to YouTube's like button. If that row is too narrow or off screen, the badge moves to the bottom left corner.
 - **Change beat:** just open another one. The key follows the beat playing in the tab you're looking at.
 - **Wrong key:** click **Wrong key?** or press Option+K to try the next likely key, or pick one from the menu. jamkey remembers your choice for that beat.
 - **"Not a beat?":** the video doesn't look like a beat, so nothing was changed. Click **Use this video** to use it anyway.
