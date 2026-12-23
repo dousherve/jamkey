@@ -10,14 +10,14 @@ LANGUAGES = ("en", "fr")
 # Ordinary spaces here: the ones French wants before ? ! : ; and inside « » are made non-breaking below.
 FRENCH = {
     # Recording
-    "The sound card was unplugged. The jam is saved up to there.": "La carte son a été débranchée. La jam est sauvegardée jusque-là.",
-    "The disk is almost full. The jam is saved up to there.": "Le disque est presque plein. La jam est sauvegardée jusque-là.",
-    "The recorder stopped unexpectedly. The jam is saved up to there.": "L'enregistrement s'est arrêté tout seul. La jam est sauvegardée jusque-là.",
+    "The sound card was unplugged. The jam is saved up to there.": "La carte son a été débranchée. La jam est enregistrée jusque-là.",
+    "The disk is almost full. The jam is saved up to there.": "Le disque est presque plein. La jam est enregistrée jusque-là.",
+    "The recorder stopped unexpectedly. The jam is saved up to there.": "L'enregistrement s'est arrêté tout seul. La jam est enregistrée jusque-là.",
     "The mic is silent. Allow Ableton Live in System Settings > Privacy & Security > Microphone.": "Le micro ne capte rien. Autorise Ableton Live dans Réglages Système > Confidentialité et sécurité > Microphone.",
     "Not enough free space on the disk to record": "Pas assez de place sur le disque pour enregistrer",
     "Couldn't write in {folder}": "Impossible d'écrire dans {folder}",
     "The sound card isn't answering": "La carte son ne répond pas",
-    "Plug in the {device} to record": "Branche la {device} pour enregistrer",
+    "Plug in the {device} to record": "Branche la carte son pour enregistrer",
     "The sound card couldn't be opened": "Impossible d'utiliser la carte son",
     # Folders
     "Where should jamkey save your jams?": "Où veux-tu enregistrer tes jams ?",
@@ -43,6 +43,8 @@ FRENCH = {
     "{note} Major": "{note} majeur",
     "{note} Minor": "{note} mineur",
 }
+# A value called {note} is a key's: G# is Sol# in French, Bb is Sib.
+NOTES = {"C": "Do", "D": "Ré", "E": "Mi", "F": "Fa", "G": "Sol", "A": "La", "B": "Si"}
 
 
 class Text(str):
@@ -56,7 +58,10 @@ class Text(str):
     def translated(self, language):
         if language != "fr" or self.words not in FRENCH:
             return str(self)
-        return french(FRENCH[self.words]).format(**{k: translate(v, language) for k, v in self.values.items()})
+        values = {k: translate(v, language) for k, v in self.values.items()}
+        if "note" in values:
+            values["note"] = NOTES[values["note"][0]] + values["note"][1:]
+        return french(FRENCH[self.words]).format(**values)
 
 
 def say(words, **values):
