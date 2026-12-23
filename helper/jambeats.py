@@ -41,7 +41,7 @@ def save(folder, video, title):
     tried.add((folder, video))
     with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
         kept = beatfiles.find(video)
-        path = kept or beatfiles.download(video, tmp, beatfiles.GOOD, beatfiles.quietly)
+        path = kept or beatfiles.best(video, tmp)
         if not path:
             print("jam beats: couldn't download", video, file=sys.stderr, flush=True)
             return  # tried again the next time Live opens

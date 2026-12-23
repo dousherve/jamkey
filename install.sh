@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 APP="$HOME/Library/Application Support/jamkey"
 SCRIPTS="$HOME/Music/Ableton/User Library/Remote Scripts"
-for t in yt-dlp python3.14; do command -v $t >/dev/null || { echo "Missing $t: brew install yt-dlp python@3.14"; exit 1; }; done
+for t in yt-dlp ffmpeg python3.14; do command -v $t >/dev/null || { echo "Missing $t: brew install yt-dlp ffmpeg python@3.14"; exit 1; }; done
 mkdir -p "$APP" "$SCRIPTS"
 rsync -a --delete --exclude __pycache__ helper extension "$APP/"
 rsync -a --delete --exclude __pycache__ live/jamkey "$SCRIPTS/"

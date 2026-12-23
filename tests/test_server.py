@@ -45,8 +45,8 @@ def main():
         t = time.time(); folder = pathlib.Path(tmp, "jams/Prods"); post("/play", {"id": "b" * 11, "title": "Trap type beat"})  # kept even after moving on
         while not os.path.exists(tmp + "/downloads.json") and time.time() - t < 40: time.sleep(.3)
         kept, = folder.iterdir()
-        assert kept.name == "Melodic Type Beat [OISWVLo9_8o].m4a" and kept.stat().st_size > 2e6 and json.load(open(tmp + "/downloads.json"))[0]["path"] == str(kept), kept
-        assert "44100" in subprocess.run(["/usr/bin/afinfo", str(kept)], capture_output=True, text=True, check=True).stdout; print("ok   beat kept, plays on a Mac")
+        assert kept.name == "Melodic Type Beat [OISWVLo9_8o].wav" and kept.stat().st_size > 2e7 and json.load(open(tmp + "/downloads.json"))[0]["path"] == str(kept), kept
+        assert "2 ch,  48000 Hz, Float32" in subprocess.run(["/usr/bin/afinfo", str(kept)], capture_output=True, text=True, check=True).stdout; print("ok   beat kept, plays on a Mac")
         written = {**beat, "description": "133 / Dm"}
         post("/play", {"id": "b" * 11, "title": "Trap type beat"}); r = post("/play", written)
         assert (r["source"], r["key"], r["bpm"]) == ("description", {"root": 2, "mode": "minor"}, 133) and got[-1] == r["key"], r

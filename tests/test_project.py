@@ -35,9 +35,9 @@ def test_project_and_its_beat():
     r.post("/make", id=A); s = r.until(A, "making", "opening"); assert s == {"state": "opening", "folder": str(t / "projects/Dark type beat")}, s; time.sleep(.3)
     made = t / "projects/Dark type beat"; assert r.opened() == [str(made / "Dark type beat.als")] and sorted(p.name for p in made.iterdir()) == ["Ableton Project Info", "Beat.txt", "Dark type beat.als", "Samples", "jamkey.json"] and r.files("projects") == ["Dark type beat"]
     plan = json.loads((made / "jamkey.json").read_text()); assert (plan["clips"], plan["bpm"], plan["key"], plan["title"], plan["size"], plan["alone"], plan["id"]) == ([], 138, {"root": 5, "mode": "minor"}, "Dark / type beat", 8, True, A) and abs(plan["beatSeconds"] - 20) < .1, plan
-    x = read(made / plan["beat"]); assert x.shape[1] == 2 and abs(x).max() > 2**19
+    assert (made / plan["beat"]).read_bytes() == (t / "beats" / r.files("beats")[0]).read_bytes()  # nothing lost
     text = (made / "Beat.txt").read_text(); assert "By Someone" in text and "F Minor" in text and f"youtu.be/{A}" in text and "jam of" not in text, text
-    assert r.files("beats") == [f"Dark type beat [{A}].m4a"] and r.asked() == [A] and r.post("/beat", id=A)["download"] == {"state": "saved", "folder": str(t / "beats")}  # downloaded once
+    assert r.files("beats") == [f"Dark type beat [{A}].wav"] and r.asked() == [A] and r.post("/beat", id=A)["download"] == {"state": "saved", "folder": str(t / "beats")}  # downloaded once
     # Again, after Live has started another helper: the same project, unless you ask for a new one.
     r.stop(); r.helper(); s = r.post("/beat", id=A); assert s["made"] and s["making"] is None; r.post("/make", id=A); r.until(A, "making", "opening"); time.sleep(.3); assert len(r.opened()) == 2 and r.files("projects") == ["Dark type beat"]
     (made / "Dark type beat.als").rename(made / "Finished.als"); time.sleep(1); r.stop(); r.helper(); r.post("/make", id=A, lang="fr"); r.until(A, "making", "opening"); time.sleep(.3); assert r.opened()[-1] == str(made / "Finished.als")  # renamed by the user
@@ -82,14 +82,14 @@ def test_problems():
 
 def test_beat_alone():
     r = Studio(48880, FAKE_YT_SLOW=".5"); r.post("/play", id=A, **DARK); assert r.post("/download", id=A)["download"] == {"state": "downloading"}; r.post("/download", id=A); r.post("/make", id=A)  # both at once: one download
-    assert r.until(A, "download", "saved")["folder"] == str(r.tmp / "beats"); r.until(A, "making", "opening"); assert r.asked() == [A] and r.files("beats") == [f"Dark type beat [{A}].m4a"] and (r.tmp / "beats" / r.files("beats")[0]).read_bytes() == SOUND.read_bytes()
+    assert r.until(A, "download", "saved")["folder"] == str(r.tmp / "beats"); r.until(A, "making", "opening"); assert r.asked() == [A] and r.files("beats") == [f"Dark type beat [{A}].wav"] and b"\x03\x00\x02\x00\x44\xac" == (r.tmp / "beats" / r.files("beats")[0]).read_bytes()[20:26]  # floats, stereo, at the rate YouTube has
     assert not (r.tmp / "downloads.json").exists() and r.post("/download", id=A)["download"]["state"] == "saved" and r.asked() == [A]; r.stop()
 
 def test_never_deleted():
     """What the user asked for stays, whatever the setting says, even if it was only kept for its key until then."""
-    src = TMP / "0.m4a"; folder = settings.folder("beats"); index = lambda: json.loads(beatfiles.INDEX.read_text())
+    src = TMP / "0.wav"; folder = settings.folder("beats"); index = lambda: json.loads(beatfiles.INDEX.read_text())
     def kept(video):
-        src.write_text("audio"); beatfiles.keep(str(src), video, "Beat"); return folder / f"Beat [{video}].m4a"
+        src.write_text("audio"); beatfiles.keep(str(src), video, "Beat"); return folder / f"Beat [{video}].wav"
     for days in (0, 7):
         settings.save(keepDays=days); mine, theirs = kept(A), kept(B); beatfiles.INDEX.write_text(json.dumps([{**f, "saved": 0} for f in index()])); assert beatfiles.saved(A) is None and len(index()) == 2, index()
         assert project.get_beat(A, "Beat", str(TMP)) == (str(mine), None) and beatfiles.saved(A) == str(mine) and [f["path"] for f in index()] == [str(theirs)]

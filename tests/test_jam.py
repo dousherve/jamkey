@@ -111,7 +111,7 @@ def test_old_jams_are_kept():
 
 def test_beats_saved_with_the_jam():
     r = Rig(48100, JAMKEY_ENOUGH="2.5").helper(); log = r.tmp / "yt.log"; r.env["FAKE_YT_LOG"] = str(log); r.p.terminate(); r.p.wait(5); r.helper()
-    C, D = "c" * 11, "d" * 11; old = r.tmp / "jams/Prods"; old.mkdir(); (old / f"Kept [{B}].m4a").write_text("kept earlier")
+    C, D = "c" * 11, "d" * 11; old = r.tmp / "jams/Prods"; old.mkdir(); (old / f"Kept [{B}].m4a").write_text("the lesser one"); (old / f"Kept [{B}].wav").write_text("kept earlier")
     def open_beat(i): r.post("/play", id=i, title=f"{i[0]} type beat", description="100 / Am")
     for i in (A, B, C, D): open_beat(i)
     r.post("/record", on=True)
@@ -121,11 +121,11 @@ def test_beats_saved_with_the_jam():
     over(A, 1.5); over(C, 1.2); over(A, 1.5, 60); over("e" * 11, 3); over(B, 3)  # A in two parts, C only skipped through, E isn't a beat
     open_beat(D); r.pos(D, 0); time.sleep(3); r.post("/record", on=False); r.p.terminate(); r.p.wait(5)  # Live closed at once: D comes next time
     jam, = [j for j in r.jams() if j != old]; r.helper(); time.sleep(5)
-    files = {p.name: p.read_text() for p in (jam / "Prods").iterdir()}
-    assert files == {f"a type beat [{A}].m4a": "audio", f"b type beat [{B}].m4a": "kept earlier", f"d type beat [{D}].m4a": "audio"}, files
-    assert {e["id"]: e["file"] for e in jamlog.read(jam) if e["event"] == "audio"} == {i: f"Prods/{i[0]} type beat [{i}].m4a" for i in (A, B, D)}
+    files = {p.name: p.read_bytes()[:12] for p in (jam / "Prods").iterdir()}
+    assert files == {f"a type beat [{A}].wav": (wav := files[f"a type beat [{A}].wav"]), f"b type beat [{B}].wav": b"kept earlier", f"d type beat [{D}].wav": wav} and wav[8:] == b"WAVE", files
+    assert {e["id"]: e["file"] for e in jamlog.read(jam) if e["event"] == "audio"} == {i: f"Prods/{i[0]} type beat [{i}].wav" for i in (A, B, D)}
     assert jamlog.beats(jam)[-1]["spans"][-1]["end"] < 16 and sorted(log.read_text().split()) == [A, D], log.read_text()  # each once, B not at all
-    (jam / f"Prods/a type beat [{A}].m4a").unlink(); r.post("/settings", jamBeats=False); r.p.terminate(); r.p.wait(5); r.helper()
+    (jam / f"Prods/a type beat [{A}].wav").unlink(); r.post("/settings", jamBeats=False); r.p.terminate(); r.p.wait(5); r.helper()
     r.post("/record", on=True); over(C, 3); r.post("/record", on=False); time.sleep(4); assert log.read_text().split().count(A) == 1 and C not in log.read_text(); r.p.terminate()
 
 def test_tempo_and_forgetting():

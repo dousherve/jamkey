@@ -27,7 +27,7 @@ You need:
 The repo is private, so your GitHub account needs access to it. In Terminal:
 
 ```sh
-brew install yt-dlp python@3.14
+brew install yt-dlp ffmpeg python@3.14
 git clone git@github.com:dousherve/jamkey.git ~/Code/jamkey
 cd ~/Code/jamkey
 ./install.sh
@@ -86,11 +86,12 @@ With your set open in Live, play a type beat on YouTube. The badge appears: the 
 You don't need to record a jam to work on a beat. Click the arrow next to the BPM, on YouTube:
 
 - **Open in Ableton:** downloads the beat, makes a project from your template and opens it. The beat is on the first track without AutoTune, and Live's tempo and key are set. The audio is in the project's own `Samples` folder, and `Beat.txt` has the producer's name and link.
-- **Download the beat:** saves only the beat, as an `.m4a` file. Click the folder in the message to see it in the Finder.
+- **Download the beat:** saves only the beat, as a WAV file. Click the folder in the message to see it in the Finder.
 
 Good to know:
 
 - It takes a few seconds, and the arrow blinks meanwhile. You can already change beats.
+- **Quality:** it's the best sound YouTube has, kept whole in a 32-bit float WAV. YouTube compresses everything it gets, so the producer's own WAV is still better if you buy the beat. Count about 23 MB per minute.
 - If the key is still being found, the project waits for it. If there's none, the project has no key.
 - Either way, the beat goes in `~/Music/jamkey/Prods`, or the folder you chose in the settings. You asked for it, so jamkey never deletes it.
 - If you already made a project from this beat, the menu says **Open the project**. **Make a new one** is just below.
@@ -133,7 +134,7 @@ Click the jamkey icon in Chrome's toolbar. Except for the switch and the languag
 - **Jams, Save in:** where new jams go, `~/Music/jamkey` at first. Jams you already have stay where they are.
 - **Jams, Ableton projects in:** where **Open in Ableton** makes its projects, from a jam or from YouTube, `~/Music/jamkey/Projects` at first.
 - **Jams, Save the beats too:** on at first. Every beat that plays for 10 seconds or more while you record is saved in the jam's folder. jamkey never deletes these.
-- **Downloaded beats, Keep in:** where the beats go, `~/Music/jamkey/Prods` at first. They're `.m4a` files named after the video, ready to drag into Live.
+- **Downloaded beats, Keep in:** where the beats go, `~/Music/jamkey/Prods` at first. They're WAV files named after the video, ready to drag into Live.
 - **Downloaded beats, Delete:** only for beats downloaded to find their key, never for those you downloaded yourself. When a beat's key isn't written on YouTube, jamkey downloads the beat to listen to it. It deletes it once the key is found, unless you choose to keep it for 7, 30 or 90 days, or forever.
 
 jamkey only deletes beats it kept to find their key. Download, rename or move one, and it's yours to keep.
@@ -185,14 +186,14 @@ Each jam is a folder in `~/Music/jamkey` (or the folder you chose), named after 
 - `voice.wav`: the mic on input 1, without AutoTune
 - `heard.wav`: what the Mac plays through the Scarlett: the beat, and your voice with AutoTune when its track is armed
 - `prods.txt`: the beats in order, with their time, key, BPM, link and who was armed in Live
-- `Prods`: the beats themselves, as `.m4a` files (you can turn this off)
+- `Prods`: the beats themselves, as WAV files (you can turn this off)
 - `lyrics.txt`: what was sung on each beat, with the time and the singer (`lyrics.json` is the same for the Jams page)
 - `log.jsonl`: the beats, in full detail, including the exact position in each beat
 
 Good to know:
 
 - To hear and record the beat, the Mac's sound output must be the Scarlett.
-- It takes about 1.5 GB per hour. jamkey never deletes a jam: remove the folders you don't want yourself. You can rename them too.
+- It takes about 1.5 GB per hour, plus about 70 MB for each beat. jamkey never deletes a jam: remove the folders you don't want yourself. You can rename them too.
 - Opening another set in Live doesn't interrupt the recording. Closing Live stops it within about a minute, and turning jamkey off in Chrome stops it at once.
 - Beats are saved in the background, about 10 seconds each. If you close Live before it's done, jamkey finishes when you open Live again within a day.
 - On a video that isn't a beat there's no badge. To stop recording from there, click the jamkey icon, then **Stop**.

@@ -54,7 +54,7 @@ def beat_file(jam, video, tmp):
 
 
 def download(video, tmp):
-    path = beatfiles.download(video, tmp, beatfiles.GOOD, beatfiles.quietly)
+    path = beatfiles.best(video, tmp)
     if not path:
         raise Problem(say("The beat couldn't be downloaded from YouTube. Try again in a moment."))
     return path
@@ -180,8 +180,10 @@ def create(base, beat, audio, language, rate=48000, jam=None, cut=lambda mono, s
         samples = new / "Samples" / "Imported"
         samples.mkdir(parents=True)
         (new / "Ableton Project Info").mkdir()  # what makes a folder a project for Live
-        sound.to_wav(audio, samples / "Beat.wav", rate)
-        mono = sound.wav_samples(samples / "Beat.wav")
+        decoded = Path(tmp) / "beat.wav"  # to measure it, and line up the voices
+        sound.to_wav(audio, decoded, rate)
+        mono = sound.wav_samples(decoded)
+        shutil.copyfile(audio if str(audio).endswith(".wav") else decoded, samples / "Beat.wav")
         clips = cut(mono, samples)
         to = projects / title
         for n in range(2, 1000):

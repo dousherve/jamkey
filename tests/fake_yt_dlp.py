@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Stands in for yt-dlp: "downloads" at once, and notes what was asked."""
-import json, os, shutil, sys, time
+import json, os, shutil, sys, time, wave
 if sys.argv[-1].startswith("ytsearch"):
     if log := os.environ.get("FAKE_YT_LOG"): open(log, "a").write(sys.argv[-1] + "\n")
     beat = lambda i, title, seconds: {"id": i * 11, "title": title, "channel": "Somebody", "duration": seconds, "description": "Free for non profit"}
@@ -10,5 +10,6 @@ time.sleep(float(os.environ.get("FAKE_YT_SLOW", 0)))
 if os.path.exists(os.environ.get("FAKE_YT_REFUSE", "")): sys.exit("HTTP Error 403: Forbidden")
 to = sys.argv[sys.argv.index("-o") + 1].replace("%(ext)s", "m4a")
 if sound := os.environ.get("FAKE_YT_SOUND"): shutil.copyfile(sound, to)
-else: open(to, "w").write("audio")
+else:
+    with wave.open(to, "wb") as w: w.setparams((2, 2, 48000, 0, "NONE", None)); w.writeframes(bytes(4 * 4800))  # a moment of silence
 if log := os.environ.get("FAKE_YT_LOG"): open(log, "a").write(sys.argv[-1][-11:] + "\n")

@@ -198,7 +198,10 @@ def listen(video, b):
             # That was the small version, quick to get. Keep the good one, now that the key isn't waiting for it.
             better = Path(tmp, "better")
             better.mkdir()
-            beatfiles.keep(beatfiles.download(video, better, beatfiles.GOOD, beatfiles.quietly) or path, video, b["title"])
+            try:
+                beatfiles.keep(beatfiles.best(video, better) or path, video, b["title"])
+            except OSError as e:
+                print("beats:", repr(e), file=sys.stderr, flush=True)
 
 
 def heard(video, b, found):

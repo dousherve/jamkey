@@ -16,7 +16,7 @@ import settings
 
 INDEX = settings.FILE.with_name("downloads.json")  # [{path, saved, mtime}]
 YT_DLP = os.environ.get("JAMKEY_YT_DLP", "yt-dlp")
-GOOD = ("140/bestaudio",) * 3  # m4a, which Live can open
+BEST = ("bestaudio",) * 3  # usually Opus: it goes up to 20 kHz, where the m4a stops at 16
 lock = threading.Lock()
 
 
@@ -25,6 +25,19 @@ def download(video, to, choices, run):
     for n, formats in enumerate(choices):
         if run(YT_DLP, "-q", "--no-playlist", "-f", formats, "-o", f"{to}/{n}.%(ext)s", f"https://www.youtube.com/watch?v={video}") is not None:
             return next((str(p) for p in Path(to).glob(f"{n}.*")), None)
+
+
+def best(video, to):
+    """The best sound YouTube has, as a WAV. Returns its path, or None if it couldn't be downloaded."""
+    path = download(video, to, BEST, quietly)
+    if not path:
+        return None
+    wav = f"{to}/best.wav"
+    # Nothing is lost on the way: its own sample rate, and floats, since many beats go over 0 dB once decoded.
+    done = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-vn", "-map_metadata", "-1", "-bitexact", "-c:a", "pcm_f32le", wav], stdin=subprocess.DEVNULL, capture_output=True)
+    if done.returncode:
+        raise OSError(f"can't make a WAV of {video}: {done.stderr.decode(errors='replace')[-200:]}")
+    return wav
 
 
 def quietly(*cmd):
@@ -55,9 +68,9 @@ def file_name(title, video, suffix):
 
 
 def find(video):
-    """A kept beat, or None."""
+    """A kept beat, or None. Only a WAV counts: older versions of jamkey kept a lesser .m4a."""
     try:
-        return next((str(p) for p in settings.folder("beats").iterdir() if f"[{video}]" in p.name), None)
+        return next((str(p) for p in settings.folder("beats").iterdir() if f"[{video}]" in p.name and p.suffix.lower() == ".wav"), None)
     except OSError:
         return None
 
