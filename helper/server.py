@@ -214,12 +214,20 @@ def play(video, title, description, author=""):
                 save_cache()
             else:
                 threading.Thread(target=listen, args=(video, b), daemon=True).start()
+        elif key and b["source"] == "description" and key != b["key"]:  # remembered by an older jamkey, or rewritten since
+            b["key"] = key
+            save_cache()
     apply(video)
 
 
 def choose(video, key):
     with lock:
-        beats[video].update(status="ready", source="you", key=key)
+        b = beats[video]
+        if (b.get("key") or {}).get("note"):
+            b["written"] = b["key"]  # going back to it later keeps its spelling
+        if key and "written" in b and all(b["written"][k] == key[k] for k in ("root", "mode")):
+            key = b["written"]
+        b.update(status="ready", source="you", key=key)
         beats[video].pop("forgotten", None)
         save_cache()
     apply(video)

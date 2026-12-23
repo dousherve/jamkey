@@ -24,8 +24,10 @@ def main():
         assert post("/play", {"id": "../../etc", "title": "x"}) == 400
         assert post("/play", {"id": "a" * 11, "title": "How to cook pasta"})["status"] == "notbeat" and not got
         r = post("/play", {"id": "b" * 11, "title": "Trap type beat", "description": "140 BPM\nKey: Bbm"})
-        assert (r["status"], r["key"], r["bpm"], r["voices"]) == ("ready", {"root": 10, "mode": "minor"}, 140, 2), r
+        assert (r["status"], r["key"], r["bpm"], r["voices"]) == ("ready", {"root": 10, "mode": "minor", "note": "Bb"}, 140, 2), r
         assert got[-1] == {"root": 10, "mode": "minor"}
+        c = lambda root: post("/choose", {"id": "b" * 11, "root": root, "mode": "minor"})["key"]
+        assert c(0) == {"root": 0, "mode": "minor"} and c(10)["note"] == "Bb"  # changed your mind: spelled as before
         print("ok   described key, security checks")
         assert post("/settings", {"keepDays": 7})["keepDays"] == 7
         # An untagged beat goes Chromatic at once, then to the key found in the audio (really D# minor).

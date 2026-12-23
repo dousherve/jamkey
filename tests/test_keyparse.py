@@ -3,13 +3,13 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "helper"))
 import keyparse as k
 
 KEYS = {
-    "Key: G minor": "G Minor", "KEY: Dm": "D Minor", "🎹 Key: Bb M": "A# Major", "BPM and KEY: 176 D Major": "D Major",
+    "Key: G minor": "G Minor", "KEY: Dm": "D Minor", "🎹 Key: Bb M": "Bb Major", "BPM and KEY: 176 D Major": "D Major",
     "► 144 BPM / C MIN": "C Minor", "108bpm, Amin": "A Minor", "🎵 146bpm; D#min": "D# Minor", "KEY: C-minor": "C Minor",
-    "KEY - Fminor": "F Minor", "KEY: D#Major": "D# Major", "BPM 144 key AbMin": "G# Minor", "BPM: 93 | Key: Ebm": "D# Minor",
+    "KEY - Fminor": "F Minor", "KEY: D#Major": "D# Major", "BPM 144 key AbMin": "Ab Minor", "BPM: 93 | Key: Ebm": "Eb Minor",
     "85 bpm C minor": "C Minor", "🎵 KEY - G♯m": "G# Minor", "bpm: 143 key: e minor": "E Minor", "140 BPM / F#m": "F# Minor",
-    "Tonalité : Do# mineur": "C# Minor", "La mineur 140 bpm": "A Minor", "Key: C flat major": "B Major", "[A Minor] sad beat | A Minor": "A Minor",
-    "Key: B minor": "B Minor", "Key: Am": "A Minor", "120 bpm A major": "A Major", "Bb minor": "A# Minor",
-    "Key: A-Flat-min": "G# Minor", "133 / G#m": "G# Minor", "G#m - 133": "G# Minor", "🎹 140 | Bbm": "A# Minor", "Sad Type Beat [150 Em]": "E Minor",
+    "Tonalité : Do# mineur": "C# Minor", "La mineur 140 bpm": "A Minor", "Key: C flat major": "Cb Major", "[A Minor] sad beat | A Minor": "A Minor",
+    "Key: B minor": "B Minor", "Key: Am": "A Minor", "120 bpm A major": "A Major", "Bb minor": "Bb Minor",
+    "Key: A-Flat-min": "Ab Minor", "133 / G#m": "G# Minor", "G#m - 133": "G# Minor", "🎹 140 | Bbm": "Bb Minor", "Collab with someone // 150 / Bbm": "Bb Minor", "Si bémol mineur": "Bb Minor", "150 / A#m": "A# Minor", "Sad Type Beat [150 Em]": "E Minor",
 }
 NOT_KEYS = ["This is a major label", "WE HAVE A MAJOR HIT", "I Am Legend type beat", "2AM in Flint", '[FREE] Drill Type Beat "KEY" x UK Drill',
             "Key and BPM are listed on my beatstore", "in a minor way", "BPM: 140", "Email me: prod@gmail.com", "a min or two", "Key: C", "Am I wrong?",

@@ -67,6 +67,7 @@ With your set open in Live, play a type beat on YouTube. The badge appears: the 
 - **Settings:** in the same sheet, under the switch. See below.
 - **Where the badge is:** the key is under the video's title, and the recording pill next to YouTube's like button. If that row is too narrow, the recording buttons join the key's line. When you scroll down, both float in the bottom left corner.
 - **Change beat:** just open another one. The key follows the beat playing in the tab you're looking at.
+- **Sharp or flat:** a key written on YouTube keeps its author's spelling, like Bb Minor. Keys found in the audio or picked by hand use sharps. AutoTune gets the same note either way.
 - **Wrong key:** click **Wrong key?** or press Option+K to try the next likely key, or pick one from the menu. jamkey remembers your choice for that beat. To undo it, choose **Forget and find again** at the bottom of the menu.
 - **No badge on a beat:** jamkey didn't detect it as one, so it left everything alone. Click the jamkey icon in the toolbar, then **Use it**.
 - **Who's singing:** the badge shows your voice tracks, the ones with AutoTune. Click a name to arm that track in Live and turn the others off. Click it again to turn the mic off. If you arm a track in Live itself, the badge follows. On speakers, turn the mic off when nobody sings, or you may get feedback.

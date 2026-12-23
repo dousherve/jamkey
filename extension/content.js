@@ -1,4 +1,3 @@
-const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const SOURCE = { description: "from the description", audio: "heard in the audio", you: "picked by you" };
 
 // The helper decides what's a beat (keyparse.py). While Ableton is closed, the title has to do.
@@ -106,7 +105,7 @@ root.innerHTML = `
 const $ = (s) => root.querySelector(s);
 const spot = $(".spot"), badge = $(".badge"), select = $("select"), note = $(".note"), bpm = $(".bpm"), next = $(".next"), retry = $(".retry"), rec = $(".rec"), dot = $(".dot"), live = $(".live"), star = $(".star"), mic = $(".mic"), browse = $(".browse"), jam = $(".jam");
 select.add(new Option("Chromatic", "chromatic"));
-for (const mode of ["minor", "major"]) NOTES.forEach((n, i) => select.add(new Option(`${n} ${mode === "minor" ? "Minor" : "Major"}`, `${mode}:${i}`)));
+for (const mode of ["minor", "major"]) NOTES.forEach((_, i) => select.add(new Option(keyName({ root: i, mode }), `${mode}:${i}`)));
 select.append(document.createElement("hr"), new Option("Forget and find again", "again"));
 document.documentElement.append(host);
 
@@ -211,6 +210,11 @@ function render(b) {
   badge.style.setProperty("--dot", !b.voices && !b.opening ? "#7b818c" : "#f0b43c");
   select.hidden = !["ready", "listening", "failed"].includes(b.status);
   select.value = value(b.key);
+  for (const o of select.options) {
+    const [mode, root] = o.value.split(":");
+    const name = root && keyName([b.key, b.written].find((k) => k?.note && value(k) === o.value) ?? { root, mode });
+    if (name && o.text !== name) o.text = name;
+  }
   select.options[select.length - 1].disabled = !ready;
   bpm.textContent = b.bpm ? `${b.bpmGuess ? "~" : ""}${b.bpm} BPM` : "";
   next.hidden = !ready || !(b.options?.length > 1);

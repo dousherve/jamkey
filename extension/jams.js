@@ -1,5 +1,4 @@
 const $ = (s, from = document) => from.querySelector(s);
-const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const PLAY = "M4 2.2v11.6L13.5 8z", PAUSE = "M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z";
 const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":").replace(/^0:0?/, "");
 const plain = (track) => track.replace(/^\d+\s+/, ""); // Live shows "2 LH" for the second track
@@ -81,7 +80,7 @@ function drawBeat(jam, beat) {
   const el = $("#beat").content.cloneNode(true).firstElementChild;
   $(".title", el).textContent = $(".title", el).title = beat.title;
   const who = beat.singers.map(plain).join(" and ");
-  $(".soft", el).textContent = [beat.key ? `${NOTES[beat.key.root]} ${beat.key.mode === "minor" ? "Minor" : "Major"}` : "Chromatic", beat.bpm && `${beat.bpm} BPM`,
+  $(".soft", el).textContent = [beat.key ? keyName(beat.key) : "Chromatic", beat.bpm && `${beat.bpm} BPM`,
     beat.sung >= 1 ? `${who || "Voice"} for ${clock(beat.sung)}` : "", beat.author].filter(Boolean).join(" · ");
 
   const star = $(".star", el);

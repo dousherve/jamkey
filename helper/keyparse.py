@@ -33,7 +33,10 @@ def _key(m):
     shift = 1 if acc in ("#", "♯", "sharp", "dièse") else -1 if acc in ("♭", "flat", "bémol") or g.get("flat") else 0
     mode = g["mode"]
     minor = mode == "m" or (mode != "M" and mode.lower().startswith("min"))
-    return {"root": (_SEMI[note] + shift) % 12, "mode": "minor" if minor else "major"}
+    root = (_SEMI[note] + shift) % 12
+    written = note + {1: "#", -1: "b", 0: ""}[shift]
+    # A# and Bb are the same note for AutoTune, but we show the one that was written.
+    return {"root": root, "mode": "minor" if minor else "major", **({"note": written} if written != NAMES[root] else {})}
 
 
 def _article(m, line):
@@ -87,4 +90,4 @@ def looks_like_beat(title, description=""):
 
 
 def name(key):
-    return f"{NAMES[key['root']]} {key['mode'].capitalize()}"
+    return f"{key.get('note') or NAMES[key['root']]} {key['mode'].capitalize()}"
