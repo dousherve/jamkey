@@ -10,39 +10,37 @@ const host = document.createElement("div");
 const root = host.attachShadow({ mode: "closed" });
 root.innerHTML = `
 <style>
-  :host { all: initial }
-  .badge { position: fixed; left: 16px; bottom: 16px; z-index: 2147483000; display: flex; align-items: center; gap: 14px;
-    padding: 10px 14px; border-radius: 12px; background: #14161a; color: #f2f3f5; border: 1px solid #2c3038;
-    box-shadow: 0 6px 24px rgb(0 0 0 / .35); font: 13px/1.35 system-ui, sans-serif }
+  :host { all: initial; color: #0f0f0f; font-family: Roboto, Arial, sans-serif; color-scheme: light; --chip: 5%; --page: #fff }
+  :host-context(html[dark]) { color: #f1f1f1; color-scheme: dark; --chip: 10%; --page: #0f0f0f }
+  /* A pill like YouTube's own buttons. */
+  .badge { box-sizing: border-box; height: 40px; padding: 0 6px 0 14px; border-radius: 20px; white-space: nowrap; font-size: 12px; line-height: 16px;
+    display: grid; grid: "dot key bpm button" auto "dot note note button" auto / auto auto 1fr auto; align-content: center; gap: 0 8px;
+    background: color-mix(in srgb, currentColor var(--chip), transparent) }
+  .badge > span:has(select) { display: contents }
   .badge[hidden], [hidden] { display: none !important }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dot, #7b818c); flex: none }
+  .dot { grid-area: dot; align-self: center; margin-right: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--dot, #7b818c) }
   .busy .dot { animation: pulse 1s ease-in-out infinite alternate }
   @keyframes pulse { to { opacity: .25 } }
-  @media (prefers-reduced-motion: reduce) { .busy .dot { animation: none } }
-  select { font: 600 17px/1.2 system-ui, sans-serif; color: inherit; background: transparent; border: 0; margin-left: -4px; padding: 2px 0; cursor: pointer }
-  select option { color: #111; background: #fff; font-size: 13px }
-  .note { color: #a4aab5 }
-  .bpm { font-variant-numeric: tabular-nums; white-space: nowrap }
-  button { font: inherit; color: inherit; background: #262a32; border: 1px solid #3a3f4a; border-radius: 8px; padding: 5px 10px; cursor: pointer; white-space: nowrap }
-  button:hover { background: #313641 }
+  select { grid-area: key; margin-left: -4px; padding: 0 4px 0 0; border: 0; background: transparent; color: inherit; cursor: pointer;
+    font: inherit; font-size: 14px; font-weight: 500; line-height: 20px; field-sizing: content }
+  select option { font-size: 13px }
+  .bpm { grid-area: bpm; align-self: center; opacity: .7; font-variant-numeric: tabular-nums }
+  .note { grid-area: note; padding-right: 8px; opacity: .7 }
+  button { grid-area: button; align-self: center; height: 28px; margin-left: 6px; padding: 0 12px; border: 0; border-radius: 14px; cursor: pointer;
+    font: inherit; font-weight: 500; color: inherit; background: color-mix(in srgb, currentColor 10%, transparent) }
+  button:hover { background: color-mix(in srgb, currentColor 20%, transparent) }
+  :focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
+  .slim :is(.note, .bpm) { display: none }
+  .slim select, select[hidden] ~ .note { grid-row: 1 / -1; align-self: center }
   /* In YouTube's own row, next to the like button. The !important ones must beat YouTube's styles. */
-  :host(.jamkey-row) { position: absolute !important; align-self: flex-start !important; color: inherit; font-family: inherit; --chip: 5% }
-  :host-context(html[dark]) { --chip: 10% }
-  .row .badge { position: static; z-index: auto; box-sizing: border-box; height: 40px; padding: 0 6px 0 14px; border: 0; border-radius: 20px; box-shadow: none;
-    display: grid; grid: "dot key bpm button" auto "dot note note button" auto / auto auto 1fr auto; align-content: center; gap: 0 8px; white-space: nowrap;
-    background: color-mix(in srgb, currentColor var(--chip), transparent); color: inherit; font-family: inherit; font-size: 12px; line-height: 16px }
-  .row .badge > span:has(select) { display: contents }
-  .row .dot { grid-area: dot; align-self: center; margin-right: 2px }
-  .row select { grid-area: key; font-family: inherit; font-size: 14px; font-weight: 500; line-height: 20px; padding: 0 4px 0 0; field-sizing: content }
-  .row .bpm { grid-area: bpm; align-self: center; opacity: .7 }
-  .row .note { grid-area: note; color: inherit; opacity: .7 }
-  .row.slim :is(.note, .bpm) { display: none }
-  .row.slim select, .row select[hidden] ~ .note { grid-row: 1 / -1; align-self: center }
-  .row button { grid-area: button; align-self: center; height: 28px; margin-left: 6px; padding: 0 12px; border: 0; border-radius: 14px; font-weight: 500; background: color-mix(in srgb, currentColor 10%, transparent) }
-  .row button:hover { background: color-mix(in srgb, currentColor 20%, transparent) }
-  :focus-visible { outline: 2px solid #35d0a5; outline-offset: 2px }
+  :host(.jamkey-row) { position: absolute !important; align-self: flex-start !important; color: inherit; font-family: inherit }
+  /* Floating in the corner: the same pill, on a solid page background. Under its top bar, menus and messages. */
+  .corner { position: fixed; left: 24px; bottom: 24px; z-index: 2019; border-radius: 20px; background: var(--page);
+    box-shadow: 0 4px 16px rgb(0 0 0 / .25), 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent); animation: rise .2s ease-out }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px) } }
+  @media (prefers-reduced-motion: reduce) { .busy .dot, .corner { animation: none } }
 </style>
-<div class="spot"><div class="badge" role="status" hidden>
+<div class="spot corner"><div class="badge" role="status" hidden>
   <span class="dot"></span>
   <span><select aria-label="Key sent to AutoTune"></select><div class="note"></div></span>
   <span class="bpm"></span>
@@ -70,7 +68,7 @@ function place() {
     if (host.parentNode !== row) row.append(host);
     host.className = "jamkey-row";
     const fits = (slim) => {
-      spot.className = slim ? "row slim" : "row";
+      spot.className = slim ? "slim" : "";
       return badge.offsetWidth <= right - left - 24;
     };
     // Tight: keep only the key and the button, the tooltip has the rest. Without a key, the note is the message.
@@ -82,7 +80,8 @@ function place() {
     }
   }
   if (host.parentNode !== document.documentElement) document.documentElement.append(host);
-  host.className = spot.className = host.style.margin = "";
+  host.className = host.style.margin = "";
+  spot.className = "corner";
 }
 let frame = 0;
 const replace = () => { frame ||= requestAnimationFrame(() => { frame = 0; place(); }); };
