@@ -120,7 +120,7 @@ Each jam is a folder in `~/Music/jamkey` (or the folder you chose), named after 
 
 - `voice.wav`: the mic on input 1, without AutoTune
 - `heard.wav`: what the Mac plays through the Scarlett: the beat, and your voice with AutoTune when its track is armed
-- `beats.txt`: the beats in order, with their time, key, BPM, link and who was armed in Live
+- `prods.txt`: the beats in order, with their time, key, BPM, link and who was armed in Live
 - `Prods`: the beats themselves, as `.m4a` files (you can turn this off)
 - `log.jsonl`: the same in full detail, including the exact position in each beat
 

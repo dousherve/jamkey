@@ -144,7 +144,7 @@ def clock(s):
 
 
 def write_summary(folder):
-    """beats.txt, for people."""
+    """prods.txt, for people."""
     events = read(folder)
     start, stop = (next((e for e in events if e["event"] == n), None) for n in ("start", "stop"))
     if not start:
@@ -155,4 +155,4 @@ def write_summary(folder):
         details = [keyparse.name(b["key"]) if b["key"] else "Chromatic", f"{b['bpm']} BPM" if b["bpm"] else "", " + ".join(b["armed"])]
         lines += [f"{clock(b['spans'][0]['start'])} to {clock(b['spans'][-1]['end'])}  {b['title'] or b['id']}",
                   "    " + ", ".join(d for d in details if d), f"    https://youtu.be/{b['id']}", ""]
-    (Path(folder) / "beats.txt").write_text("\n".join(lines))
+    (Path(folder) / "prods.txt").write_text("\n".join(lines))

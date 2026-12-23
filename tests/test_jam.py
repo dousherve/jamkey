@@ -72,7 +72,7 @@ def test_a_jam():
         i = round(span["start"] * 48000); want = round(wall * 48000) % fake_card.PERIOD
         found = next(k for k in range(-2400, 2400) if np.array_equal(heard[i:i + 64, 0], fake_card.NOISE[(want + k + np.arange(64)) % fake_card.PERIOD]))
         assert abs(found) < 480, (found, "samples off")
-    text = (jam / "beats.txt").read_text(); assert "F Minor, 138 BPM, LH" in text and f"youtu.be/{B}" in text and "E Minor" in text, text
+    text = (jam / "prods.txt").read_text(); assert "F Minor, 138 BPM, LH" in text and f"youtu.be/{B}" in text and "E Minor" in text, text
     r.p.terminate(); print(text)
 
 def test_problems():
@@ -80,7 +80,7 @@ def test_problems():
     assert s == {"recording": None, "recordProblem": "Plug in the Scarlett to record", "jams": str(r.tmp / "jams")} and not r.jams(), s; r.p.terminate()
     r = Rig(47940, JAMKEY_FAKE_UNPLUG="2").helper(); assert r.post("/record", on=True)["recording"]; time.sleep(6.5)
     s = r.post("/status"); assert s["recording"] is None and "unplugged" in s["recordProblem"], s
-    assert abs(len(read(r.jams()[0] / "voice.wav")) / 48000 - 2) < .1 and (r.jams()[0] / "beats.txt").exists(); r.p.terminate()
+    assert abs(len(read(r.jams()[0] / "voice.wav")) / 48000 - 2) < .1 and (r.jams()[0] / "prods.txt").exists(); r.p.terminate()
 
 def test_quick_clicks():
     r = Rig(47980).helper()
