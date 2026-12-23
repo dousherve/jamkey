@@ -27,15 +27,18 @@
   svg { flex: none; width: 26px; height: 26px; fill: currentColor }
   .thin { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
   .top { flex: none; display: flex; align-items: center; gap: 10px }
-  .top img { width: 32px; height: 32px; border-radius: 8px }
+  #logo { position: relative; flex: none; background: none; border-radius: 8px }
+  #logo::after { content: ""; position: absolute; inset: -8px -5px -8px -16px }
+  #logo img { display: block; width: 32px; height: 32px; border-radius: 8px }
   .find { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 18px; border-radius: 24px; color: var(--soft); font-size: 17px }
 
   /* The beat: its picture, its title, and the key and BPM on a small line under it. */
-  .beat { display: flex; align-items: flex-start; gap: 12px; min-height: 66px }
-  .beat img { flex: none; width: 100px; height: 56px; margin-top: 3px; border-radius: 10px; object-fit: cover; background: var(--card) }
+  .beat, .play, #up, .note, .bottom { flex: none }
+  .beat { display: flex; align-items: flex-start; gap: 11px; min-height: 66px }
+  .beat img { flex: none; width: 96px; height: 54px; margin-top: 3px; border-radius: 10px; object-fit: cover; background: var(--card) }
   .beat > div { flex: 1; min-width: 0 }
   h1 { margin: 0; font-size: 17px; line-height: 21px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
-  .keys { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; margin-top: 1px; color: var(--soft); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums }
+  .keys { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; margin-top: 1px; color: var(--soft); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums }
   .keys button { position: relative; height: 24px; background: none; font-weight: 600; white-space: nowrap }
   .keys button::after { content: ""; position: absolute; inset: -8px -6px -12px } /* easier to hit than it looks */
   #key { display: flex; align-items: center; gap: 2px; color: var(--text) }
@@ -83,6 +86,7 @@
   dialog button { height: 58px; border-radius: 16px; font-size: 19px; font-weight: 600 }
   dialog button[aria-pressed=true] { background: var(--text); color: var(--page) }
   #notes { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); gap: 8px }
+  #languages .row { margin: 0 }
   #chromatic { width: 100%; height: 50px; font-size: 16px }
 
   form { display: flex; align-items: center; gap: 6px }
@@ -90,6 +94,7 @@
   form label .thin { color: var(--soft) }
   form label:focus-within { outline: 2px solid var(--green) }
   form input { flex: 1; min-width: 0; width: 0; appearance: none; background: none; outline: none; font-size: 17px; user-select: text; -webkit-user-select: text }
+  form input:focus-visible { outline: none }
   form input::placeholder { color: var(--soft); opacity: 1 }
   form input::-webkit-search-cancel-button { display: none }
   #close { height: 48px; padding: 0 8px; background: none; font-size: 17px; font-weight: 600 }
@@ -105,7 +110,7 @@
   .hit b { font-size: 15px; line-height: 19px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
   .hit small { display: block; margin-top: 3px; color: var(--soft); font-size: 14px; line-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
   .hit small.known { color: var(--text); font-weight: 600 }
-  .later { flex: none; width: 58px; height: 52px; padding: 0 10px; border-radius: 16px; font-size: 14px; line-height: 17px; font-weight: 600 }
+  .later { flex: none; width: 62px; height: 52px; padding: 0 4px; word-spacing: 100px; /* one word on each line */ border-radius: 16px; font-size: 14px; line-height: 17px; font-weight: 600 }
   .later[aria-pressed=true] { background: var(--text); color: var(--page) }
   .bar { flex: none; display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 8px 0 16px; border-radius: 22px; background: var(--card) }
   .bar div { flex: 1; min-width: 0; font-size: 15px; line-height: 19px }
@@ -118,48 +123,115 @@
   #away { position: fixed; inset: 0; z-index: 1; display: grid; place-content: center; gap: 8px; padding: 32px; background: var(--page); text-align: center }
   #away b { font-size: 26px; line-height: 32px }
   #away p { max-width: 280px; margin: 0 auto; color: var(--soft); font-size: 17px; line-height: 23px }
+  #away button { justify-self: center; height: 44px; margin-top: 16px; padding: 0 18px; border-radius: 22px; font-size: 16px; font-weight: 600 }
   #awake { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: .01; pointer-events: none }
+  /* Small iPhones */
+  @media (max-width: 389px) { .beat img { width: 80px; height: 45px } }
+  @media (max-height: 600px) { main { gap: 10px } .play button { height: 64px } #star, #rec { height: 92px } #star svg { width: 34px; height: 34px } #mic { min-height: 72px } }
   @media (prefers-reduced-motion: reduce) { .busy { animation: none } }
 </style>
 <main>
-  <div class="top"><img src="/icon.png" alt="jamkey"><button class="find"><svg class="thin" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>Search beats</button></div>
+  <div class="top"><button id="logo" aria-label="Language"><img src="/icon.png" alt=""></button><button class="find"><svg class="thin" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span data-t>Search beats</span></button></div>
   <div class="beat">
     <img id="pic" alt="" hidden>
     <div><h1 id="title"></h1>
-      <div class="keys"><button id="key" aria-label="Choose the key"><span></span><svg class="thin" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><span id="bpm"></span><button id="wrong">Wrong key?</button><button id="use">Use it</button></div></div>
+      <div class="keys"><button id="key" aria-label="Choose the key"><span></span><svg class="thin" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><span id="bpm"></span><button id="wrong" aria-label="Wrong key? Try the next likely one" data-t>Wrong key?</button><button id="use" data-t>Use it</button></div></div>
   </div>
   <div class="row play">
-    <button id="restart"><svg viewBox="0 0 24 24"><path d="M5 5h2.6v14H5zM20 5v14L9 12z"/></svg>Restart</button>
+    <button id="restart"><svg viewBox="0 0 24 24"><path d="M5 5h2.6v14H5zM20 5v14L9 12z"/></svg><span data-t>Restart</span></button>
     <button class="toggle"><svg viewBox="0 0 24 24"><path/></svg><span></span></button>
-    <button id="next"><svg viewBox="0 0 24 24"><path d="M16.4 5H19v14h-2.6zM4 5v14l11-7z"/></svg>Next beat</button>
+    <button id="next"><svg viewBox="0 0 24 24"><path d="M16.4 5H19v14h-2.6zM4 5v14l11-7z"/></svg><span data-t>Next beat</span></button>
   </div>
-  <div id="up"><span>Up next</span><b></b><button id="drop" aria-label="Go back to YouTube's choice"><svg class="thin" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <div id="up"><span data-t>Up next</span><b></b><button id="drop" aria-label="Go back to YouTube's choice"><svg class="thin" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
   <div class="note" role="status" hidden></div>
   <div class="row" id="mic" role="group" aria-label="Who's singing"></div>
   <div class="gap" hidden></div>
   <div class="bottom">
-    <button id="star"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg><span>Star</span></button>
-    <button id="rec"><i></i><span><time></time><small>Hold to stop</small><b>Record</b></span></button>
+    <button id="star"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg><span data-t>Star</span></button>
+    <button id="rec"><i></i><span><time></time><small data-t>Hold to stop</small><b data-t>Record</b></span></button>
   </div>
 </main>
 <section id="search" hidden>
-  <form action="#"><label><svg class="thin" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" aria-label="Search beats" placeholder="Artist, mood or style" maxlength="100"></label><button type="button" id="close">Close</button></form>
+  <form action="#"><label><svg class="thin" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" aria-label="Search beats" placeholder="Artist, mood or style" maxlength="100"></label><button type="button" id="close" data-t>Close</button></form>
   <div class="note" role="status" hidden></div>
   <div id="hint" role="status"></div>
   <div id="hits"></div>
   <div class="bar"><time></time><div><b></b><small></small></div><button class="toggle"><svg viewBox="0 0 24 24"><path/></svg></button></div>
 </section>
-<dialog aria-label="Key"><h2>Key</h2>
-  <div class="row" id="modes"><button data-mode="minor">Minor</button><button data-mode="major">Major</button></div>
+<dialog aria-label="Key"><h2 data-t>Key</h2>
+  <div class="row" id="modes"><button data-mode="minor" data-t>Minor</button><button data-mode="major" data-t>Major</button></div>
   <div class="row" id="notes"></div>
-  <button id="chromatic">Chromatic</button>
+  <button id="chromatic" data-t>Chromatic</button>
 </dialog>
-<div id="away" role="status"><b>Connecting…</b><p></p></div>
+<dialog id="languages" aria-label="Language"><h2 data-t>Language</h2>
+  <div class="row"><button data-lang="en" lang="en">English</button><button data-lang="fr" lang="fr">Français</button></div>
+</dialog>
+<div id="away" role="status"><b></b><p></p><button data-lang></button></div>
 <video id="awake" playsinline disableremoteplayback aria-hidden="true" src="data:video/mp4;base64,{awake}"></video>
 <script>
 const $ = (s) => document.querySelector(s), $$ = (s) => document.querySelectorAll(s);
 const secret = location.hash.slice(1);
 const me = Math.random().toString(36).slice(2);
+
+// ---- French. The English text is the key; tests/test_phone.py checks that none is missing.
+const FR = {
+  "Search beats": "Chercher une prod",
+  "Choose the key": "Choisir la tonalité",
+  "Wrong key?": "Mauvaise ?",
+  "Wrong key? Try the next likely one": "Mauvaise tonalité ? Essayer la suivante",
+  "Use it": "L'utiliser",
+  "Restart": "Recommencer",
+  "Play": "Lecture",
+  "Pause": "Pause",
+  "Next beat": "Prod suivante",
+  "Up next": "À suivre",
+  "Go back to YouTube's choice": "Revenir au choix de YouTube",
+  "Who's singing": "Qui est au micro",
+  "Mic on": "Micro allumé",
+  "Mic off": "Micro coupé",
+  "Star": "Étoile",
+  "Starred": "Ajoutée",
+  "Hold to stop": "Maintiens pour arrêter",
+  "Record": "Enregistrer",
+  "Artist, mood or style": "Artiste, ambiance, style",
+  "Close": "Fermer",
+  "Key": "Tonalité",
+  "Minor": "Mineur",
+  "Major": "Majeur",
+  "{note} Minor": "{note} mineur",
+  "{note} Major": "{note} majeur",
+  "Chromatic": "Chromatique",
+  "Language": "Langue",
+  "Finding the key…": "Recherche de la tonalité…",
+  "Not detected as a beat": "Prod non reconnue",
+  "No beat playing": "Aucune prod en cours",
+  "Open YouTube in Chrome on the Mac": "Ouvre YouTube dans Chrome sur le Mac",
+  "Chrome wants a click first: click anywhere on the YouTube page on the Mac. Once is enough.": "Chrome attend un clic : sur le Mac, clique une fois sur la page YouTube.",
+  "A project is open in Ableton: its key stays": "Un projet est ouvert dans Ableton : il garde sa tonalité",
+  "Ableton isn't answering": "Ableton ne répond pas",
+  "No AutoTune with Key and Scale in this set": "Aucun AutoTune avec Key et Scale dans ce set",
+  "Couldn't find the key, choose it here": "Tonalité introuvable, choisis-la ici",
+  "Jam saved": "Jam enregistrée",
+  "The Mac didn't answer. Try again.": "Le Mac n'a pas répondu. Réessaie.",
+  "Connecting…": "Connexion…",
+  "Not connected": "Pas connecté",
+  "On the Mac, click the jamkey icon in Chrome and scan the code there.": "Sur le Mac, clique sur l'icône jamkey dans Chrome et scanne le code.",
+  "Waiting for Ableton": "En attente d'Ableton",
+  "Leave this page open. It comes back by itself. If Ableton is open, check that this phone is on the same Wi-Fi.": "Laisse cette page ouverte, elle revient toute seule. Si Ableton est ouvert, vérifie que ce téléphone est sur le même Wi-Fi.",
+  "Playing": "En cours",
+  "Play next": "Lire ensuite",
+  "Played last": "Dernières prods jouées",
+  "The beats you play will be here.": "Tes prods jouées seront ici.",
+  "Searching YouTube…": "Recherche sur YouTube…",
+  "Results for “{words}”": "Résultats pour « {words} »",
+  "Nothing for “{words}”. Try other words.": "Rien pour « {words} ». Essaie d'autres mots."
+};
+// French puts a space before these, and a line must not break there.
+for (const en in FR) FR[en] = FR[en].replace(/ (?=[?!:;»])|(?<=«) /g, "\u00a0");
+// The phone's own language, until another one is chosen on it.
+let lang = navigator.language?.toLowerCase().startsWith("fr") ? "fr" : "en";
+try { lang = localStorage.getItem("lang") ?? lang; } catch {}
+const t = (en, values = {}) => (lang === "fr" ? FR[en] ?? en : en).replace(/\{(\w+)\}/g, (_, name) => values[name]);
 
 // ---- Signing. Browsers only have it built in on https pages, so here's SHA-256.
 const primes = [];
@@ -198,7 +270,7 @@ function sign(text) {
 // ---- Talking to the Mac
 let run = "", gone = false;
 async function ask(path, body = {}) {
-  const text = JSON.stringify({ ...body, me });
+  const text = JSON.stringify({ ...body, me, lang });
   for (let again = 0; again < 2; again++) {
     const once = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16)).join("");
     const r = await fetch(path, { method: "POST", headers: { "X-Jamkey": `${run} ${once} ${sign(`${run}\n${once}\n${path}\n${text}`)}` }, body: text, signal: AbortSignal.timeout(30000) });
@@ -233,7 +305,7 @@ function hear(answer) {
   late = answer.now - Date.now();
   const before = now;
   now = { seen: before?.seen, ...answer };
-  if (before?.recording && !now.recording) say(now.recordProblem ?? "Jam saved", !now.recordProblem);
+  if (before?.recording && !now.recording) say(now.recordProblem ?? t("Jam saved"), !now.recordProblem);
   else if (now.recordProblem && now.recordProblem !== before?.recordProblem && before) say(now.recordProblem);
   render();
 }
@@ -243,9 +315,9 @@ function showAway() {
   $("#away").hidden = !away;
   if (!away) return;
   const connecting = !gone && secret && !now && !(lost && Date.now() - lost > 2500);
-  $("#away b").textContent = gone || !secret ? "Not connected" : connecting ? "Connecting…" : "Waiting for Ableton";
-  $("#away p").textContent = gone || !secret ? "On the Mac, click the jamkey icon in Chrome and scan the code there." : connecting ? "" :
-    "Leave this page open. It comes back by itself. If Ableton is open, check that this phone is on the same Wi-Fi.";
+  $("#away b").textContent = gone || !secret ? t("Not connected") : connecting ? t("Connecting…") : t("Waiting for Ableton");
+  $("#away p").textContent = gone || !secret ? t("On the Mac, click the jamkey icon in Chrome and scan the code there.") : connecting ? "" :
+    t("Leave this page open. It comes back by itself. If Ableton is open, check that this phone is on the same Wi-Fi.");
 }
 
 let said = { text: "", until: 0 };
@@ -265,13 +337,13 @@ async function tap(button, path, body, rest = 500) {
     hear(answer);
     return answer;
   } catch {
-    if (!gone) say("The Mac didn't answer. Try again.");
+    if (!gone) say(t("The Mac didn't answer. Try again."));
   }
 }
 
 // ---- What's on screen
 const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-const keyName = (key) => (key ? `${key.note ?? NOTES[key.root]} ${key.mode === "minor" ? "Minor" : "Major"}` : "Chromatic");
+const keyName = (key) => (key ? t(key.mode === "minor" ? "{note} Minor" : "{note} Major", { note: key.note ?? NOTES[key.root] }) : t("Chromatic"));
 const tempo = (b) => (b?.bpm ? `${b.bpmGuess ? "~" : ""}${b.bpm} BPM` : "");
 const same = (a, b) => a?.root === b?.root && a?.mode === b?.mode;
 const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":").replace(/^0:0?/, "");
@@ -286,17 +358,17 @@ function render() {
   document.body.classList.toggle("live", !!now.recording);
   $("#pic").hidden = !b;
   if (b && $("#pic").dataset.id !== b.id) { $("#pic").src = picture(b.id); $("#pic").dataset.id = b.id; }
-  write($("#title"), b ? b.title : now.youtube ? "No beat playing" : "Open YouTube in Chrome on the Mac");
+  write($("#title"), b ? b.title : now.youtube ? t("No beat playing") : t("Open YouTube in Chrome on the Mac"));
   $("#key").hidden = !beaten;
   $("#key").classList.toggle("busy", busy);
-  write($("#key span"), busy ? "Finding the key…" : ready ? keyName(b.key) : "Choose the key");
-  write($("#bpm"), !b ? "" : beaten ? tempo(b) : "Not detected as a beat");
+  write($("#key span"), busy ? t("Finding the key…") : ready ? keyName(b.key) : t("Choose the key"));
+  write($("#bpm"), !b ? "" : beaten ? tempo(b) : t("Not detected as a beat"));
   $("#use").hidden = !b || beaten;
   $("#wrong").hidden = !ready || !(b.options?.length > 1); // as on the Mac: only when there's another likely key
   for (const el of $$(".toggle")) {
     el.disabled = !b;
     el.querySelector("path").setAttribute("d", b?.playing ? "M6 5h4v14H6zM14 5h4v14h-4z" : "M7 4.5v15L20 12z");
-    el.ariaLabel = b?.playing ? "Pause" : "Play";
+    el.ariaLabel = b?.playing ? t("Pause") : t("Play");
     if (el.querySelector("span")) write(el.querySelector("span"), el.ariaLabel);
   }
   $("#restart").disabled = !b;
@@ -306,11 +378,11 @@ function render() {
   $("#drop").hidden = !now.lined;
 
   const words = Date.now() < said.until ? said.text :
-    b?.blocked && !b.playing ? "Chrome wants a click first: click anywhere on the YouTube page on the Mac. Once is enough." :
-    now.project ? "A project is open in Ableton: its key stays" :
-    beaten && b.voices === null ? "Ableton isn't answering" :
-    beaten && !b.voices && !busy ? "No AutoTune with Key and Scale in this set" :
-    b?.status === "failed" ? "Couldn't find the key, choose it here" : "";
+    b?.blocked && !b.playing ? t("Chrome wants a click first: click anywhere on the YouTube page on the Mac. Once is enough.") :
+    now.project ? t("A project is open in Ableton: its key stays") :
+    beaten && b.voices === null ? t("Ableton isn't answering") :
+    beaten && !b.voices && !busy ? t("No AutoTune with Key and Scale in this set") :
+    b?.status === "failed" ? t("Couldn't find the key, choose it here") : "";
   for (const note of $$(".note")) { write(note, words); note.hidden = !words; }
 
   const mic = $("#mic");
@@ -320,15 +392,15 @@ function render() {
   now.singers.forEach(({ name, armed }, i) => {
     const s = mic.children[i];
     write(s.firstChild, name.replace(/^\d+\s+/, "")); // Live shows "2 LH" for the second track
-    write(s.lastChild, armed ? "Mic on" : "Mic off");
+    write(s.lastChild, armed ? t("Mic on") : t("Mic off"));
     s.ariaPressed = String(armed);
   });
   $("#star").hidden = $("#rec small").hidden = $("#rec time").hidden = !now.recording;
   $("#rec b").hidden = !!now.recording;
   $("#rec").disabled = !inLive && !now.recording;
 
-  write($(".bar b"), b?.title ?? "No beat playing");
-  write($(".bar small"), !beaten ? "" : busy ? "Finding the key…" : ready ? keyName(b.key) : "");
+  write($(".bar b"), b?.title ?? t("No beat playing"));
+  write($(".bar small"), !beaten ? "" : busy ? t("Finding the key…") : ready ? keyName(b.key) : "");
   for (const item of $$(".item")) mark(item);
   tick();
 }
@@ -354,8 +426,8 @@ $("#star").addEventListener("click", async (e) => {
   const button = e.currentTarget, answer = await tap(button, "/star");
   if (!answer?.starred) return;
   button.classList.add("done");
-  write(button.querySelector("span"), "Starred");
-  setTimeout(() => { button.classList.remove("done"); write(button.querySelector("span"), "Star"); }, 1500);
+  write(button.querySelector("span"), t("Starred"));
+  setTimeout(() => { button.classList.remove("done"); write(button.querySelector("span"), t("Star")); }, 1500);
 });
 
 // One tap starts a recording. To stop it, hold: a stray tap can't cut a jam in two.
@@ -396,7 +468,7 @@ $("#modes").addEventListener("click", (e) => { if (e.target.dataset.mode) { mode
 const choose = (button, key) => { dialog.close(); tap(button, "/choose", { id: chosen, ...key }); };
 $("#notes").addEventListener("click", (e) => { const root = [...$("#notes").children].indexOf(e.target); if (root >= 0) choose(e.target, { root, mode }); });
 $("#chromatic").addEventListener("click", (e) => choose(e.target, { mode: "chromatic" }));
-dialog.addEventListener("click", (e) => e.target === dialog && e.clientY < dialog.getBoundingClientRect().top && dialog.close());
+for (const d of $$("dialog")) d.addEventListener("click", (e) => e.target === d && e.clientY < d.getBoundingClientRect().top && d.close());
 $("#wrong").addEventListener("click", (e) => {
   const { id, key, options } = now.beat, { root, mode } = options[(options.findIndex((o) => same(o, key)) + 1) % options.length];
   tap(e.currentTarget, "/choose", { id, root, mode });
@@ -431,24 +503,24 @@ function list(beats, hint) {
 function mark(item) {
   const b = item.beat, small = item.querySelector("small"), later = item.querySelector(".later"), playing = now.beat?.id === b.id, next = now.lined && now.next.id === b.id;
   const known = [b.key && keyName(b.key), tempo(b)].filter(Boolean).join(" · ");
-  write(small, playing ? "Playing" : known || b.author || "");
+  write(small, playing ? t("Playing") : known || b.author || "");
   small.className = playing || known ? "known" : "";
   later.hidden = playing;
   later.ariaPressed = String(!!next);
-  write(later, next ? "Up next" : "Play next");
+  write(later, next ? t("Up next") : t("Play next"));
 }
 async function load(path, body, hint) {
   const mine = ++asking;
   write($("#hint"), hint);
   $("#hint").classList.add("busy");
   let answer;
-  try { answer = await ask(path, body); } catch { answer = { problem: "The Mac didn't answer. Try again." }; }
+  try { answer = await ask(path, body); } catch { answer = { problem: t("The Mac didn't answer. Try again.") }; }
   if (mine !== asking) return;
   $("#hint").classList.remove("busy");
   if (answer.problem) { write($("#hint"), ""); return say(answer.problem); }
   return answer.beats;
 }
-const last = async () => { const beats = await load("/last", {}, "Played last"); if (beats) list(beats, beats.length ? "Played last" : "The beats you play will be here."); };
+const last = async () => { const beats = await load("/last", {}, t("Played last")); if (beats) list(beats, beats.length ? t("Played last") : t("The beats you play will be here.")); };
 $(".find").addEventListener("click", () => { showSearch(true); input.value = ""; $("#hits").replaceChildren(); last(); input.focus(); });
 $("#close").addEventListener("click", () => { asking++; input.blur(); showSearch(false); });
 input.addEventListener("input", () => input.value.trim() || last());
@@ -458,8 +530,8 @@ $("form").addEventListener("submit", async (e) => {
   if (!words) return;
   input.blur();
   $("#hits").replaceChildren();
-  const beats = await load("/search", { words }, "Searching YouTube…");
-  if (beats) list(beats, beats.length ? `Results for “${words}”` : `Nothing for “${words}”. Try other words.`);
+  const beats = await load("/search", { words }, t("Searching YouTube…"));
+  if (beats) list(beats, beats.length ? t("Results for “{words}”", { words }) : t("Nothing for “{words}”. Try other words.", { words }));
 });
 
 // Keep the screen on. Only https pages can ask for that, but a video with sound does it too: this one is black and silent.
@@ -472,7 +544,30 @@ addEventListener("click", stayAwake);
 document.addEventListener("visibilitychange", () => (document.visibilityState === "visible" ? stayAwake() : awake.pause()));
 addEventListener("hashchange", () => location.reload()); // scanned again
 
-showAway();
+// The language: tap the logo. Also offered when the page isn't connected.
+const fixed = [...$$("[data-t]")].map((el) => [el, "text", el.textContent]);
+for (const name of ["aria-label", "placeholder"]) for (const el of $$(`[${name}]`)) fixed.push([el, name, el.getAttribute(name)]);
+function speak() {
+  document.documentElement.lang = lang;
+  for (const [el, name, en] of fixed) name === "text" ? write(el, t(en)) : el.setAttribute(name, t(en));
+  const other = $("#away button");
+  other.dataset.lang = other.lang = lang === "fr" ? "en" : "fr";
+  write(other, lang === "fr" ? "English" : "Français");
+  for (const b of $$("#languages button")) b.ariaPressed = String(b.dataset.lang === lang);
+  render();
+}
+$("#logo").addEventListener("click", () => { $("#languages").showModal(); $("#languages").focus(); });
+addEventListener("click", (e) => {
+  const chosen = e.target.closest?.("[data-lang]")?.dataset.lang;
+  if (!chosen) return;
+  lang = chosen;
+  try { localStorage.setItem("lang", lang); } catch {}
+  said.until = 0;
+  $("#languages").close();
+  speak();
+});
+
+speak();
 if (secret) follow();
 </script>
 </html>

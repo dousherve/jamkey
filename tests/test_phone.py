@@ -1,5 +1,5 @@
 """The phone page's door, with a pretend phone, extension and Ableton. No internet, nothing on the network."""
-import hashlib, hmac, http.client, json, os, pathlib, secrets, stat, sys, threading, time, urllib.error
+import hashlib, hmac, html.parser, http.client, json, os, pathlib, re, secrets, stat, sys, threading, time, urllib.error
 from test_jam import Rig, A, B, ROOT
 import phone
 
@@ -30,6 +30,21 @@ def later(f, *a, **k):
         try: out.append(f(*a, **k))
         except OSError as e: out.append(e)  # the helper stopped
     t = threading.Thread(target=go, daemon=True); t.start(); return lambda: (t.join(25), out[0])[1]
+
+def test_french():
+    page = (ROOT / "helper/phone.html").read_text(); table = re.search(r"const FR = (\{.*?\n\});", page, re.S); french = json.loads(table[1]); script = page.replace(table[0], "").split("<script>")[1]
+    said = set(re.findall(r'"((?:[^"\\]|\\.)*)"', " ".join(re.findall(r"\bt\(([^()]*)", script)))) - {"minor"}; bare = []  # t(a ? "x" : "y") counts for both
+    class Texts(html.parser.HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            self.tag, attrs = tag, dict(attrs); self.t = "data-t" in attrs or "lang" in attrs; said.update(attrs[a] for a in ("aria-label", "placeholder") if a in attrs)
+        def handle_data(self, text):
+            if text.strip() and self.tag not in ("style", "script", "title"): said.add(text) if self.t else bare.append(text)
+    Texts().feed(page.split("<script>")[0]); said.difference_update({"English", "Français"})
+    assert not bare, bare  # words on the page that nobody translates
+    assert said == set(french), (said - set(french), set(french) - said)
+    rest = re.sub(r"\bt\([^()]*\)", "", re.sub(r"//.*", "", script)); left = [x for x in re.findall(r'"([A-Z][a-z]+[^"]*)"', rest) + re.findall(r"`([A-Z][a-z]+ [^`]*)`", rest) if x not in ("English", "Français", "X-Jamkey", "NotAllowedError")]; assert not left, left
+    for en, fr in french.items():
+        assert fr and re.findall(r"\{\w+\}", en) == re.findall(r"\{\w+\}", fr) and not re.search(r"[^ ][?!:;»]|«[^ ]|\b(vous|votre|beats?)\b", fr), fr
 
 def test_door():
     r = rig(48600); assert closed(48602) and r.post("/phone") == {"on": False} and not (r.tmp / "phone.json").exists()  # off until turned on

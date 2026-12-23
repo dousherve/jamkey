@@ -92,6 +92,7 @@ Several phones can use it at the same time: each one scans the code (**Show code
 - **Up next:** what YouTube plays next, or the beat you lined up. The cross goes back to YouTube's.
 - **YouTube must be open** in Chrome on the Mac. The page plays beats in that tab.
 - **The screen stays on** after your first tap, as long as the page is open.
+- **English or French:** the page follows the phone's language. To change it, tap the jamkey logo. Each phone keeps its own.
 
 What it means for safety: the phone can do what's on the page and nothing else. It can't reach your files, recordings or settings. Without the code, nobody can use it. But the connection isn't encrypted: others on the same Wi-Fi could see which beat you're playing and what you tap, and someone able to tamper with the network could do more. Use it at home, and turn it off elsewhere.
 
