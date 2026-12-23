@@ -4,7 +4,7 @@ const SOURCE = { description: "from the description", audio: "heard in the audio
 let beat = null; // what page.js read: { id, title, description }
 let shown = null; // the helper's last answer
 let timer = 0;
-let on = false; // the toolbar icon's switch, read below
+let on = false; // the switch in the toolbar icon's sheet, read below
 
 const host = document.createElement("div");
 const root = host.attachShadow({ mode: "closed" });
@@ -135,7 +135,7 @@ function hearRecording(b, asked = false) {
   if (!("recording" in b)) return;
   const problem = b.recordProblem && (asked || (recording && b.recordProblem !== notice.text));
   if (problem) notice = { text: b.recordProblem, until: Date.now() + 10000 };
-  else if (asked && recording && !b.recording) notice = { text: "Saved in Music > jamkey", until: Date.now() + 6000 };
+  else if (asked && recording && !b.recording) notice = { text: b.jams ? `Saved in ${b.jams}` : "Jam saved", until: Date.now() + 6000 };
   const started = b.recording && !recording;
   recording = b.recording;
   if (started) tellPosition();

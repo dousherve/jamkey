@@ -10,9 +10,9 @@ import time
 from pathlib import Path
 
 import jamlog
+import settings
 
 HERE = Path(__file__).resolve().parent
-JAMS = Path(os.environ.get("JAMKEY_JAMS", "~/Music/jamkey")).expanduser()
 STATE = Path(os.environ.get("JAMKEY_STATE", HERE.parent / "recording.json"))  # also the recorder's heartbeat
 WHY = {"unplugged": "The sound card was unplugged. The jam is saved up to there.", "full": "The disk is almost full. The jam is saved up to there."}
 
@@ -73,19 +73,20 @@ def start():
         if folder:
             return
         problem, seen = None, 0
+        jams = settings.folder("jams")
         try:
-            JAMS.mkdir(parents=True, exist_ok=True)
-            if shutil.disk_usage(JAMS).free < 5_000_000_000:
+            jams.mkdir(parents=True, exist_ok=True)
+            if shutil.disk_usage(jams).free < 5_000_000_000:
                 problem = "Not enough free space on the disk to record"
                 return
-            new = JAMS / time.strftime("%Y-%m-%d %H.%M.%S")
+            new = jams / time.strftime("%Y-%m-%d %H.%M.%S")
             while new.exists():  # stopped and started again within a second
                 time.sleep(0.2)
-                new = JAMS / time.strftime("%Y-%m-%d %H.%M.%S")
+                new = jams / time.strftime("%Y-%m-%d %H.%M.%S")
             new.mkdir()
         except OSError as e:
             print("jam:", repr(e), file=sys.stderr, flush=True)
-            problem = "Couldn't write in Music > jamkey"
+            problem = f"Couldn't write in {settings.nice(jams)}"
             return
         folder = new
         STATE.touch()

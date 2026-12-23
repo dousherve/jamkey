@@ -14,7 +14,7 @@ class Rig:
     def __init__(self, port, **env):
         self.port, self.tmp = port, pathlib.Path(tempfile.mkdtemp())
         self.env = {**os.environ, "JAMKEY_PORT": str(port), "JAMKEY_LIVE_PORT": str(port + 1), "JAMKEY_CACHE": str(self.tmp / "b.json"), "JAMKEY_JAMS": str(self.tmp / "jams"),
-                    "JAMKEY_STATE": str(self.tmp / "recording.json"), "JAMKEY_FAKE_CARD": str(ROOT / "tests/fake_card.py"), **env}
+                    "JAMKEY_STATE": str(self.tmp / "recording.json"), "JAMKEY_SETTINGS": str(self.tmp / "settings.json"), "JAMKEY_FAKE_CARD": str(ROOT / "tests/fake_card.py"), **env}
         (self.tmp / "jams").mkdir()
         self.live = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); self.live.bind(("127.0.0.1", port + 1))
         threading.Thread(target=self.answer, daemon=True).start()
@@ -55,7 +55,7 @@ def test_a_jam():
     r.post("/choose", id=B, root=4, mode="minor"); time.sleep(1); r.pos(B, time.time() - t1, False); paused = time.time(); time.sleep(1)
     # Live opens another set: the helper restarts, the recording goes on.
     r.p.terminate(); r.p.wait(5); time.sleep(1); r.helper(); assert r.post("/status")["recording"] == s["recording"]
-    time.sleep(1); e = r.post("/record", on=False); assert e == {"recording": None, "recordProblem": None}, e
+    time.sleep(1); e = r.post("/record", on=False); assert e == {"recording": None, "recordProblem": None, "jams": str(r.tmp / "jams")}, e
     jam, = r.jams(); assert not (r.tmp / "recording.json").exists()
     voice, heard = read(jam / "voice.wav"), read(jam / "heard.wav"); assert len(voice) == len(heard) and voice.shape[1] == 1 and heard.shape[1] == 2
     assert abs(len(voice) / 48000 - (time.time() - s["recording"] / 1000)) < 1.5
@@ -75,7 +75,7 @@ def test_a_jam():
 
 def test_problems():
     r = Rig(47930, JAMKEY_FAKE_MISSING="1").helper(); s = r.post("/record", on=True)
-    assert s == {"recording": None, "recordProblem": "Plug in the Scarlett to record"} and not r.jams(), s; r.p.terminate()
+    assert s == {"recording": None, "recordProblem": "Plug in the Scarlett to record", "jams": str(r.tmp / "jams")} and not r.jams(), s; r.p.terminate()
     r = Rig(47940, JAMKEY_FAKE_UNPLUG="2").helper(); assert r.post("/record", on=True)["recording"]; time.sleep(6.5)
     s = r.post("/status"); assert s["recording"] is None and "unplugged" in s["recordProblem"], s
     assert abs(len(read(r.jams()[0] / "voice.wav")) / 48000 - 2) < .1 and (r.jams()[0] / "beats.txt").exists(); r.p.terminate()
@@ -85,7 +85,7 @@ def test_quick_clicks():
     for _ in range(3): assert r.post("/record", on=True)["recording"]; assert r.post("/record", on=False)["recording"] is None
     assert len(r.jams()) == 3; r.p.terminate()
     r = Rig(47990); (r.tmp / "jams").rmdir(); (r.tmp / "jams").write_text(""); r.helper()
-    assert r.post("/record", on=True) == {"recording": None, "recordProblem": "Couldn't write in Music > jamkey"}; r.p.terminate()
+    assert r.post("/record", on=True) == {"recording": None, "recordProblem": f"Couldn't write in {r.tmp / 'jams'}", "jams": str(r.tmp / "jams")}; r.p.terminate()
 
 def test_live_closed_and_long_jams():
     r = Rig(47950, JAMKEY_STALE="3", JAMKEY_MAX_BYTES="1000000").helper(); r.post("/record", on=True); time.sleep(4); r.p.kill(); time.sleep(9)

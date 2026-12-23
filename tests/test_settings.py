@@ -1,0 +1,54 @@
+"""Settings and kept beats, with a pretend folder dialog. No internet, no windows."""
+import json, os, pathlib, tempfile, time, urllib.error
+os.environ["JAMKEY_SETTINGS"] = tempfile.mkdtemp() + "/settings.json"; os.environ["JAMKEY_BEATS"] = tempfile.mkdtemp() + "/beats"
+from test_jam import Rig
+import beatfiles, settings
+HOME = pathlib.Path.home()
+
+def refused(r, path, **body):
+    try: r.post(path, **body)
+    except urllib.error.HTTPError as e: return e.code
+
+def answered(r):
+    for _ in range(50):
+        if not (s := r.post("/settings"))["choosing"]: return s
+        time.sleep(.1)
+
+def test_folders():
+    tmp = pathlib.Path(tempfile.mkdtemp()); say = tmp / "say"; new = tmp / "Été é jams"; new.mkdir(); locked = tmp / "locked"; locked.mkdir(); locked.chmod(0o500)
+    r = Rig(48010, JAMKEY_FAKE_CHOICE=f'sleep .5; cat "{say}"').helper(); s = r.post("/settings")
+    assert s == {"jams": str(r.tmp / "jams"), "beats": os.environ["JAMKEY_BEATS"], "keepDays": 0, "choosing": False, "problem": None, "recording": None, "recordProblem": None}, s
+    say.write_text("\n"); assert r.post("/folder", which="jams")["choosing"]; assert answered(r) == s  # cancelled
+    say.write_text(f"{locked}\n"); r.post("/folder", which="jams"); a = answered(r); assert a["problem"] == f"Can't write in {locked}" and a["jams"] == s["jams"], a
+    say.write_text(f"{new}\n"); r.post("/folder", which="beats"); r.post("/folder", which="jams"); a = answered(r)  # clicked twice: the last one counts
+    assert a["jams"] == str(new) and a["beats"] == s["beats"] and a["problem"] is None, a
+    assert r.post("/record", on=True)["recording"]; time.sleep(1); assert r.post("/record", on=False)["jams"] == str(new) and len(list(new.iterdir())) == 1 and not r.jams()
+    assert r.post("/settings", keepDays=None)["keepDays"] is None
+    r.p.terminate(); r.p.wait(5); r.helper(); a = r.post("/settings"); assert a["jams"] == str(new) and a["keepDays"] is None, a  # remembered
+    assert refused(r, "/settings", keepDays=3) == refused(r, "/folder", which="../x") == refused(r, "/open", which="x") == refused(r, "/open") == 400
+    (r.tmp / "settings.json").write_text("[oops"); assert r.post("/settings") == s; r.p.terminate()
+
+def test_names():
+    assert settings.nice(HOME / "Music/jamkey") == "Music > jamkey" and settings.nice("/Volumes/SSD/Jams") == "SSD > Jams" and settings.nice("/opt/x") == "/opt/x" and settings.nice(HOME) == str(HOME)
+    assert beatfiles.file_name('../a/b: "c"\n', "x" * 11, ".m4a") == 'a b "c" [xxxxxxxxxxx].m4a', beatfiles.file_name('../a/b: "c"\n', "x" * 11, ".m4a")
+    assert len(beatfiles.file_name("🔥" * 200, "x" * 11, ".m4a").encode()) < 255
+
+def test_kept_beats():
+    folder = settings.folder("beats"); src = pathlib.Path(tempfile.mkdtemp())
+    def keep(name):
+        (src / "0.m4a").write_text(name); beatfiles.keep(str(src / "0.m4a"), "x" * 11, name); return folder / f"{name} [xxxxxxxxxxx].m4a"
+    settings.save(keepDays=30); old, new, edited, renamed = map(keep, ("old", "new", "edited", "renamed")); mine = folder / "mine.wav"; mine.write_text("mine")
+    os.utime(mine, (0, 0)); time.sleep(.02); edited.write_text("edited since"); renamed.rename(folder / "my favourite.m4a")
+    index = json.loads(beatfiles.INDEX.read_text()); assert len(index) == 4
+    for f in index:
+        if "new" not in f["path"]: f["saved"] -= 31 * 86400
+    index.append({"path": "/Volumes/unplugged/x.m4a", "saved": 0, "mtime": 0}); beatfiles.INDEX.write_text(json.dumps(index))
+    for days in (None, 0): settings.save(keepDays=days); beatfiles.tidy(); assert old.exists()  # forever, or only about new ones
+    settings.save(keepDays=30); beatfiles.tidy()
+    assert sorted(p.name for p in folder.iterdir()) == sorted([new.name, edited.name, "mine.wav", "my favourite.m4a"]), list(folder.iterdir())
+    assert [f["path"] for f in json.loads(beatfiles.INDEX.read_text())] == [str(new), "/Volumes/unplugged/x.m4a"]
+    before = edited.read_text(); keep("edited"); assert edited.read_text() == before  # never overwrites
+
+if __name__ == "__main__":
+    for n, f in list(globals().items()):
+        if n.startswith("test_"): f(); print("ok  ", n)

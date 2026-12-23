@@ -16,7 +16,7 @@ def post(path, body, origin=ORIGIN):
 
 def main():
     threading.Thread(target=fake_live, args=(47911,), daemon=True).start()
-    tmp = tempfile.mkdtemp(); env = {**os.environ, "JAMKEY_PORT": "47910", "JAMKEY_LIVE_PORT": "47911", "JAMKEY_CACHE": tmp + "/b.json", "JAMKEY_JAMS": tmp + "/jams", "JAMKEY_STATE": tmp + "/recording.json"}
+    tmp = tempfile.mkdtemp(); env = {**os.environ, "JAMKEY_PORT": "47910", "JAMKEY_LIVE_PORT": "47911", "JAMKEY_CACHE": tmp + "/b.json", "JAMKEY_JAMS": tmp + "/jams", "JAMKEY_STATE": tmp + "/recording.json", "JAMKEY_SETTINGS": tmp + "/settings.json"}
     p = subprocess.Popen([sys.executable, str(ROOT / "helper/server.py")], env=env, stdout=subprocess.PIPE)
     p.stdout.readline()
     try:
@@ -27,6 +27,7 @@ def main():
         assert (r["status"], r["key"], r["bpm"], r["voices"]) == ("ready", {"root": 10, "mode": "minor"}, 140, 2), r
         assert got[-1] == {"root": 10, "mode": "minor"}
         print("ok   described key, security checks")
+        assert post("/settings", {"keepDays": 7})["keepDays"] == 7
         # An untagged beat goes Chromatic at once, then to the key found in the audio (really D# minor).
         beat = {"id": "OISWVLo9_8o", "title": "Melodic Type Beat"}
         t = time.time(); r = post("/play", beat); assert r["status"] == "listening" and got[-1]["mode"] == "chromatic", r
@@ -39,6 +40,9 @@ def main():
         while r["status"] == "listening" and time.time() - t < 60: time.sleep(.3); r = post("/beat", {"id": beat["id"]})
         assert r["status"] == "ready" and r["key"] == {"root": 3, "mode": "minor"} and got[-1] == r["key"], r
         print(f"ok   heard {r['key']} ~{r['bpm']} BPM in {time.time()-t:.1f}s, options {len(r['options'])}")
+        time.sleep(1); kept, = pathlib.Path(tmp, "jams/beats").iterdir()
+        assert kept.name == "Melodic Type Beat [OISWVLo9_8o].m4a" and kept.stat().st_size > 2e6 and json.load(open(tmp + "/downloads.json"))[0]["path"] == str(kept), kept
+        assert "44100" in subprocess.run(["/usr/bin/afinfo", str(kept)], capture_output=True, text=True, check=True).stdout; print("ok   beat kept, plays on a Mac")
         written = {**beat, "description": "133 / Dm"}
         post("/play", {"id": "b" * 11, "title": "Trap type beat"}); r = post("/play", written)
         assert (r["source"], r["key"], r["bpm"]) == ("description", {"root": 2, "mode": "minor"}, 133) and got[-1] == r["key"], r

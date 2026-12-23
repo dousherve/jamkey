@@ -62,7 +62,8 @@ With your set open in Live, play a type beat on YouTube. A badge appears next to
 
 ## Use
 
-- **Turn it on or off:** click the jamkey icon in Chrome's toolbar, or press Option+Shift+K. Green is on, grey is off. When it's off, the badge is hidden and AutoTune keeps its current key. You can change the shortcut in `chrome://extensions/shortcuts`.
+- **Turn it on or off:** click the jamkey icon in Chrome's toolbar and use the switch, or press Option+Shift+K. A green icon is on, grey is off. When it's off, the badge is hidden and AutoTune keeps its current key. You can change the shortcut in `chrome://extensions/shortcuts`.
+- **Settings:** in the same sheet, under the switch. See below.
 - **Where the badge is:** next to YouTube's like button. If that row is too narrow or off screen, the badge moves to the bottom left corner.
 - **Change beat:** just open another one. The key follows the beat playing in the tab you're looking at.
 - **Wrong key:** click **Wrong key?** or press Option+K to try the next likely key, or pick one from the menu. jamkey remembers your choice for that beat.
@@ -70,11 +71,21 @@ With your set open in Live, play a type beat on YouTube. A badge appears next to
 - **Record a jam:** click the red dot on the badge, and click it again to stop. See below.
 - **BPM:** it's shown for information only; Live's tempo isn't changed. `~` means it was estimated from the audio.
 
+## Settings
+
+Click the jamkey icon in Chrome's toolbar. Except for the switch, the settings need Live to be open.
+
+- **Jams, Save in:** where new jams go, `Music > jamkey` at first. Jams you already have stay where they are.
+- **Downloaded beats, Delete:** jamkey only downloads a beat when its key isn't written on YouTube. It deletes it once the key is found, unless you choose to keep it for 7, 30 or 90 days, or forever. This is about beats only: jams are never deleted.
+- **Downloaded beats, Keep in:** where kept beats go, `Music > jamkey > beats` at first. They're `.m4a` files named after the video, ready to drag into Live.
+
+jamkey only deletes beats it saved itself. Rename or move one, and it's yours to keep.
+
 ## Recording a jam
 
 Click the red dot once, then change beats as much as you like: it's one continuous recording. The time shows on the badge, and the toolbar icon says REC. Nothing is armed or recorded in Live itself.
 
-Each jam is a folder in `Music > jamkey`, named after the date and time:
+Each jam is a folder in `Music > jamkey` (or the folder you chose), named after the date and time:
 
 - `voice.wav`: the mic on input 1, without AutoTune
 - `heard.wav`: what the Mac plays through the Scarlett: the beat, and your voice with AutoTune when its track is armed
@@ -110,6 +121,9 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | "reload this page" | The extension was updated or reloaded. Reload the YouTube tab. |
 | "Plug in the Scarlett to record" | Connect it, then click the red dot again. |
 | "The mic is silent" | macOS is blocking the mic. Allow Ableton Live in System Settings > Privacy & Security > Microphone, then restart Live. |
+| "Open Ableton Live to change the other settings" | Do that, then click the icon again. |
+| "Restart Ableton Live to finish updating jamkey" | Quit Live and open it again: it's still running the previous version. |
+| "Can't write in…" | Choose another folder, or connect the disk it's on. If macOS asks to let Live use the folder, allow it. |
 | `heard.wav` is silent | Choose the Scarlett as the Mac's sound output. In Focusrite Control 2, check that Loopback is in its default mode, Audio Capture. |
 | "Couldn't find the key, pick it here" | YouTube sometimes refuses the download. Click **Try again**, or pick the key yourself. If it keeps happening, run `brew upgrade yt-dlp`. |
 
@@ -119,7 +133,7 @@ Logs: `~/Library/Application Support/jamkey/helper.log`, and Live's own log in `
 
 1. In Live, set the jamkey Control Surface back to None, then quit Live.
 2. Remove jamkey in `chrome://extensions`.
-3. Delete the installed files. This also deletes the keys it remembers, but not your jams in `Music > jamkey`:
+3. Delete the installed files. This also deletes your settings and the keys it remembers, but not your jams and kept beats:
 
 ```sh
 rm -rf ~/Library/"Application Support"/jamkey ~/Music/Ableton/"User Library"/"Remote Scripts"/jamkey
@@ -127,16 +141,17 @@ rm -rf ~/Library/"Application Support"/jamkey ~/Music/Ableton/"User Library"/"Re
 
 ## How it works
 
-- `extension/`: the Chrome badge. Reads the title and description, shows the key, lets you correct it.
-- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. The beat's audio is deleted once analysed. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log.
+- `extension/`: the Chrome badge, and the settings sheet (`popup.html`). Reads the title and description, shows the key, lets you correct it.
+- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, and `beatfiles.py` keeps and deletes downloaded beats. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log.
 - `live/jamkey/`: the Ableton control script. Starts and stops the helper, and sets Key and Scale on every AutoTune that shows them in its panel (UDP 47811).
 
-Remembered keys are in `~/Library/Application Support/jamkey/beats.json`.
+Remembered keys are in `~/Library/Application Support/jamkey/beats.json`, and settings in `settings.json` beside it.
 
-Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a pretend sound card):
+Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a pretend sound card, `test_settings.py` a pretend folder dialog):
 
 ```sh
 python3.14 tests/test_keyparse.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_server.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_jam.py
+~/Library/"Application Support"/jamkey/venv/bin/python tests/test_settings.py
 ```

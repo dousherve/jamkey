@@ -16,8 +16,10 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import beatfiles
 import jam
 import keyparse
+import settings
 
 PORT = int(os.environ.get("JAMKEY_PORT", 47810))
 LIVE = ("127.0.0.1", int(os.environ.get("JAMKEY_LIVE_PORT", 47811)))
@@ -125,19 +127,26 @@ def run(video, b, *cmd):
 
 
 def listen(video, b):
-    """Download the beat's audio, detect its key, then delete the audio."""
+    """Download the beat's audio, detect its key, then keep or delete the audio."""
     with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
-        # YouTube sometimes refuses a download, then accepts it a moment later.
-        for n, formats in enumerate(("139/140/bestaudio", "140/bestaudio", "bestaudio/best")):
-            path = f"{tmp}/{n}"
-            if run(video, b, "yt-dlp", "-q", "--no-playlist", "-f", formats, "-o", path, f"https://www.youtube.com/watch?v={video}") is not None:
+        # The small version is enough to find the key. YouTube sometimes refuses a download, then accepts it a moment later.
+        keep = settings.keep_days() != 0
+        path = None
+        for n, formats in enumerate(("140/bestaudio" if keep else "139/140/bestaudio", "140/bestaudio", "bestaudio/best")):
+            if run(video, b, "yt-dlp", "-q", "--no-playlist", "-f", formats, "-o", f"{tmp}/{n}.%(ext)s", f"https://www.youtube.com/watch?v={video}") is not None:
+                path = next((str(p) for p in Path(tmp).glob(f"{n}.*")), None)
                 break
-        out = run(video, b, sys.executable, str(HERE / "analyze.py"), path) if os.path.exists(path) else None
+        out = run(video, b, sys.executable, str(HERE / "analyze.py"), path) if path else None
+        heard(video, b, out and json.loads(out))
+        if keep and path and b["status"] != "skipped":
+            beatfiles.keep(path, video, b["title"])
+
+
+def heard(video, b, found):
     with lock:
         if b["status"] != "listening":
             return  # skipped, or a key was picked by hand meanwhile
-        if out:
-            found = json.loads(out)
+        if found:
             b.update(status="ready", source="audio", key=found["keys"][0], options=found["keys"], bpm=b["bpm"] or found["bpm"], bpmGuess=not b["bpm"])
             save_cache()
         else:
@@ -188,7 +197,17 @@ class Handler(BaseHTTPRequestHandler):
                     note_beat(current)
                 else:
                     jam.stop()
-                return self.reply(200, jam.status())
+                return self.reply(200, {**jam.status(), "jams": settings.nice(settings.folder("jams"))})
+            if self.path in ("/settings", "/folder", "/open"):
+                if "keepDays" in body:
+                    if body["keepDays"] not in settings.KEEP:
+                        raise ValueError("bad number of days")
+                    settings.save(keepDays=body["keepDays"])
+                if self.path != "/settings":
+                    if body["which"] not in settings.FOLDERS:
+                        raise ValueError("bad folder")
+                    (settings.choose if self.path == "/folder" else settings.show)(body["which"])
+                return self.reply(200, {**settings.view(), **jam.status()})
             video = body["id"]
             if not re.fullmatch(r"[\w-]{11}", video):
                 raise ValueError("bad video id")
@@ -215,6 +234,8 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path != "/beat":
                 return self.reply(404, {"error": "not found"})
             self.reply(200, {**view(video), **jam.status()})
+        except OSError as e:
+            self.reply(500, {"error": str(e)})
         except (KeyError, ValueError, TypeError) as e:
             self.reply(400, {"error": str(e)})
 
@@ -235,13 +256,18 @@ def quit_with_parent():
     parent = os.getppid()
     while os.getppid() == parent:
         time.sleep(1)
+    leave_all()
+
+
+def leave_all():
     stop_job()
+    settings.close()
     os._exit(0)
 
 
 def main():
     load_cache()
-    signal.signal(signal.SIGTERM, lambda *_: (stop_job(), os._exit(0)))
+    signal.signal(signal.SIGTERM, lambda *_: leave_all())
     threading.Thread(target=quit_with_parent, daemon=True).start()
     for _ in range(20):  # the previous helper may still be closing
         try:
@@ -252,6 +278,7 @@ def main():
     else:
         sys.exit(f"port {PORT} is busy")
     jam.adopt()
+    threading.Thread(target=beatfiles.tidy, daemon=True).start()
     threading.Thread(target=jam.watch, args=(armed,), daemon=True).start()
     print("ready", flush=True)
     server.serve_forever()

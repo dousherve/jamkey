@@ -1,0 +1,128 @@
+"""The user's settings, changed from the extension: where jams and beats go, and how long beats are kept."""
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+from pathlib import Path
+
+FILE = Path(os.environ.get("JAMKEY_SETTINGS", Path(__file__).resolve().parent.parent / "settings.json"))
+JAMS = os.environ.get("JAMKEY_JAMS", "~/Music/jamkey")
+FOLDERS = {"jams": JAMS, "beats": os.environ.get("JAMKEY_BEATS", JAMS + "/beats")}
+KEEP = (0, 7, 30, 90, None)  # days to keep a downloaded beat: 0 = delete it once it's analysed, None = forever
+# Chrome can't tell an extension where a folder is, so the Mac asks. Floating, or it could open behind Chrome.
+PANEL = """
+ObjC.import("AppKit");
+function run(argv) {
+  const app = $.NSApplication.sharedApplication;
+  app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
+  const panel = $.NSOpenPanel.openPanel;
+  panel.canChooseFiles = false;
+  panel.canChooseDirectories = panel.canCreateDirectories = true;
+  panel.message = argv[0];
+  panel.prompt = "Choose";
+  panel.directoryURL = $.NSURL.fileURLWithPath(argv[1]);
+  panel.level = $.NSFloatingWindowLevel;
+  app.activateIgnoringOtherApps(true);
+  return panel.runModal == $.NSModalResponseOK ? panel.URL.path.js : "";
+}
+"""
+ASK = {"jams": "Where should jamkey save your jams?", "beats": "Where should jamkey keep the beats it downloads?"}
+
+lock = threading.RLock()
+panel = None  # the folder dialog on screen
+problem = None
+
+
+def load():
+    try:
+        saved = json.loads(FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+    return saved if isinstance(saved, dict) else {}
+
+
+def save(**changes):
+    with lock:
+        tmp = FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps({**load(), **changes}, ensure_ascii=False, indent=1))
+        tmp.replace(FILE)
+
+
+def folder(which):
+    saved = load().get(which)
+    return Path(saved if isinstance(saved, str) and saved else FOLDERS[which]).expanduser()
+
+
+def keep_days():
+    days = load().get("keepDays", 0)
+    return days if days in KEEP else 0
+
+
+def nice(path):
+    """A folder the way people say it: Music > jamkey"""
+    path = Path(path)
+    for base in (Path.home(), Path("/Volumes")):
+        if path != base and path.is_relative_to(base):
+            return " > ".join(path.relative_to(base).parts)
+    return str(path)
+
+
+def view():
+    with lock:
+        return {"jams": nice(folder("jams")), "beats": nice(folder("beats")), "keepDays": keep_days(),
+                "choosing": panel is not None, "problem": problem}
+
+
+def choose(which):
+    """Ask for a folder. Returns at once; view()["choosing"] is true until there's an answer."""
+    global panel, problem
+    start = folder(which)
+    while not start.is_dir():
+        start = start.parent
+    cmd = ["/usr/bin/osascript", "-l", "JavaScript", "-e", PANEL, ASK[which], str(start)]
+    if fake := os.environ.get("JAMKEY_FAKE_CHOICE"):  # tests
+        cmd = ["/bin/sh", "-c", fake]
+    with lock:
+        close()  # asked twice: the first one may be lost behind a window
+        problem = None
+        panel = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        threading.Thread(target=answer, args=(which, panel), daemon=True).start()
+
+
+def answer(which, asked):
+    global panel, problem
+    out, err = asked.communicate()
+    path, wrong = out.rstrip("\n"), None
+    if asked.returncode > 0:
+        print("folder:", err.strip()[-300:], file=sys.stderr, flush=True)
+        wrong = "Couldn't ask for a folder"
+    elif path:
+        try:  # now, so that macOS asks for its permission now and not in the middle of a jam
+            tempfile.TemporaryFile(dir=path).close()
+        except OSError as e:
+            print("folder:", repr(e), file=sys.stderr, flush=True)
+            wrong = f"Can't write in {nice(path)}"
+    with lock:
+        if panel is not asked:
+            return  # replaced by a newer one
+        if path and not wrong:
+            save(**{which: path})
+        panel, problem = None, wrong
+
+
+def close():
+    if panel:
+        try:
+            panel.send_signal(signal.SIGTERM)
+        except OSError:
+            pass
+
+
+def show(which):
+    """Open the folder in the Finder."""
+    path = folder(which)
+    path.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["/usr/bin/open", str(path)], check=False)
