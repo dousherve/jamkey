@@ -7,7 +7,7 @@ const css = (name) => getComputedStyle(document.documentElement).getPropertyValu
 async function post(path, body = {}) {
   try {
     const r = await fetch("http://127.0.0.1:47810" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    return path === "/audio" && r.headers.get("Content-Type") === "audio/wav" ? await r.blob() : await r.json();
+    return r.headers.get("Content-Type").startsWith("audio/") ? await r.blob() : await r.json();
   } catch {
     return null; // Ableton is closed, and the helper with it
   }
@@ -161,7 +161,7 @@ function drawBeat(jam, beat) {
 
   // Click to listen from there, drag to choose a passage.
   let selection = null, from = null;
-  const make = $(".make", el), again = $(".again", el);
+  const make = $(".make", el), again = $(".again", el), share = $(".share", el);
   const place = (e) => { const box = wave.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * beat.length; };
   const choose = (value) => {
     selection = value;
@@ -169,6 +169,7 @@ function drawBeat(jam, beat) {
     if (value) { chosen.style.left = `${(100 * value[0]) / beat.length}%`; chosen.style.width = `${(100 * (value[1] - value[0])) / beat.length}%`; }
     make.textContent = value ? `Open ${clock(value[0])} to ${clock(value[1])} in Ableton` : beat.project ? "Open the project" : "Open in Ableton";
     again.hidden = !!value || !beat.project;
+    share.textContent = value ? "Share this part" : "Share";
   };
   wave.addEventListener("pointerdown", (e) => { if (e.button) return; from = place(e); wave.setPointerCapture(e.pointerId); });
   wave.addEventListener("pointermove", (e) => {
@@ -198,6 +199,23 @@ function drawBeat(jam, beat) {
     else problem(answer?.problem ?? (answer ? "That didn't work. Details are in helper.log." : "Open Ableton first, then try again."));
     choose(selection);
   };
+  share.addEventListener("click", async () => {
+    problem();
+    $(".saved", el).hidden = share.disabled = true;
+    share.textContent = "Making the file…";
+    const made = await post("/share", { jam: jam.id, id: beat.id, ...(selection && { start: selection[0], end: selection[1] }) });
+    const sound = made?.name && await post("/shared", { name: made.name });
+    share.disabled = false;
+    choose(selection);
+    if (!made?.name) return problem(made?.problem ?? (made ? "That didn't work. If you've just updated jamkey, restart Ableton first." : "Open Ableton first, then try again."));
+    const openFolder = (path) => post("/open", { path });
+    $(".saved", el).hidden = false;
+    writeWithLink($(".saved", el), `Saved in ${made.folder}`, openFolder);
+    // The Mac's own share menu: AirDrop, Messages, Mail… Without it, the Finder.
+    const files = sound instanceof Blob ? { files: [new File([sound], made.name, { type: "audio/mp4" })] } : null;
+    if (!files || !navigator.canShare?.(files)) return openFolder(made.folder);
+    await navigator.share(files).catch((e) => e.name !== "AbortError" && openFolder(made.folder)); // aborted: you closed the menu
+  });
   make.addEventListener("click", () => open(false));
   again.addEventListener("click", () => open(true));
   choose(null);

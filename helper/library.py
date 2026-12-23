@@ -154,11 +154,14 @@ def wave(folder, video, points=600):
     return {"heard": scale(heard), "voice": scale(voice), "sung": np.maximum.reduceat(sung[pick].astype(int), edges).tolist()}
 
 
-def audio(folder, video):
-    """The beat's pieces one after the other, as you heard them: (length, chunks) of a WAV file."""
+def audio(folder, video, start=None, end=None):
+    """The beat's pieces one after the other (or a passage), as you heard them: (length, chunks) of a WAV file."""
     heard, voice = sound.Sound(folder, "heard"), sound.Sound(folder, "voice")
     rate = voice.rate
-    pieces = [(round(a * rate), round(b * rate)) for a, b in parts(folder, video)]
+    pieces = parts(folder, video)
+    if start is not None:
+        pieces = back(pieces, start, end)
+    pieces = [(round(a * rate), round(b * rate)) for a, b in pieces]
     # Without an armed track, Live didn't play the voice: add the dry one.
     alone = [(round(a * rate), round(min(b, 1e6) * rate)) for a, b, tracks in jamlog.armed(folder) if not tracks]
     size = sum(b - a for a, b in pieces) * 4

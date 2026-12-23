@@ -75,6 +75,17 @@ def test_page():
     for bad in (dict(jam="../jams/three", id=A), dict(jam="nope", id=A), dict(jam="three", id="c" * 11)): assert "problem" in r.post("/wave", **bad), bad
     r.p.terminate()
 
+def test_share():
+    fake_jam("shared"); r = Rig(48140, JAMKEY_JAMS=str(TMP / "jams")).helper(); made = r.post("/share", jam="shared", id=A, start=31, end=40); folder = TMP / "jams/Shared"
+    assert made == {"name": "Dark type beat (shared 0.31-0.40).m4a", "folder": str(folder)} and [p.name for p in folder.iterdir()] == [made["name"]], (made, list(folder.iterdir()))
+    q = lambda **b: urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:48140/shared", json.dumps(b).encode(), {"Origin": ORIGIN})); a = q(name=made["name"]); assert a.headers["Content-Type"] == "audio/mp4" and a.read() == (folder / made["name"]).read_bytes()
+    sound.to_wav(folder / made["name"], TMP / "s.wav", RATE); x = sound.wav_samples(TMP / "s.wav"); y = sound.Sound(TMP / "jams/shared", "heard").read(41 * RATE, 50 * RATE)[:, 0]
+    assert abs(len(x) / RATE - 9) < .05 and .8 < abs(x).max() < 1 and abs(x[-20:]).max() < .02, (len(x) / RATE, abs(x).max())  # loud, and fades out
+    n = min(len(x), len(y)); assert np.corrcoef(x[RATE:n - RATE], y[RATE:n - RATE])[0, 1] > .98  # the same passage: 1 s to 10 s into the second pass
+    assert r.post("/share", jam="shared", id=A)["name"] == "Dark type beat (shared).m4a" and r.post("/share", jam="shared", id=A, start=31, end=40) == made and len(list(folder.iterdir())) == 2
+    for bad in ("../three/log.jsonl", "nope.m4a"): assert b"problem" in q(name=bad).read()
+    assert "problem" in r.post("/share", jam="shared", id=A, start=500, end=600) and len(r.post("/jams")["jams"]) == len(list((TMP / "jams").glob("*/log.jsonl"))); r.p.terminate()
+
 def test_nobody_armed():
     jam = fake_jam("four", ()); assert library.describe(jam)["beats"][0]["singers"] == [] and {t["singer"] for t in project.takes(jam, A)} == {None}
     length, chunks = library.audio(jam, A); data = b"".join(chunks); x = np.frombuffer(data[44:], "<i2")[::2] / 32768; assert len(data) == length and abs(x[8 * RATE:9 * RATE]).max() > .15  # the voice wasn't in Live: added

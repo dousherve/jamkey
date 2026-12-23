@@ -23,6 +23,7 @@ import keyparse
 import library
 import project
 import settings
+import share
 
 PORT = int(os.environ.get("JAMKEY_PORT", 47810))
 LIVE = ("127.0.0.1", int(os.environ.get("JAMKEY_LIVE_PORT", 47811)))
@@ -267,7 +268,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/star":
                 jam.log("star")
                 return self.reply(200, status())
-            if self.path in ("/jams", "/wave", "/audio", "/note", "/project", "/show"):
+            if self.path in ("/jams", "/wave", "/audio", "/note", "/project", "/show", "/share", "/shared"):
                 return self.browse(body)
             if self.path == "/record":
                 if body["on"] is True:
@@ -337,6 +338,8 @@ class Handler(BaseHTTPRequestHandler):
         """The Jams page."""
         if self.path == "/jams":
             return self.reply(200, {"jams": library.jams(), **status()})
+        if self.path == "/shared":
+            return self.send("audio/mp4", share.find(str(body["name"])).read_bytes())
         folder = library.find(str(body["jam"]))
         if self.path == "/show":
             settings.show(folder)
@@ -347,13 +350,16 @@ class Handler(BaseHTTPRequestHandler):
         video = body["id"]
         if not library.parts(folder, video):
             raise library.Missing("This beat isn't in that jam")
-        if self.path == "/note":
+        part = [float(body[k]) for k in ("start", "end")] if "start" in body else []
+        if self.path == "/share":
+            made = share.make(folder, video, *part)
+            self.reply(200, {"name": made.name, "folder": settings.nice(made.parent)})
+        elif self.path == "/note":
             library.note(folder, video, **{k: t(body[k]) for k, t in (("star", bool), ("note", lambda x: str(x)[:500])) if k in body})
             self.reply(200, library.view(folder))
         elif self.path == "/wave":
             self.reply(200, library.wave(folder, video))
         elif self.path == "/project":
-            part = [float(body[k]) for k in ("start", "end")] if "start" in body else []
             self.reply(200, {"project": library.to_ableton(folder, video, *part, again=body.get("again") is True)})
         else:
             length, chunks = library.audio(folder, video)
@@ -365,9 +371,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(chunk)
 
     def reply(self, code, data):
-        out = json.dumps(data).encode()
+        self.send("application/json", json.dumps(data).encode(), code)
+
+    def send(self, kind, out, code=200):
         self.send_response(code)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(out)))
         self.end_headers()
         self.wfile.write(out)
