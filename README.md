@@ -82,7 +82,7 @@ With your set open in Live, play a type beat on YouTube. The badge appears: the 
 
 Click the jamkey icon in Chrome's toolbar. Except for the switch and the language, the settings need Live to be open. Click a folder's path to open it in the Finder.
 
-- **Language** (at the bottom)**:** English or Français. At first, it's Chrome's own language if that's French, and English otherwise. The YouTube tabs and the Jams page follow at once, and so do the messages in Live, from the next beat or project. It has nothing to do with the language you sing in, which is on the Jams page. Folder and file names stay the same in both.
+- **Language** (at the bottom)**:** English or Français. At first, it's Chrome's own language if that's French, and English otherwise. The YouTube tabs and the Jams page follow at once, and so do the messages in Live, from the next beat or project. It has nothing to do with the language you sing in, which is on the Jams page. Folder and file names stay the same in both. In French, notes are too: G# Minor is Sol# mineur. AutoTune itself still shows G#.
 - **Set Live's tempo:** off at first. When it's on, each new beat sets Live's tempo to its BPM, so synced delays follow. If you change the tempo in Live, it stays until the next beat. An estimated BPM can be wrong.
 - **Remembered keys:** how many beats jamkey knows the key of. **Forget all** also forgets the keys you picked by hand. The beat being played keeps its key until you open another one.
 - **Jams, Save in:** where new jams go, `~/Music/jamkey` at first. Jams you already have stay where they are.

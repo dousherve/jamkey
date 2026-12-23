@@ -86,7 +86,9 @@ function write(el, text, words) {
 
 // The lines of a beat that have these words, or null if neither they nor the beat do.
 function look(jam, beat, words) {
-  const about = [jam.name, beat.title, beat.author, beat.key ? `${keyName(beat.key, "en")} ${keyName(beat.key, "fr")}` : "", beat.note].join(" ");
+  // "la" and "si" are words before they're notes: a key's French name only counts when you're looking for a key.
+  const wantsKey = /#|(^|\s)(min(eur|or)?|maj(eur|or)?)(\s|$)/i.test($(".search").value), key = beat.key ? `${keyName(beat.key, "en")} ${wantsKey ? keyName(beat.key, "fr") : ""}` : "";
+  const about = [jam.name, beat.title, beat.author, key, beat.note].join(" ");
   const left = words.filter((w) => !has(about, w)), lines = beat.lyrics ?? [], hits = new Set();
   const all = (text) => left.every((w) => has(text, w)), some = (text) => words.some((w) => has(text, w));
   lines.forEach((l, i) => all(`${l.text} ${plain(l.singer ?? "")}`) && some(l.text) && hits.add(i));
