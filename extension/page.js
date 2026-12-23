@@ -1,6 +1,6 @@
 // Runs inside YouTube's page to read the title and description of the video on screen.
 (() => {
-  let last = "", lastNext = "", lastVolume = null;
+  let last = "", lastNext = "", lastVolume = null, lastAd = false, loud = 50, since = 0;
   // What YouTube plays next, for the phone page: its Next button says so.
   const checkNext = () => {
     const button = document.querySelector("#movie_player .ytp-next-button"), link = button?.getAttribute("href");
@@ -14,7 +14,9 @@
   const checkVolume = () => {
     const p = player(), volume = p?.getVolume ? (p.isMuted() ? 0 : Math.round(p.getVolume())) : null;
     if (volume === lastVolume) return;
+    if (lastVolume && Date.now() - since > 1000) loud = lastVolume; // it stayed there: not just passed while sliding
     lastVolume = volume;
+    since = Date.now();
     window.postMessage({ jamkeyVolume: volume }, location.origin);
   };
   const setVolume = (volume) => {
@@ -24,6 +26,18 @@
     if (volume && p.isMuted()) p.unMute();
     checkVolume();
   };
+  const mute = (on) => {
+    const p = player();
+    if (!p?.mute) return;
+    if (on) p.mute();
+    else { const level = p.getVolume() || loud; p.unMute(); p.setVolume(level); } // slid down to 0: back to where it was before (YouTube says 5)
+    checkVolume();
+  };
+  // During an ad, the video on screen isn't the beat: its position means nothing.
+  const checkAd = () => {
+    const ad = !!player()?.classList.contains("ad-showing");
+    if (ad !== lastAd) window.postMessage({ jamkeyAd: lastAd = ad }, location.origin);
+  };
   // Go to another beat the way YouTube does it, without loading the page again: Chrome then lets it play.
   const open = (id) => {
     const endpoint = { commandMetadata: { webCommandMetadata: { url: `/watch?v=${id}`, webPageType: "WEB_PAGE_TYPE_WATCH", rootVe: 3832 } }, watchEndpoint: { videoId: id } };
@@ -32,6 +46,7 @@
   const check = () => {
     checkNext();
     checkVolume();
+    checkAd();
     const id = location.pathname === "/watch" ? new URLSearchParams(location.search).get("v") : null;
     if (id === last) return;
     if (!id) { last = id; return window.postMessage({ jamkey: null }, location.origin); }
@@ -47,5 +62,6 @@
     if (e.data?.jamkeyReady) { last = lastNext = ""; lastVolume = null; check(); }
     if (/^[\w-]{11}$/.test(e.data?.jamkeyOpen)) open(e.data.jamkeyOpen);
     if (Number.isInteger(e.data?.jamkeySetVolume)) setVolume(e.data.jamkeySetVolume);
+    if (typeof e.data?.jamkeyMute === "boolean") mute(e.data.jamkeyMute);
   });
 })();

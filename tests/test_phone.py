@@ -89,6 +89,11 @@ def test_buttons():
     for n in (10, 20, 30): p.ask("/volume", level=n)
     p.ask("/player", do="pause"); assert [(o["order"], o.get("level")) for o in orders()] == [("volume", 30), ("pause", None)]  # sliding: only the last one
     tab(1, A, playing=True, volume=30, next={"id": B, "title": "Next one"}); assert p.ask("/state")["volume"] == 30
+    assert does("/mute", on=True) == [{"tab": 1, "order": "mute", "on": True}] and does("/seek", id=A, to=61.5) == [{"tab": 1, "order": "seek", "id": A, "to": 61.5}]
+    assert [p.ask("/seek", **{"id": A, "to": 1, **x}) for x in ({"to": -1}, {"to": "5"}, {"to": None}, {"to": True}, {"to": 1e9}, {"to": float("nan")}, {"id": "x"})] == [400] * 7
+    at = time.time() * 1000; say = lambda **k: tab(1, A, playing=True, volume=30, next={"id": B, "title": "Next one"}, position={"time": 10, "length": 180.5, "rate": 1, "at": at, **k}); say(); s = p.ask("/state"); assert s["beat"]["position"] == {"time": 10, "length": 180.5, "rate": 1, "at": at}
+    say(time=15.1, at=at + 5000); assert p.ask("/state")["seen"] == s["seen"]  # it just went on: nothing to tell
+    say(time=60, at=at + 6000); assert p.ask("/state")["beat"]["position"]["time"] == 60; say(time=61, rate=0, at=at + 7000); assert p.ask("/state")["beat"]["position"]["rate"] == 0
     first = later(orders); time.sleep(.2); second = later(orders); time.sleep(.2); p.ask("/player", do="play"); assert first() == [] and second()[0]["order"] == "play"  # Chrome restarted the extension
     assert does("/choose", id=A, root=3, mode="minor") == [{"tab": 1, "order": "look"}] and r.post("/beat", id=A)["key"]["root"] == 3 and p.ask("/choose", id=A, root=99, mode="minor") == 400
     seen = p.ask("/state")["seen"]; w = later(p.ask, "/state", seen=seen); time.sleep(.3); t = time.time(); tab(1, A, playing=False, next={"id": B, "title": "Next one"}); assert w()["beat"]["playing"] is False and time.time() - t < .5  # told at once

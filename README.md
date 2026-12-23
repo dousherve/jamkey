@@ -90,7 +90,8 @@ Several phones can use it at the same time: each one scans the code, which stays
 
 - **On the Home Screen:** with the page open in Safari, tap Share, then **Add to Home Screen**. jamkey then opens full screen, like an app, while Live is open. If you click **Disconnect** on the Mac, scan the new code, add the page again, and remove the old icon.
 - **Record:** one tap starts it. To stop, hold the red button for a moment, so a stray tap can't cut a jam in two.
-- **Volume:** slide to set the volume of the YouTube video, the same as YouTube's own. A tap alone does nothing, so you can't make it loud by accident.
+- **Position:** slide the bar above the buttons to go somewhere else in the beat. It jumps when you let go.
+- **Volume:** slide to set the volume of the YouTube video, the same as YouTube's own. The speaker mutes it, and brings it back. On both bars, a tap alone does nothing.
 - **Mic:** only a tap on a name turns it on. Opening the page or recording never does.
 - **Search beats:** type an artist, a mood or a style; jamkey adds "type beat". Tap a beat to play it now, or **Play next** to line it up: it starts when this one ends, or when you tap **Next beat**. Before you type, you see the beats you played last.
 - **Up next:** what YouTube plays next, or the beat you lined up. The cross goes back to YouTube's.

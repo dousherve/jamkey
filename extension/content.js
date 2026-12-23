@@ -203,6 +203,7 @@ function tellPosition(gone = false) {
 }
 for (const event of ["playing", "pause", "seeked", "ratechange", "waiting", "ended"])
   document.addEventListener(event, (e) => { if (e.target.matches?.("#movie_player video")) { tellPosition(); tellPhone(); } }, true);
+document.addEventListener("durationchange", (e) => e.target.matches?.("#movie_player video") && tellPhone(), true);
 addEventListener("pagehide", () => { tellPosition(true); tellPhone({ gone: true }); });
 setInterval(tellPosition, 5000);
 
@@ -212,16 +213,19 @@ function tellPhone(more = {}) {
   if (!phone || (!on && !more.gone)) return;
   const v = video(), playing = !!v && !v.paused && !v.ended, ad = document.querySelector("#movie_player")?.classList.contains("ad-showing");
   if (playing) blocked = false;
-  const body = { id: beat?.id ?? null, title: beat?.title, author: beat?.author, playing, ended: !!v?.ended && !ad, next: upNext, volume, blocked, ...more };
+  const position = v && !ad && Number.isFinite(v.duration) && v.duration > 0 ? { time: v.currentTime, length: v.duration, rate: playing && v.readyState > 2 ? v.playbackRate : 0, at: Date.now() } : null;
+  const body = { id: beat?.id ?? null, title: beat?.title, author: beat?.author, playing, ended: !!v?.ended && !ad, next: upNext, volume, position, blocked, ...more };
   chrome.runtime.sendMessage({ path: "/player", body }).catch(() => {});
 }
 const start = () => video()?.play().catch((e) => { if (e.name === "NotAllowedError") { blocked = true; tellPhone(); } }); // nobody has clicked in this tab yet
-function obey({ order, id, level }) {
+function obey({ order, id, level, to, on: yes }) {
   const v = video(), ad = document.querySelector("#movie_player")?.classList.contains("ad-showing");
   if (order === "tell") tellPhone();
   if (order === "look" && beat) ask("/beat");
   if (order === "use") play(true);
   if (order === "volume") window.postMessage({ jamkeySetVolume: level }, location.origin);
+  if (order === "mute") window.postMessage({ jamkeyMute: yes }, location.origin);
+  if (order === "seek" && v && !ad && beat?.id === id) v.currentTime = to;
   if (order === "pause") v?.pause();
   if (order === "restart" && v && !ad) v.currentTime = 0;
   if (order === "play" || order === "restart") start();
@@ -344,6 +348,7 @@ window.addEventListener("message", (e) => {
   if (e.source !== window || !e.data) return;
   if ("jamkeyNext" in e.data) { upNext = e.data.jamkeyNext; tellPhone(); }
   if ("jamkeyVolume" in e.data) { volume = e.data.jamkeyVolume; tellPhone(); }
+  if ("jamkeyAd" in e.data) tellPhone();
   if (!("jamkey" in e.data)) return;
   beat = e.data.jamkey;
   tellPhone();
