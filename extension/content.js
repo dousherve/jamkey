@@ -4,6 +4,7 @@ const SOURCE = { description: "from the description", audio: "heard in the audio
 let beat = null; // what page.js read: { id, title, description }
 let shown = null; // the helper's last answer
 let timer = 0;
+let on = false; // the toolbar icon's switch, read below
 
 const host = document.createElement("div");
 const root = host.attachShadow({ mode: "closed" });
@@ -66,11 +67,11 @@ function render(b) {
 
 async function ask(path, extra = {}) {
   const id = beat?.id;
-  if (!id) return;
+  if (!id || !on) return;
   clearTimeout(timer);
   let b;
   try { b = await chrome.runtime.sendMessage({ path, body: { id, ...extra } }); } catch { b = { status: "error" }; }
-  if (beat?.id !== id || !b) return; // moved on to another beat
+  if (beat?.id !== id || !b || !on) return; // moved on to another beat, or turned off
   render(b);
   if (b.status === "listening") timer = setTimeout(() => ask("/beat"), 700);
   // Ableton opened later, or still loading the set: keep trying while this tab is on screen.
@@ -99,9 +100,18 @@ window.addEventListener("message", (e) => {
 document.addEventListener("visibilitychange", () => play());
 document.addEventListener("play", (e) => e.target.matches?.("#movie_player video") && play(), true); // back to this tab's beat
 document.addEventListener("keydown", (e) => {
-  if (e.altKey && e.code === "KeyK" && !e.metaKey && !e.ctrlKey) { e.preventDefault(); tryNext(); }
+  if (on && e.altKey && !e.shiftKey && e.code === "KeyK" && !e.metaKey && !e.ctrlKey) { e.preventDefault(); tryNext(); }
 });
 select.addEventListener("change", () => choose(select.value));
 next.addEventListener("click", tryNext);
 use.addEventListener("click", () => play(true));
+const turn = (value) => {
+  on = value;
+  if (on) return play();
+  clearTimeout(timer);
+  badge.hidden = true;
+  if (beat) chrome.runtime.sendMessage({ path: "/stop", body: { id: beat.id } }).catch(() => {});
+};
+chrome.storage.onChanged.addListener((c) => c.on && turn(c.on.newValue));
+chrome.storage.local.get({ on: true }).then((s) => s.on && turn(true));
 window.postMessage({ jamkeyReady: true }, location.origin); // in case page.js spoke first

@@ -32,6 +32,10 @@ def main():
         t = time.time(); r = post("/play", beat); assert r["status"] == "listening" and got[-1]["mode"] == "chromatic", r
         post("/play", {"id": "b" * 11, "title": "Trap type beat"}); assert got[-1]["root"] == 10  # flick away...
         r = post("/play", beat); assert r["status"] == "listening", r  # ...and back
+        n = len(got); r = post("/stop", {"id": beat["id"]}); assert r["status"] == "skipped", r  # turned off while listening
+        time.sleep(6); assert len(got) == n, got[n:]
+        t = time.time(); r = post("/play", beat); assert r["status"] == "listening", r  # and on again
+        print("ok   turned off, Live left alone")
         while r["status"] == "listening" and time.time() - t < 60: time.sleep(.3); r = post("/beat", {"id": beat["id"]})
         assert r["status"] == "ready" and r["key"] == {"root": 3, "mode": "minor"} and got[-1] == r["key"], r
         print(f"ok   heard {r['key']} ~{r['bpm']} BPM in {time.time()-t:.1f}s, options {len(r['options'])}")

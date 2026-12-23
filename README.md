@@ -51,6 +51,7 @@ Save the set as your default template so you only do this once.
 2. Click **Load unpacked**.
 3. Press Cmd+Shift+G, paste `~/Library/Application Support/jamkey/extension`, press Return, then click the button to select the folder.
 4. Reload any YouTube tab that was already open.
+5. Click the puzzle piece in Chrome's toolbar, then the pin next to jamkey, to keep its icon in view.
 
 ### 5. Check that it works
 
@@ -58,6 +59,7 @@ With your set open in Live, play a type beat on YouTube. A badge appears at the 
 
 ## Use
 
+- **Turn it on or off:** click the jamkey icon in Chrome's toolbar, or press Option+Shift+K. Green is on, grey is off. When it's off, the badge is hidden and AutoTune keeps its current key. You can change the shortcut in `chrome://extensions/shortcuts`.
 - **Change beat:** just open another one. The key follows the beat playing in the tab you're looking at.
 - **Wrong key:** click **Wrong key?** or press Option+K to try the next likely key, or pick one from the menu. jamkey remembers your choice for that beat.
 - **"Not a beat?":** the video doesn't look like a beat, so nothing was changed. Click **Use this video** to use it anyway.
@@ -78,7 +80,7 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | What you see | What to do |
 |---|---|
 | jamkey isn't in the Control Surface menu | Restart Live. If your User Library isn't in `~/Music/Ableton/User Library`, copy `live/jamkey` into its `Remote Scripts` folder, and again after each update. |
-| No badge on YouTube | Reload the page. Check that jamkey is turned on in `chrome://extensions`. |
+| No badge on YouTube | Check that the toolbar icon is green, then reload the page. Check that jamkey is turned on in `chrome://extensions`. |
 | "open Ableton to sync the key" | Open Live and check step 2. If both are fine, look at `helper.log` (below). |
 | "Ableton isn't answering" | Live is probably still loading the set, or showing a dialog. The badge keeps trying. |
 | "No AutoTune with Key and Scale in this set" | Do step 3 for each AutoTune. |

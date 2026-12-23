@@ -77,6 +77,15 @@ def stop_job():
         job = None
 
 
+def leave():
+    """Stop working on the current beat."""
+    global current
+    stop_job()
+    if beats.get(current, {}).get("status") == "listening":
+        beats[current]["status"] = "skipped"
+    current = None
+
+
 def run(video, b, *cmd):
     """Run one step of an analysis; returns stdout, or None if it failed or the beat was skipped."""
     global job
@@ -125,9 +134,7 @@ def play(video, title, description):
             if beats[video].get("voices"):
                 return
         if video != current:
-            stop_job()
-            if beats.get(current, {}).get("status") == "listening":
-                beats[current]["status"] = "skipped"
+            leave()
         current = video
         b = beats.get(video)
         key = keyparse.parse_key(title, description)
@@ -168,6 +175,10 @@ class Handler(BaseHTTPRequestHandler):
                 if mode not in ("major", "minor", "chromatic") or (mode != "chromatic" and root not in range(12)) or video not in beats:
                     raise ValueError("bad key")
                 choose(video, None if mode == "chromatic" else {"root": root, "mode": mode})
+            elif self.path == "/stop":  # turned off in Chrome: leave AutoTune alone from now on
+                with lock:
+                    if video == current:
+                        leave()
             elif self.path != "/beat":
                 return self.reply(404, {"error": "not found"})
             self.reply(200, view(video))
