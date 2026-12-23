@@ -207,6 +207,9 @@
     dialog { max-width: 680px; padding-top: 14px }
     dialog button { height: 46px }
     #files button { height: 76px } /* the sheet fits on the smallest iPhone */
+    /* The keyboard leaves little room: the sheet goes to the top, so the button under the name shows too */
+    #files:has(#called:focus:not(:read-only)) { margin: 0 auto auto; padding-top: 4px; border-radius: 0 0 28px 28px }
+    #files:has(#called:focus:not(:read-only)) h2 { display: none }
     dialog h2, dialog .row { margin-bottom: 8px }
     #notes { grid-template-columns: repeat(6, 1fr) }
     #chromatic { height: 44px }
@@ -809,7 +812,14 @@ function showFiles() {
     if (called.value !== text) called.value = text;
   }
 }
-called.addEventListener("focus", () => setTimeout(() => !called.readOnly && called.setSelectionRange(0, 999))); // typing replaces it. The iPhone puts its own cursor first.
+let since = 0;
+called.addEventListener("focus", (e) => {
+  since = e.timeStamp;
+  setTimeout(() => !called.readOnly && called.setSelectionRange(0, 999)); // typing replaces it. The iPhone puts its own cursor first.
+});
+// Leaving the field can move the sheet: not before the tap has done its work
+files.addEventListener("mousedown", (e) => e.target !== called && e.preventDefault());
+files.addEventListener("click", (e) => e.target.closest("label, button") || e.timeStamp - since < 500 || called.blur()); // sooner, it's the tap that chose the field
 called.addEventListener("input", () => { typed = called.value; });
 called.addEventListener("keydown", (e) => e.key === "Enter" && !e.isComposing && $("[data-get=project]").click());
 $("#get").addEventListener("click", () => {
