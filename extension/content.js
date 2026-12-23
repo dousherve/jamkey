@@ -29,7 +29,9 @@ root.innerHTML = `
   button { grid-area: button; align-self: center; height: 28px; margin-left: 6px; padding: 0 12px; border: 0; border-radius: 14px; cursor: pointer;
     font: inherit; font-weight: 500; color: inherit; background: color-mix(in srgb, currentColor 10%, transparent) }
   button:hover { background: color-mix(in srgb, currentColor 20%, transparent) }
-  :focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
+  /* Only for the keyboard; the key menu outlines the whole pill. */
+  button:focus-visible, .badge:has(select:focus-visible:not(.mouse)) { outline: 2px solid currentColor; outline-offset: 2px }
+  select { outline: none }
   .slim :is(.note, .bpm) { display: none }
   .slim select, select[hidden] ~ .note { grid-row: 1 / -1; align-self: center }
   /* In YouTube's own row, next to the like button. The !important ones must beat YouTube's styles. */
@@ -155,6 +157,19 @@ document.addEventListener("keydown", (e) => {
   if (on && e.altKey && !e.shiftKey && e.code === "KeyK" && !e.metaKey && !e.ctrlKey) { e.preventDefault(); tryNext(); }
 });
 select.addEventListener("change", () => choose(select.value));
+// After a click, give the keyboard back to YouTube: Space should pause the beat, not reopen this menu.
+select.addEventListener("mousedown", () => {
+  select.classList.add("mouse");
+  let opened = false;
+  const watch = () => {
+    if (select.matches(":open")) opened = true;
+    else if (opened) return select.blur();
+    if (select.classList.contains("mouse")) requestAnimationFrame(watch);
+  };
+  requestAnimationFrame(watch);
+});
+select.addEventListener("blur", () => select.classList.remove("mouse"));
+badge.addEventListener("mousedown", (e) => e.target.closest("button") && e.preventDefault());
 next.addEventListener("click", tryNext);
 use.addEventListener("click", () => play(true));
 const turn = (value) => {
