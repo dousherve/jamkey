@@ -3,7 +3,6 @@ const PLAY = "M4 2.2v11.6L13.5 8z", PAUSE = "M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"
 const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":").replace(/^0:0?/, "");
 const plain = (track) => track.replace(/^\d+\s+/, ""); // Live shows "2 LH" for the second track
 speak(document);
-const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name);
 
 async function post(path, body = {}) {
   try {
@@ -209,11 +208,13 @@ function drawBeat(jam, beat, words) {
     canvas.width = w * devicePixelRatio;
     canvas.height = h * devicePixelRatio;
     c.scale(devicePixelRatio, devicePixelRatio);
+    // Chrome before 160 or so can't draw with light-dark(): ask for the colour it gives here.
+    const [wave, green] = ["--wave", "--green"].map((name) => { canvas.style.color = `var(${name})`; return getComputedStyle(canvas).color; });
     const bars = Math.floor(w / 3), at = (list, i) => Math.max(...list.slice(Math.floor((i * list.length) / bars), Math.max(Math.floor(((i + 1) * list.length) / bars), Math.floor((i * list.length) / bars) + 1)));
     for (let i = 0; i < bars; i++) {
       const bar = (size, color) => { const t = Math.max(2, (size / 100) * h); c.fillStyle = color; c.beginPath(); c.roundRect(i * 3, (h - t) / 2, 2, t, 1); c.fill(); };
-      bar(at(shape.heard, i), css("--wave"));
-      if (at(shape.sung, i)) bar(at(shape.voice, i) * 0.8, css("--green"));
+      bar(at(shape.heard, i), wave);
+      if (at(shape.sung, i)) bar(at(shape.voice, i) * 0.8, green);
     }
   };
   new ResizeObserver(paint).observe(canvas);
