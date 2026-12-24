@@ -5,9 +5,7 @@
 <title>{{title}}</title>
 <meta name="description" content="{{description}}">
 <link rel="canonical" href="{{url}}">
-<!--home--><link rel="alternate" hreflang="en" href="https://jamkey.dousherve.fr/en/">
-<link rel="alternate" hreflang="fr" href="https://jamkey.dousherve.fr/fr/">
-<link rel="alternate" hreflang="x-default" href="https://jamkey.dousherve.fr/"><!--/home-->
+{{alternate}}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="jamkey">
 <meta property="og:url" content="{{url}}">
@@ -29,10 +27,10 @@
 <header>
   <a class="logo" href="/"><img src="/icon.svg" alt="" width="32" height="32">jamkey</a>
   <nav aria-label="[[Site||Site]]">
-    <!--docs--><a class="more" href="#pages">Pages</a><!--/docs-->
-    <a href="/docs/">[[Docs||Docs]]</a>
+    <!--docs--><a class="more" href="#pages">[[Pages||Sommaire]]</a><!--/docs-->
+    <a href="[[/docs/||/docs/fr/]]">Docs</a>
     <a href="https://github.com/dousherve/jamkey">GitHub</a>
-    <!--home-->[[<a href="/fr/" hreflang="fr" lang="fr">Français</a>||<a href="/en/" hreflang="en" lang="en">English</a>]]<!--/home-->
+    {{other}}
   </nav>
 </header>
 <main id="main">

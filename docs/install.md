@@ -1,5 +1,7 @@
 # Install jamkey
 
+[Français](fr/install.md)
+
 About ten minutes, most of them waiting. You do this once.
 
 - [What you need](#what-you-need)
@@ -62,9 +64,9 @@ curl -fsSL https://jamkey.dousherve.fr/install.sh | bash -s -- --template advanc
 Quit Live if it's open, then open it again: it only looks for new control scripts when it starts. Open its settings with Cmd+comma.
 
 1. **Settings > Plug-Ins:** turn on **Use Audio Units v2**. The installer's template needs it. If Live has never seen your AutoTune, it looks for it now, which can take a while.
-2. **Settings > Tempo & MIDI:** in the first free **Control Surface** menu, choose **jamkey**. Leave Input and Output on None.
+2. **Settings > Tempo & MIDI** (**Link, Tempo & MIDI** in some versions): in the first free **Control Surface** menu, choose **jamkey**. Leave Input and Output on None.
 3. **Settings > Audio:** choose your sound card for the input and the output.
-4. In Live's browser, click **Templates**, right-click the one called **jamkey**, with your AutoTune's name after it, and choose **Set Default Live Set**. Every new set now starts from it.
+4. In Live's browser, click **Templates**, right-click the one called **jamkey**, with your AutoTune's name after it, and choose **Set Default Live Set**. Every new set now starts from it. If you'd rather keep your own template, see [what it needs](#use-your-own-template) instead.
 5. Choose **File > New Live Set**.
 
 Live remembers all this.

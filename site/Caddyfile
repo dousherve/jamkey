@@ -20,7 +20,7 @@ jamkey.dousherve.fr {
 	header /headline.woff2 Cache-Control "public, max-age=2592000"
 
 	# Shown by the browser, not downloaded.
-	@text path /install.sh /llms.txt /docs/*.md
+	@text path /install.sh /llms.txt /docs/*.md /docs/fr/*.md
 	header @text Content-Type "text/plain; charset=utf-8"
 
 	# The home page, in the browser's language.

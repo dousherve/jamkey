@@ -1,5 +1,7 @@
 # If something goes wrong
 
+[Français](fr/troubleshooting.md)
+
 Look for the message you see. If nothing here helps, look at the [logs](#the-logs), or [open an issue](https://github.com/dousherve/jamkey/issues).
 
 - [The key](#the-key)
