@@ -17,7 +17,7 @@ const ask = async (path, body = {}) => {
     if (phone) listen();
   } catch {
     const { live } = await chrome.storage.session.get("live");
-    answer = { status: "offline", opening: !!live && !live.failed && Date.now() - live.at < 90000 };
+    answer = { status: "offline", opening: !!live && !live.failed && Date.now() - live.at < 180000 };
   }
   const offline = answer.status === "offline";
   if ("recording" in answer || offline) showRecording(!!answer.recording, offline); // some answers don't say

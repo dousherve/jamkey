@@ -14,17 +14,17 @@ It speaks English and French. The names in this README are the English ones.
 
 You need:
 
-- a Mac with macOS 15 or later
+- a Mac with macOS 15 or later, or an Intel Mac with macOS 13 or later
 - Ableton Live 12 (tested with 12.4.17 Intro; Max for Live isn't needed)
 - AutoTune, AutoTune Advanced or Auto-Tune Artist, as an Audio Unit or a VST3
 - Google Chrome on the same Mac
 - to record: a sound card. Any will do; one with a loopback also records the beat and AutoTune (see [Which sound card](#which-sound-card)). Made with a Focusrite Scarlett 2i2 4th Gen.
-- [Homebrew](https://brew.sh)
-- for the lyrics: macOS 26 or later, and Apple's command line tools (Homebrew installs them). Without them, everything else works.
+- [Homebrew](https://brew.sh), except on an Intel Mac
+- for the lyrics: macOS 26 or later, a Mac with an Apple chip, and Apple's command line tools (Homebrew installs them). Without them, everything else works.
 
 ### 1. Install the files
 
-The repo is private, so your GitHub account needs access to it. In Terminal:
+On an Intel Mac, or to put jamkey on someone else's Mac, see [On another Mac](#on-another-mac). The repo is private, so your GitHub account needs access to it. In Terminal:
 
 ```sh
 brew install yt-dlp ffmpeg python@3.14
@@ -72,6 +72,20 @@ With another version, like Auto-Tune Pro, jamkey sets the key once Live shows it
 With a new set open in Live, play a type beat on YouTube. The badge appears: the key on a line under the title, and next to the like button, a pill to record and browse your jams, with the names of your voice tracks. Key and Scale change on every AutoTune.
 
 jamkey only changes a new set, one that was never saved. Once a set is saved, it's a project: jamkey leaves its keys, its tempo and its tracks alone, and the badge says so. The same goes for a set that has audio in it when it opens, even without a name: Live may have recovered it after a crash. So don't leave audio clips in your template. To jam again, open a new set with **File > New Live Set**.
+
+### On another Mac
+
+No GitHub account needed. Ableton Live, AutoTune and Chrome must be there already. To know which Mac it is, choose **Apple menu > About This Mac**: it says Intel, or Apple with a number, like M2.
+
+1. **Get the files.** On the Mac that has jamkey, right-click its folder (`~/Code/jamkey`), choose **Share**, then **AirDrop**, and send it. It arrives in **Downloads**.
+2. **Install.** Press Cmd+Space, type `Terminal` and press Return. With an Apple chip, first install [Homebrew](https://brew.sh) and run `brew install yt-dlp ffmpeg python@3.14`. An Intel Mac needs nothing more. Then type `bash` and a space, drag the file `install.sh` from the jamkey folder into the window, and press Return. If the Mac asks to let Terminal use Downloads, allow it.
+3. **Wait** for the line that starts with `Installed in`. It takes a few minutes on an Intel Mac, which downloads about 150 MB. You can then delete the folder in Downloads.
+4. **Get the template made for that Mac.** It's a separate file, a Live set that isn't in the jamkey folder: ask whoever gives you jamkey. Open it in Live.
+5. **Do steps 2 to 5 above.** In step 3, that's the set to check and to save as your default template.
+
+To update later, get the folder again and do 1 to 3 again, then finish as in [Update](#update).
+
+An Intel Mac has everything but the lyrics. Those written on another Mac still show if you copy the jam's folder.
 
 ## Use
 
@@ -230,6 +244,8 @@ A **loopback** is a pair of inputs that aren't on the card itself: they carry wh
 
 ## Update
 
+If the files came by AirDrop, see [On another Mac](#on-another-mac). Otherwise:
+
 ```sh
 cd ~/Code/jamkey
 git pull
@@ -253,7 +269,7 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | "jamkey added nothing: this project already has clips" in Live | Your template has clips on its audio tracks. Remove them, save the template, and make a new project. |
 | "There's no template…" | In Live, save your set with **File > Save Live Set As Template**. |
 | "The template “…” is gone" | It was renamed, moved or deleted. Click the jamkey icon and choose another **Template**. |
-| "The beat couldn't be downloaded…" | YouTube sometimes refuses, then accepts a moment later. If it keeps happening, run `brew upgrade yt-dlp`. |
+| "The beat couldn't be downloaded…" | YouTube sometimes refuses, then accepts a moment later. If it keeps happening, run `brew upgrade yt-dlp`, or install jamkey again on an Intel Mac. |
 | "The disk is full…" | Make some room, then try again. Nothing half-made is left behind. |
 | "Plug in a sound card to record" | Connect it, then click the red dot again. To use the Mac's own mic, or a headset's, choose it in the settings, under **Recording**. |
 | "Connect … to record", with a card's or a mic's name | That's the one chosen in the settings. Connect it, or choose **Automatic**. |
@@ -262,7 +278,7 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | "It couldn't be opened from here" | Run `./install.sh` again. Live must be in the Applications folder, or have run jamkey once. |
 | "Restart Ableton Live to finish updating jamkey" | Quit Live and open it again: it's still running the previous version. |
 | "Can't write in…" | Choose another folder, or connect the disk it's on. If macOS asks to let Live use the folder, allow it. |
-| No **Lyrics** menu on the Jams page | They need macOS 26 and the command line tools. Run `xcode-select --install`, then `./install.sh` again, and restart Live. |
+| No **Lyrics** menu on the Jams page | A line there says what's missing. If it's the command line tools, run `xcode-select --install`, then `./install.sh` again, and restart Live. |
 | "Couldn't write the lyrics" | macOS may need internet to download the language the first time. Choose **Off** in the **Lyrics** menu, then your language again. The reason is in `helper.log`. |
 | "No words heard" | Somebody sang, but no word could be made out. Check the language in the **Lyrics** menu. |
 | The phone doesn't find the page | Check that it's on the same Wi-Fi as the Mac, not on mobile data or a guest network, and that Live is open. If the Mac's firewall is on, allow incoming connections for Python or Ableton Live in System Settings > Network > Firewall. |
@@ -271,7 +287,7 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | "Not connected" on the phone | The code changed. Scan the new one. |
 | There's no `heard.wav` | Your card has no loopback, or jamkey doesn't know it: see [Which sound card](#which-sound-card). |
 | `heard.wav` is silent | Choose the sound card as the Mac's sound output. With a Scarlett 4th Gen, in Focusrite Control 2, check that Loopback is in its default mode, Audio Capture. |
-| "Couldn't find the key, pick it here" | YouTube sometimes refuses the download. Click **Try again**, or pick the key yourself. If it keeps happening, run `brew upgrade yt-dlp`. |
+| "Couldn't find the key, pick it here" | YouTube sometimes refuses the download. Click **Try again**, or pick the key yourself. If it keeps happening, run `brew upgrade yt-dlp`, or install jamkey again on an Intel Mac. |
 
 Logs: `~/Library/Application Support/jamkey/helper.log`, and Live's own log in `~/Library/Preferences/Ableton/Live <version>/Log.txt` (search for jamkey).
 
@@ -289,7 +305,7 @@ rm ~/Library/"Application Support"/Google/Chrome/NativeMessagingHosts/com.jamkey
 ## How it works
 
 - `extension/`: the Chrome badge, and the settings sheet (`popup.html`) and the Jams page (`jams.html`). Reads the title and description, shows the key, lets you correct it. `lang.js` has every text in French; the English is in the code. The two texts Chrome shows itself are in `_locales`.
-- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatname.py` finds a beat's own name in its title, `beatfiles.py` downloads, keeps and deletes beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, `project.py` makes the Ableton project, from a jam or from a beat alone, and `share.py` the files to send. `home-icon.png` is the phone page's icon, drawn in `home-icon.svg`. `lyrics.py` writes the lyrics: it sends the sung parts to `transcribe.swift`, a small tool around the transcriber built into macOS, and cuts the words into lines where the singer breathes. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `phone.py` serves the page for phones (`phone.html`) on port 47812 of the local network, only while it's turned on, with its own short list of actions; every request is signed with the secret from the QR code (`qr.py`), which is never sent. What it wants done on YouTube goes through the extension. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, `cards.py` finds the right card and its inputs, and `jamlog.py` reads the log. `lang.py` has the helper's messages in French: each request says which language it wants, so the Mac and each phone can have their own.
+- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatname.py` finds a beat's own name in its title, `beatfiles.py` downloads, keeps and deletes beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, `project.py` makes the Ableton project, from a jam or from a beat alone, and `share.py` the files to send. `home-icon.png` is the phone page's icon, drawn in `home-icon.svg`. `lyrics.py` writes the lyrics: it sends the sung parts to `transcribe.swift`, a small tool around the transcriber built into macOS, and cuts the words into lines where the singer breathes. On an Intel Mac, `install.sh` puts Python in jamkey's own folder, with yt-dlp, ffmpeg and deno, since Homebrew has no ready-made packages for Intel any more. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `phone.py` serves the page for phones (`phone.html`) on port 47812 of the local network, only while it's turned on, with its own short list of actions; every request is signed with the secret from the QR code (`qr.py`), which is never sent. What it wants done on YouTube goes through the extension. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, `cards.py` finds the right card and its inputs, and `jamlog.py` reads the log. `lang.py` has the helper's messages in French: each request says which language it wants, so the Mac and each phone can have their own.
 - `live/jamkey/`: the Ableton control script. Starts and stops the helper, and fills the projects, arms the singer's track, and sets Live's tempo and the Key and Scale of every AutoTune that shows them in its panel (UDP 47811).
 
 Remembered keys are in `~/Library/Application Support/jamkey/beats.json`, and settings in `settings.json` beside it. `phone.json` holds the phones' secret, and `phone-list.json` the beats their page showed last.

@@ -283,7 +283,7 @@ class jamkey(ControlSurface):
                               title=plan["title"], count=len(plan["clips"]) + 1))
         self.log_message("jamkey filled %s" % song.file_path)
         self._ready_for_you()
-        for _ in range(left):  # an AutoTune that took even longer
+        for _ in range(left + 300):  # an AutoTune that took even longer, on an old Mac
             yield
             if not ours():
                 return

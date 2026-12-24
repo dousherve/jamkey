@@ -126,6 +126,8 @@ const FRENCH = {
   "Search": "Chercher",
   "The language you sing in": "La langue dans laquelle tu chantes",
   "Lyrics": "Paroles",
+  "Lyrics need macOS 26 or later and a Mac with an Apple chip. Everything else works.": "Il faut macOS 26 ou plus récent et un Mac avec une puce Apple pour avoir les paroles. Tout le reste marche.",
+  "Lyrics need Apple's command line tools. In Terminal, run xcode-select --install, then install jamkey again.": "Il manque les outils de ligne de commande d'Apple pour avoir les paroles. Dans le Terminal, lance xcode-select --install, puis réinstalle jamkey.",
   "French": "Français",
   "English": "Anglais",
   "Spanish": "Espagnol",

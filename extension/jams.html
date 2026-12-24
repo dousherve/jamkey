@@ -29,6 +29,7 @@
   select { appearance: none; height: 32px; padding: 0 30px 0 12px; border: 0; border-radius: 8px; background: var(--press); color: var(--text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer }
   select:hover { background: color-mix(in srgb, var(--press), currentColor 8%) }
   #hint { margin: 0 0 16px }
+  #lack { margin: -12px 0 24px }
   #message { padding: 32px; border-radius: 12px; background: var(--card); text-align: center }
   #message p { margin: 0 0 12px }
   #message p:last-of-type:has(+ [hidden]) { margin: 0 }
@@ -82,6 +83,7 @@
   <label class="language soft" title="The language you sing in" hidden>Lyrics <select><option value="fr">French</option><option value="en">English</option><option value="es">Spanish</option><option value="de">German</option><option value="it">Italian</option><option value="pt">Portuguese</option><option value="">Off</option></select></label>
   <div class="pick" role="group" aria-label="Show"><button id="all" aria-pressed="true">All</button><button id="starred" aria-pressed="false">Starred</button></div>
 </header>
+<p id="lack" class="soft" hidden></p>
 <div id="message" role="status"><p>Loading your jams…</p><button class="main" hidden>Open Ableton</button></div>
 <p id="hint" class="soft" hidden>Nothing has all these words. The closest lines:</p>
 <main></main>

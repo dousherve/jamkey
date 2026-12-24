@@ -13,7 +13,7 @@ async function post(path, body = {}) {
   }
 }
 
-let jams = null, onlyStarred = false, writes = false; // writes: the helper can write lyrics, and it's on
+let jams = null, onlyStarred = false, writes = false, lack; // writes: the helper can write lyrics, and it's on. lack: what it would need
 const FEW = 4; // lines of lyrics under a beat, before you ask for all of them
 const unfolded = new Set(), shapes = new Map(), drawn = new Map(); // what drawing a jam again has to keep
 
@@ -79,7 +79,7 @@ async function load() {
   const known = edits, answer = await post("/jams");
   if (!answer?.jams) {
     const { live } = await chrome.storage.session.get("live");
-    const opening = live && !live.failed && Date.now() - live.at < 90000;
+    const opening = live && !live.failed && Date.now() - live.at < 180000;
     if (jams === null) message(() => (answer ? t("Restart Ableton Live to finish updating jamkey.") : opening ? t("Opening Ableton… Your jams show up here when it's ready.") : t("Open Ableton to see your jams.")), !answer && !opening);
     return;
   }
@@ -88,6 +88,11 @@ async function load() {
   writes = !!answer.canWrite && !!answer.lyrics;
   $(".language").hidden = !answer.canWrite; // an older jamkey still running in Live, or an older macOS
   $(".language select").value = answer.lyrics ?? "";
+  if (answer.lack !== lack) { // only then: you may be copying what it says
+    lack = answer.lack;
+    $("#lack").hidden = !lack;
+    say($("#lack"), () => (lack === "tools" ? t("Lyrics need Apple's command line tools. In Terminal, run xcode-select --install, then install jamkey again.") : t("Lyrics need macOS 26 or later and a Mac with an Apple chip. Everything else works.")));
+  }
   const fresh = withUnsaved(answer.jams);
   if (writes === before && JSON.stringify(fresh) === JSON.stringify(jams)) return;
   jams = fresh;

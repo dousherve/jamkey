@@ -63,7 +63,7 @@ setInterval(tick, 500);
 let offline = false;
 async function showLive() {
   const { live } = await chrome.storage.session.get("live");
-  const opening = !!live && !live.failed && Date.now() - live.at < 90000;
+  const opening = !!live && !live.failed && Date.now() - live.at < 180000;
   $("#live").hidden = !offline;
   $("#live button").hidden = opening;
   $("#liveTitle").textContent = opening ? t("Opening Ableton…") : t("jamkey needs Ableton");

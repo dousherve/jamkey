@@ -84,6 +84,14 @@ def test_problems():
     lyrics.PATIENCE = 900; threading.Timer(1, lambda: setattr(recorder, "folder", TMP)).start(); assert lyrics.write(jam, "fr") is False and lyrics.read(jam) is None  # a recording started: later
     recorder.folder = None; del os.environ["FAKE_TRANSCRIBE"]; assert lyrics.write(jam, "fr") and len(beat(jam, A)) == 1
 
+def test_what_this_mac_lacks():
+    """An old macOS or an Intel Mac can't write lyrics; a Mac without the command line tools could. What was written on another Mac still shows, and nothing is tried."""
+    jam = fake_jam("from another Mac", 20, [(A, 1, 19, 0)], line(5, 0)); lyrics.write(jam, "fr"); tool, real = lyrics.TOOL, lyrics.platform; assert lyrics.lack() is None
+    lyrics.TOOL = TMP / "nothing"
+    for machine, version, lack in (("arm64", "26.0", "tools"), ("arm64", "27.3", "tools"), ("arm64", "15.7.2", "mac"), ("x86_64", "13.7.8", "mac"), ("x86_64", "26.1", "mac")):
+        lyrics.platform = types.SimpleNamespace(machine=lambda: machine, mac_ver=lambda: (version, ("", "", ""), machine)); assert lyrics.lack() == lack, (machine, version)
+    settings.save(lyrics="es"); assert lyrics.wanted() is None and lyrics.view(jam)[1] is None and len(lyrics.view(jam)[0]) == 1; settings.save(lyrics="fr"); lyrics.TOOL, lyrics.platform = tool, real
+
 def wait(f, seconds=15):
     until = time.time() + seconds
     while time.time() < until:
@@ -94,13 +102,13 @@ def wait(f, seconds=15):
 def test_in_the_background():
     r = Rig(48400, JAMKEY_JAMS=str(TMP / "server")); jams = TMP / "jams"; (TMP / "server").mkdir()
     for k, name in enumerate(("old", "new")): j = fake_jam(name, 20, [(A, 1, 19, 0)], line(5, 10 * k)); os.utime(j / "log.jsonl", (time.time() - 100 + k,) * 2); j.rename(TMP / "server" / name)
-    calls(); r.helper(); get = lambda: {j["id"]: j for j in r.post("/jams")["jams"]}; a = r.post("/jams"); assert (a["lyrics"], a["canWrite"]) == ("fr", True)
+    calls(); r.helper(); get = lambda: {j["id"]: j for j in r.post("/jams")["jams"]}; a = r.post("/jams"); assert (a["lyrics"], a["canWrite"], a["lack"]) == ("fr", True, None)
     assert wait(lambda: (g := get()) and g["new"]["lyricsState"] is None and g)["old"]["lyricsState"] == "writing"  # the latest first
     g = wait(lambda: (g := get()) and all(j["lyricsState"] is None for j in g.values()) and g); assert [x["text"] for x in g["new"]["beats"][0]["lyrics"]] == [text(10)] and "turns" not in g["new"], g
     r.post("/settings", lyrics=None); assert all(not j["beats"][0]["lyrics"] and j["lyricsState"] is None for j in get().values()) and r.post("/jams")["lyrics"] is None
     calls(); r.post("/settings", lyrics="es"); wait(lambda: len(CALLS.read_text().split("\n")) == 3 if CALLS.exists() else False); assert all(c.startswith("es-ES") for c in calls()); wait(lambda: all(j["lyricsState"] is None for j in get().values())); r.p.terminate()  # both saved, not just started
     r = Rig(48410, JAMKEY_JAMS=str(TMP / "server"), FAKE_TRANSCRIBE="fail").helper(); wait(lambda: {j["lyricsState"] for j in r.post("/jams")["jams"]} == {"failed"}); assert len(r.post("/jams")["jams"][0]["beats"][0]["lyrics"]) == 1; r.p.terminate()
-    r = Rig(48420, JAMKEY_JAMS=str(TMP / "server"), JAMKEY_TRANSCRIBE="/nothing").helper(); a = r.post("/jams"); assert a["canWrite"] is False and len(a["jams"]) == 2; r.p.terminate()
+    r = Rig(48420, JAMKEY_JAMS=str(TMP / "server"), JAMKEY_TRANSCRIBE="/nothing").helper(); a = r.post("/jams"); assert a["canWrite"] is False and a["lack"] and all(len(j["beats"][0]["lyrics"]) == 1 and j["lyricsState"] is None for j in a["jams"]); r.p.terminate()
 
 def test_little_work():
     """The jams are only listed when there may be a new one to write, and it doesn't wait."""

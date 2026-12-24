@@ -213,6 +213,7 @@ def test_slow_plug_ins():
     for ticks in ((0, 0), (3, 3), (2, 9)): a, b, _ = loading(*ticks); assert a == 2 * done and b == ["jamkey: F Minor on 2 voices"], (ticks, a, b)
     a, b, _ = loading(0, 30); assert a[:2] == done and [v for v, _ in a[2:]] == [5, 2] and b == ["jamkey: F Minor on 1 voice"], (a, b)  # after the beat is there
     a, b, song = loading(); assert a == [] and len(b) == 1 and len(song.tracks[0].arrangement_clips) == 1 and (song.root_note, song.scale_name) == (5, "Minor"), b
+    song, live = project(tracks(0, 200), {"clips": []}, ticks=300); assert [p.value for p in song.tracks[2].devices[0].parameters] == [5, 2]; live.disconnect()  # an old Mac
     song, live = project(tracks(0, 40), {"clips": []}, ticks=30); late = song.tracks[2].devices[0].parameters; assert "Save the set" in song.shown[-1]
     Path(song.file_path).write_bytes(b"saved by hand")
     for _ in range(80): live.update_display()

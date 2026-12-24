@@ -34,7 +34,7 @@ LIVE = ("127.0.0.1", int(os.environ.get("JAMKEY_LIVE_PORT", 47811)))
 ORIGIN = "chrome-extension://hedlkmjefnlpbcenhdjpefafihchniic"
 HERE = Path(__file__).resolve().parent
 CACHE = Path(os.environ.get("JAMKEY_CACHE", HERE.parent / "beats.json"))
-os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", "/usr/bin:/bin")
+os.environ["PATH"] = f"{Path(sys.executable).parent}:/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", "/usr/bin:/bin")  # on an Intel Mac, install.sh puts yt-dlp and ffmpeg next to Python
 
 lock = threading.RLock()
 beats = {}
@@ -531,7 +531,7 @@ class Handler(BaseHTTPRequestHandler):
     def browse(self, body):
         """The Jams page."""
         if self.path == "/jams":
-            return self.reply(200, {"jams": library.jams(), "lyrics": settings.option("lyrics"), "canWrite": lyrics.TOOL.exists(), **status()})
+            return self.reply(200, {"jams": library.jams(), "lyrics": settings.option("lyrics"), "canWrite": lyrics.TOOL.exists(), "lack": lyrics.lack(), **status()})
         if self.path == "/shared":
             return self.send("audio/mp4", share.find(str(body["name"])).read_bytes())
         folder = library.find(str(body["jam"]))
