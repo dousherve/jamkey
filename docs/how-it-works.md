@@ -25,7 +25,9 @@ While you record, jamkey notes where the beat was on YouTube and at which moment
 
 A beat rarely starts exactly on its first "1". When it makes a project, jamkey listens for the beat's bars with the small model of [Beat This!](https://github.com/CPJKU/beat_this), from the Johannes Kepler University in Linz, and finds the first one to a few thousandths of a second. The beat then starts a little later, so that this "1" is on a bar line: usually bar 2, or bar 1 if it's already there. The voices move with it.
 
-If it isn't sure, or if the BPM that's written isn't the beat's, the beat starts at the very beginning of the project.
+If it isn't sure, the beat starts at the very beginning of the project.
+
+It also checks the BPM. If the one that's written has nothing to do with what it hears, like 189 for a beat at 89, the project uses the one it hears.
 
 ## What it sends online
 

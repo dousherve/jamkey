@@ -41,7 +41,9 @@ def made(bpm=120):
 
 def test_in_a_project():
     start = made(); assert abs(start - .7) < .004 and abs(start * 48000 - round(start * 48000)) < 1e-6, start
-    assert made(240) == start and made(60) == made(121) == made(None) == 0  # 60: which half of its bars comes first isn't clear
+    assert made(240) == start and made(60) == made(180) == 0  # 60: which half of its bars comes first isn't clear. 180: triplets, maybe
+    assert made(121) == made(220) == made(None) == start  # a slip, or not written
+    f = {"bpm": 89, "one": 0, "half": None}; assert [project.tempo(f, b) for b in (189, 89, 178, 44.5, 90, 133, 134, None)] == [89, 89, 178, 44.5, 89, 133, 134, 89] and project.tempo(None, 189) == project.tempo(False, 189) == 189
     (TMP / "settings.json").write_text('{"grid": false}'); real, project.bars = project.bars, None; assert made() == 0  # turned off: it doesn't even listen
     (TMP / "settings.json").unlink(); project.bars = real; assert made() == start
 

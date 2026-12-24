@@ -200,6 +200,15 @@ def bars(path):
         print("bars:", repr(e), file=sys.stderr, flush=True)
 
 
+def tempo(found, bpm):
+    """The project's BPM: the one that's written, unless the beat plays at another. Producers make typing mistakes too: 189 for 89."""
+    if not found or bpm in (found["bpm"], found["bpm"] * 2, found["bpm"] / 2):
+        return bpm
+    if bpm and any(abs(bpm - found["bpm"] * n) < 1 for n in (3 / 2, 2 / 3, 4 / 3, 3 / 4)):
+        return bpm  # triplets, or dotted notes: either may be right
+    return found["bpm"]
+
+
 def wait(found, bpm):
     """How long (seconds) the project waits before the beat starts, so that its first "1" is on the first bar line it can be on. 0 if that isn't sure."""
     if not found or not bpm or bpm not in (found["bpm"], found["bpm"] * 2, found["bpm"] / 2):
@@ -238,6 +247,7 @@ def create(base, about, audio, language, name=None, rate=48000, jam=None, cut=la
         live_set = new / f"{to.name}.als"
         shutil.copyfile(base, live_set)
         # The beat and the voices all start later by the same time, a whole number of samples: they stay together.
+        beat = {**beat, "bpm": tempo(found.result(), beat["bpm"])}
         start = round(wait(found.result(), beat["bpm"]) * rate) / rate
         # Live's script only fills a set that hasn't been saved since: after that, it's the user's.
         plan = {"set": live_set.name, "size": live_set.stat().st_size, "title": beat["title"], "id": video, "key": beat["key"], "bpm": beat["bpm"],

@@ -27,7 +27,9 @@ Pendant que tu enregistres, jamkey note où en était la prod sur YouTube, et à
 
 Une prod commence rarement pile sur son premier « 1 ». Quand il crée un projet, jamkey écoute où sont les mesures de la prod avec le petit modèle de [Beat This!](https://github.com/CPJKU/beat_this), de l'université Johannes Kepler de Linz, et trouve la première à quelques millièmes de seconde près. La prod commence alors un peu plus tard, pour que ce « 1 » tombe au début d'une mesure : en général la mesure 2, ou la mesure 1 s'il y est déjà. Les voix bougent avec elle.
 
-S'il n'est pas sûr, ou si le BPM écrit n'est pas celui de la prod, la prod commence au tout début du projet.
+S'il n'est pas sûr, la prod commence au tout début du projet.
+
+Il vérifie aussi le BPM. Si celui qui est écrit n'a rien à voir avec ce qu'il entend, comme 189 pour une prod à 89, le projet prend celui qu'il entend.
 
 ## Ce qu'il envoie sur Internet
 
