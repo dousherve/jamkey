@@ -1,5 +1,5 @@
-"""Runs the real helper with a stand-in for Ableton. Needs internet (downloads one beat)."""
-import json, os, pathlib, socket, subprocess, sys, tempfile, threading, time, urllib.request, urllib.error
+"""Runs the real helper with a stand-in for Ableton. The last test needs internet (downloads one beat)."""
+import http.client, json, os, pathlib, socket, subprocess, sys, tempfile, threading, time, urllib.request, urllib.error
 ROOT = pathlib.Path(__file__).parent.parent
 ORIGIN = [l for l in (ROOT / "helper/server.py").read_text().splitlines() if l.startswith("ORIGIN")][0].split('"')[1]
 got = []
@@ -14,7 +14,72 @@ def post(path, body, origin=ORIGIN):
     try: return json.load(urllib.request.urlopen(r, timeout=5))
     except urllib.error.HTTPError as e: return e.code
 
-def main():
+# Offline: what goes wrong on the Mac, with test_jam's pretend Ableton and YouTube.
+sys.path.insert(0, str(ROOT / "tests"))
+from test_jam import Rig, A, B
+C, D, F = "c" * 11, "d" * 11, dict(title="Dark type beat", description="Key: F minor\n142.5 BPM")
+def keys(r): return [d for d in r.got if "root" in d]
+def stop(r): r.p.terminate(); r.p.wait(5)
+
+class Set(Rig):
+    """Live answers what we want."""
+    reply = {"voices": 0}
+    def answer(self):
+        while True:
+            d, a = self.live.recvfrom(1024); d = json.loads(d); self.got.append(d)
+            self.live.sendto(json.dumps({"singers": [], "project": self.reply.get("project")} if "ask" in d else d if "tempo" in d else self.reply).encode(), a)
+
+def raw(r, path, body, **headers):
+    c = http.client.HTTPConnection("127.0.0.1", r.port, timeout=5); c.request("POST", path, body, {"Origin": ORIGIN, **headers}); return c.getresponse().status
+
+def refused(r, path, /, **body):
+    try: r.post(path, **body)
+    except urllib.error.HTTPError as e: return e.code
+
+def test_trying_again():
+    """Chrome plays the beat again while Live has no AutoTune: nothing is written again. And a saved set is known at once."""
+    r = Set(48310).helper(); r.post("/settings", tempo=True); s = r.post("/play", id=A, **F); assert s["bpm"] == 142.5 and s["current"] == A and [d["tempo"] for d in r.got if "tempo" in d] == [142.5], s
+    r.post("/record", on=True); log = lambda: [json.loads(l) for l in (r.jams()[0] / "log.jsonl").read_text().splitlines() if '"event": "beat"' in l]; before = (r.tmp / "b.json").stat().st_mtime_ns, len(log()), len(keys(r))
+    for _ in range(3): assert r.post("/play", id=A, **F)["voices"] == 0
+    assert ((r.tmp / "b.json").stat().st_mtime_ns, len(log()), len(keys(r))) == (before[0], before[1], before[2] + 3)  # Live is asked again, and nothing else
+    r.reply = {"voices": 0, "singers": [], "project": None}; r.post("/status"); r.reply = {"voices": 0, "tempo": 0, "singers": [], "project": "Song"}; s = r.post("/play", id=A, **F); assert s["project"] == "Song", s  # the set was saved just now
+    r.reply = {"voices": 2}; r.post("/play", id=B, title="Sad type beat", description="90 / Am"); assert len(log()) == before[1] + 1 and log()[-1]["bpm"] == 90; r.post("/record", on=False); stop(r)
+
+def test_a_new_helper():
+    # Live opens another set: another helper, which knows nothing of a beat whose key wasn't found.
+    r = Rig(48350).helper(); r.post("/play", id=B, title="Sad type beat", description="90 / Am"); s = r.post("/status"); run = s["run"]; assert s["current"] == B; stop(r); r.helper(); s = r.post("/status"); assert s["run"] != run and s["current"] is None, s
+    assert refused(r, "/choose", id=C, root=3, mode="minor") == 400; s = r.post("/choose", id=C, root=3, mode="minor", title="New type beat", author="Me", description="92,5 BPM"); assert s["key"] == {"root": 3, "mode": "minor"} and (s["status"], s["source"], s["bpm"]) == ("ready", "you", 92.5), s
+    assert refused(r, "/choose", id=D, root=99, mode="minor", title="x") == refused(r, "/choose", id=D, mode="odd", title="x") == 400 and r.post("/beat", id=D)["status"] == "unknown"; r.post("/play", id=C, title="New type beat", description="92,5 BPM"); assert keys(r)[-1]["root"] == 3
+    # Remembered by an older jamkey: read again when the description is there.
+    stop(r); (r.tmp / "b.json").write_text(json.dumps({A: {"title": "x", "author": "", "status": "ready", "source": "description", "key": {"root": 9, "mode": "minor"}, "bpm": 142}, B: {"title": "x", "author": "", "status": "ready", "source": "you", "key": {"root": 9, "mode": "minor"}, "bpm": 142}})); r.helper()
+    s = r.post("/play", id=B, title="I Am type beat | 142.5 BPM", description="Free"); assert s["key"]["root"] == 9 and s["bpm"] == 142.5; assert r.post("/play", id=A, title="I Am type beat | 142.5 BPM")["key"]["root"] == 9; r.post("/play", id=B, title="x"); s = r.post("/play", id=A, title="I Am type beat | 142.5 BPM", description="Free"); assert s["status"] == "listening" and s["key"] is None, s; stop(r)
+
+def test_a_full_disk():
+    # The disk is full: no file can be written, not even helper.log. The key follows all the same.
+    r = Rig(48320); log = open(r.tmp / "helper.log", "w"); r.p = subprocess.Popen(["/bin/sh", "-c", 'ulimit -f 0; exec "$0" "$1"', sys.executable, str(ROOT / "helper/server.py")], env=r.env, stdout=log, stderr=log)
+    for _ in range(50):
+        try: r.post("/status"); break
+        except OSError: time.sleep(.1)
+    assert r.post("/play", id=A, **F)["key"]["root"] == 5 and keys(r)[-1]["root"] == 5 and r.post("/choose", id=A, root=1, mode="minor")["voices"] == 2 and keys(r)[-1]["root"] == 1 and not (r.tmp / "b.json").exists() and (r.tmp / "helper.log").stat().st_size == 0; stop(r)
+    os.environ["JAMKEY_SETTINGS"] = str(r.tmp / "settings.json"); import server, types; full = r.tmp / "full"; full.mkdir(); (full / "helper").mkdir(); full.chmod(0o500); server.HERE = full / "helper"
+    server.subprocess = types.SimpleNamespace(run=lambda *a, **k: types.SimpleNamespace(stdout="/Applications/Ableton Live 12 Intro.app/Contents/MacOS/Live\n")); server.note_live(); server.subprocess = subprocess
+
+def test_the_search_ends():
+    # yt-dlp isn't there, or the audio can't be read: the search ends, and a project doesn't wait for ever.
+    def ends(r, video):
+        for _ in range(100):
+            if (s := r.post("/beat", id=video)["status"]) != "listening": return s
+            time.sleep(.1)
+    r = Rig(48330, JAMKEY_YT_DLP="/nowhere/yt-dlp").helper(); r.post("/play", id=A, title="Sad type beat"); assert ends(r, A) == "failed" and r.post("/play", id=A, title="Sad type beat")["status"] == "listening" and ends(r, A) == "failed"; stop(r)
+    wrong = r.tmp / "yt-dlp"; wrong.write_text("#!/bin/sh\nexit 0"); wrong.chmod(0o755); r.env["JAMKEY_YT_DLP"] = str(wrong); r.helper(); r.post("/play", id=B, title="Sad type beat"); assert ends(r, B) == "failed"; stop(r)
+    os.environ["JAMKEY_SETTINGS"] = str(r.tmp / "settings.json"); import server; b = {"title": "x", "status": "listening", "bpm": None}; server.beats[A] = b; real, server.analyze = server.analyze, lambda *a: 1 / 0; server.listen(A, b); assert b["status"] == "failed"; server.analyze = real
+
+def test_odd_requests():
+    r = Rig(48340).helper()
+    for body in (b"[]", b"3", b'"x"', b"null", b""): assert raw(r, "/settings", body) == raw(r, "/player", body) == 400, body
+    assert raw(r, "/status", b"{}", **{"Content-Length": "-1"}) == raw(r, "/status", b"{}", **{"Content-Length": "x"}) == raw(r, "/player", b'{"tab": 1, "next": [1]}') == 400 and refused(r, "/play", id="é" * 11, title="x") == 400 and raw(r, "/status", b"{}") == 200; stop(r)
+
+def test_a_real_beat():
     threading.Thread(target=fake_live, args=(47911,), daemon=True).start()
     tmp = tempfile.mkdtemp(); env = {**os.environ, "JAMKEY_PORT": "47910", "JAMKEY_LIVE_PORT": "47911", "JAMKEY_CACHE": tmp + "/b.json", "JAMKEY_JAMS": tmp + "/jams", "JAMKEY_STATE": tmp + "/recording.json", "JAMKEY_SETTINGS": tmp + "/settings.json"}
     p = subprocess.Popen([sys.executable, str(ROOT / "helper/server.py")], env=env, stdout=subprocess.PIPE)
@@ -59,4 +124,7 @@ def main():
     finally:
         p.terminate(); p.wait(5)
     print("ok   helper stops cleanly")
-main()
+
+if __name__ == "__main__":
+    for n, f in list(globals().items()):
+        if n.startswith("test_") and (len(sys.argv) < 2 or n in sys.argv): f(); print("ok  ", n)

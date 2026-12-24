@@ -29,7 +29,7 @@ def later(f, *a, **k):
     def go():
         try: out.append(f(*a, **k))
         except OSError as e: out.append(e)  # the helper stopped
-    t = threading.Thread(target=go, daemon=True); t.start(); return lambda: (t.join(25), out[0])[1]
+    t = threading.Thread(target=go, daemon=True); t.start(); wait = lambda: (t.join(25), out[0])[1]; wait.done = lambda: bool(out); return wait
 
 def test_french():
     page = (ROOT / "helper/phone.html").read_text(); table = re.search(r"const FR = (\{.*?\n\});", page, re.S); french = json.loads(table[1]); script = page.replace(table[0], "").split("<script>")[1]
@@ -128,8 +128,9 @@ def test_on_the_mac():
     tab(A); assert ask("/state")["jobs"] == {"id": A, "name": "Dark", "download": None, "project": None}
     for path in ("/download", "/project"): assert ask(path, id=B, lang="fr")["problem"] == "Une autre prod joue maintenant" and [ask(path, **x) for x in ({}, {"id": None}, {"id": "../../etc"}, {"id": [A]})] == [400] * 4
     assert not r.asked() and not r.files("projects") and not r.files("beats")  # nothing yet
-    assert ask("/download", id=A)["jobs"]["download"]["state"] == "downloading"; tab(B); assert ask("/state")["jobs"]["id"] == A  # still told about it when the next beat starts
-    until("download", None, id=B); tab(A); assert until("download", "saved") == {"state": "saved", "problem": None, "folder": "beats"} and r.files("projects") == [] and not r.opened()
+    assert ask("/download", id=A)["jobs"]["download"]["state"] == "downloading"; tab(B); s = ask("/state"); assert s["jobs"] == {"id": B, "name": "Second", "download": None, "project": None} and s["other"]["id"] == A and s["other"]["download"]["state"] == "downloading", s  # still told about it when the next beat starts, whose own sheet opens
+    while ask("/state")["other"]: time.sleep(.1)
+    tab(A); assert until("download", "saved") == {"state": "saved", "problem": None, "folder": "beats"} and r.files("projects") == [] and not r.opened()
     # While recording: made, not opened. Then a second tap opens it.
     assert ask("/record", on=True)["recording"] and ask("/project", id=A, path="/etc", again=True)["jobs"]["project"]["state"] in ("making", "made"); assert until("project", "made")["folder"] == "Dark"; time.sleep(.3); assert not r.opened()
     ask("/record", on=False); ask("/project", id=A); assert until("project", "opening"); time.sleep(.3); assert r.opened() == [str(t / "projects/Dark/Dark.als")] and r.files("projects") == ["Dark"] and r.asked() == [A]
@@ -140,6 +141,62 @@ def test_on_the_mac():
     assert ask("/state", lang="fr")["jobs"]["project"]["problem"] == "Ableton n'a pas pu ouvrir le projet. Il est dans Dark"
     assert not any(str(t) in x for x in log)
     r.stop()
+
+def test_after_another_set():
+    """The list on the phone, and the beat lined up, still work when Live has started another helper."""
+    r = rig(48630); r.post("/phone", on=True); p = Phone(48632, secret(r)); S, T = "s" * 11, "t" * 11; tab = lambda: r.post("/player", tab=1, id=A, title="Dark type beat", author="Me", playing=True); again = lambda: (r.p.terminate(), r.p.wait(5), r.helper(), time.sleep(.3), tab())
+    tab(); p.ask("/search", words="sad"); assert p.ask("/line-up", id=T)["lined"]; again(); s = p.ask("/state"); assert s["lined"] and s["next"] == {"id": T, "title": "Another type beat"}, s
+    run = r.post("/orders")["run"]; o = later(r.post, "/orders", run=run); time.sleep(.2); assert p.ask("/play", id=S) == {"now": p.ask("/state")["now"]} or o()["orders"] == [{"tab": 1, "order": "open", "id": S}]; assert p.ask("/line-up", id=S)["next"]["id"] == S and p.ask("/play", id="x" * 11) == 400
+    # A key chosen for a beat this helper hasn't met yet, though the list on the phone has it. Never for one that isn't on YouTube.
+    assert p.ask("/choose", id=A, root=3, mode="minor", title="Mine")["beat"]["key"] == {"root": 3, "mode": "minor"} and r.post("/beat", id=A)["title"] == "Dark type beat" and p.ask("/choose", id=B, root=3, mode="minor", title="Mine") == 400
+    # The next evening: the list still works, but nothing waits in line.
+    r.p.terminate(); r.p.wait(5); file = r.tmp / "phone-list.json"; saved = json.loads(file.read_text()); assert saved["lined"]["id"] == S; file.write_text(json.dumps({**saved, "at": saved["at"] - 3600})); r.helper(); time.sleep(.3); tab(); assert not p.ask("/state")["lined"] and p.ask("/line-up", id=T)["lined"]
+    for bad in ("[oops", "[]", '{"titles": {"../../etc": "x"}, "lined": null, "at": 0}', '{"titles": {}, "lined": {"id": "%s"}, "at": 9e9}' % T): r.p.terminate(); r.p.wait(5); file.write_text(bad); r.helper(); time.sleep(.3); tab(); assert not p.ask("/state")["lined"] and p.ask("/play", id=T) == 400, bad
+    r.p.terminate(); r.p.wait(5)
+
+def test_small_ones():
+    r = rig(48650, JAMKEY_FAKE_MISSING="1"); r.post("/phone", on=True); p = Phone(48652, secret(r)); r.p.terminate(); r.p.wait(5)
+    # The phone knows the folder's name only.
+    (r.tmp / "jams").rmdir(); (r.tmp / "jams").write_text(""); r.helper(); time.sleep(.3); s = [p.ask("/record", on=True), p.ask("/state", lang="fr")]; assert [x["recordProblem"] for x in s] == ["Couldn't write in jams", "Impossible d'écrire dans jams"], s
+    assert r.post("/status")["recordProblem"] == f"Couldn't write in {r.tmp}/jams"
+    # On, but its port is busy: the extension's question waits all the same.
+    r.post("/phone", on=False)
+    with socket.create_server(("127.0.0.1", 48652)):
+        r.post("/phone", on=True); run = r.post("/orders")["run"]; o = later(r.post, "/orders", run=run); time.sleep(1.5); t = time.time(); r.post("/phone", on=False); assert o() == {"on": False, "run": run, "orders": []} and time.time() - t < 1; assert took(r, run) < 1  # off: at once
+        r.post("/phone", on=True); o = later(r.post, "/orders", run=run); time.sleep(1); assert not o.done(); r.post("/phone", on=False); o()
+    r.p.terminate(); r.p.wait(5)
+    # Settings and phones at the same time. And this Mac's name is asked once, not with each request.
+    phone.FILE = r.tmp / "many.json"; wrong = []
+    def many():
+        try: [phone.save(on=True) for _ in range(50)]
+        except OSError as e: wrong.append(e)
+    ts = [threading.Thread(target=many) for _ in range(4)]; [t.start() for t in ts]; [t.join() for t in ts]; assert not wrong and phone.load()["on"], wrong[:1]
+    calls = []; real, phone.named = phone.subprocess.run, (0, ""); phone.subprocess.run = lambda *a, **k: calls.append(a) or real(*a, **k); names = {phone.name() for _ in range(5)}; assert len(names) == len(calls) == 1; at = phone.named[0]; assert at - time.monotonic() <= 60; phone.named = (time.monotonic() - 1, "old"); assert {phone.name()} == names; phone.subprocess.run = real
+
+def took(r, run): t = time.time(); r.post("/orders", run=run); return time.time() - t
+
+def test_page():
+    """The page's own script, with a pretend phone around it."""
+    from test_extension import node
+    page = (ROOT / "helper/phone.html").read_text(); script = page.split("<script>")[1].split("</script>")[0]
+    node("const script = " + json.dumps(script).replace("</", "<\\/") + r""";
+      const beat = (id) => ({ id, title: "x", author: "", playing: true, blocked: false, position: null, status: "ready", key: null, bpm: 142.5, voices: 2 }), job = (id, more) => ({ id, name: "Beat " + id[0], download: null, project: null, ...more });
+      let state = { recording: null, recordProblem: null, singers: [{ name: "LH", armed: true }], project: null, beat: beat(A), next: null, lined: false, youtube: true, volume: null, jobs: job(A), other: null }, seen = 0;
+      const w = world((path, body) => path === "/state" ? (body.seen === seen ? new Promise((done) => { waiting = () => done({ ...state, seen, now: 0 }); }) : { ...state, seen, now: 0 }) : path === "/record" ? { ...(state = { ...state, recording: body.on ? 1.7e12 : null }), now: 0 } : { ...state, now: 0 }); let waiting;
+      const news = async (more) => { state = { ...state, ...more }; seen++; waiting?.(); await settle(); }; w.context.fetch = ((real) => (path, o) => real(path, o))(w.context.fetch);
+      const buttons = ["download", "project"].map((k) => Object.assign(new El("button"), { dataset: { get: k } })); w.document.querySelectorAll = (s) => (s === "#files button" ? buttons : s === ".note" ? [w.document.querySelector(".note")] : []); new vm.Script(script).runInContext(w.context); await settle();
+      const $ = (s) => w.document.querySelector(s), tap = (el, ms) => { el.fire("pointerdown"); return w.wait(ms).then(() => { el.fire("pointerup"); el.fire("click"); return settle(); }); };
+      assert.equal($("#bpm").textContent, "142.5 BPM"); w.eval('lang = "fr"; render()'); assert.equal($("#bpm").textContent, "142,5 BPM"); w.eval('lang = "en"; render()');
+      // A is being downloaded, and B plays: its sheet opens, and stays.
+      await news({ beat: beat(B), jobs: job(B), other: job(A, { download: { state: "downloading", problem: null } }) }); $("#get").fire("click"); await settle(); assert($("#files").open); assert.equal(buttons[0].disabled, false); assert.equal($("#called").value, "Beat b");
+      await news({ beat: beat(A), jobs: job(A), other: null }); assert(!$("#files").open); // another beat started
+      // It fails while B plays: you're told.
+      await news({ beat: beat(B), jobs: job(B), other: job(A, { download: { state: "downloading", problem: null } }) }); await news({ other: job(A, { download: { state: "failed", problem: "No download" } }) }); assert.equal($(".note").textContent, "No download");
+      // Its project opens: the page knows why the Mac is away.
+      await news({ other: job(A, { project: { state: "opening", problem: null } }) }); assert(w.eval("opening") > 0);
+      // Hold to stop, and let go whenever you like. Then a tap starts another one.
+      const rec = $("#rec"); await tap(rec, 50); assert.equal(w.of("/record").at(-1).on, true); await w.wait(3000); w.forget(); await tap(rec, 5000); assert.deepEqual(w.of("/record").map((x) => x.on), [false]); await w.wait(3000); await tap(rec, 50); assert.deepEqual(w.of("/record").map((x) => x.on), [false, true]);
+      await w.wait(3000); w.forget(); await tap(rec, 100); assert.equal(w.of("/record").length, 0); // a stray tap stops nothing""")
 
 def test_project_name():
     """A name typed on the phone, or jamkey's. It's only ever a name: never a path, and always in the projects folder."""

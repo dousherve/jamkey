@@ -69,7 +69,7 @@ jamkey only changes a new set, one that was never saved. Once a set is saved, it
 
 ## Use
 
-- **Turn it on or off:** click the jamkey icon in Chrome's toolbar and use the switch, or press Option+Shift+K. A green icon is on, grey is off. When it's off, the badge is hidden and AutoTune keeps its current key. You can change the shortcut in `chrome://extensions/shortcuts`.
+- **Turn it on or off:** click the jamkey icon in Chrome's toolbar and use the switch, or press Option+Shift+K. A green icon is on, grey is off. When it's off, the badge is hidden and jamkey stops following YouTube, so AutoTune keeps its current key, but a phone that's allowed can still pick a key, arm a singer or record. You can change the shortcut in `chrome://extensions/shortcuts`.
 - **Open Live:** when it's closed, click **Open Ableton** on the badge of a beat, or **Open** in the jamkey sheet. The key is set as soon as your set has loaded.
 - **Settings:** in the same sheet, under the switch. See below.
 - **Where the badge is:** the key is under the video's title, and the recording pill next to YouTube's like button. If that row is too narrow, the recording buttons join the key's line. When you scroll down, both float in the bottom left corner.
@@ -264,9 +264,9 @@ rm ~/Library/"Application Support"/Google/Chrome/NativeMessagingHosts/com.jamkey
 - `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatname.py` finds a beat's own name in its title, `beatfiles.py` downloads, keeps and deletes beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, `project.py` makes the Ableton project, from a jam or from a beat alone, and `share.py` the files to send. `home-icon.png` is the phone page's icon, drawn in `home-icon.svg`. `lyrics.py` writes the lyrics: it sends the sung parts to `transcribe.swift`, a small tool around the transcriber built into macOS, and cuts the words into lines where the singer breathes. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `phone.py` serves the page for phones (`phone.html`) on port 47812 of the local network, only while it's turned on, with its own short list of actions; every request is signed with the secret from the QR code (`qr.py`), which is never sent. What it wants done on YouTube goes through the extension. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log. `lang.py` has the helper's messages in French: each request says which language it wants, so the Mac and each phone can have their own.
 - `live/jamkey/`: the Ableton control script. Starts and stops the helper, and fills the projects, arms the singer's track, and sets Live's tempo and the Key and Scale of every AutoTune that shows them in its panel (UDP 47811).
 
-Remembered keys are in `~/Library/Application Support/jamkey/beats.json`, and settings in `settings.json` beside it. `phone.json` holds the phones' secret.
+Remembered keys are in `~/Library/Application Support/jamkey/beats.json`, and settings in `settings.json` beside it. `phone.json` holds the phones' secret, and `phone-list.json` the beats their page showed last.
 
-Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a pretend sound card, `test_settings.py` a pretend folder dialog, `test_project.py` a pretend YouTube, `test_phone.py` a pretend phone, `test_lyrics.py` a pretend transcriber, then the real one on a spoken line, `test_live.py` a pretend Live, `test_lang.py` checks that every text has its French):
+Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a pretend sound card, `test_settings.py` a pretend folder dialog, `test_project.py` a pretend YouTube, `test_phone.py` a pretend phone, `test_lyrics.py` a pretend transcriber, then the real one on a spoken line, `test_live.py` a pretend Live, `test_extension.py` a pretend Chrome, in Node, `test_lang.py` checks that every text has its French):
 
 ```sh
 python3.14 tests/test_keyparse.py
@@ -279,5 +279,6 @@ python3.14 tests/test_beatname.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_lyrics.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_phone.py
 python3.14 tests/test_live.py
+python3.14 tests/test_extension.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_lang.py
 ```

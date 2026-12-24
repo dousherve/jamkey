@@ -15,7 +15,6 @@ import os
 import re
 import secrets
 import subprocess
-import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -33,6 +32,7 @@ HERE = Path(__file__).resolve().parent
 PORT = int(os.environ.get("JAMKEY_PHONE_PORT", 47812))
 HOST = os.environ.get("JAMKEY_PHONE_HOST", "0.0.0.0")
 FILE = Path(os.environ.get("JAMKEY_PHONE", HERE.parent / "phone.json"))  # {on, secret}: survives restarts
+LIST = FILE.with_name("phone-list.json")  # {titles, lined, at}: from one helper to the next, since Live starts another with every set
 RUN = secrets.token_hex(8)  # signed too: a request overheard before a restart can't be sent again after it
 WAIT = 20  # seconds a question may stay open until there's news
 NO_TAB = say("Open YouTube in Chrome on the Mac first")
@@ -48,6 +48,7 @@ turn = 0  # and how many times: only its latest question gets them
 lined = None  # the beat chosen with Play next
 phones = {}  # when each phone was last heard
 titles = {}  # what the page was shown: it can play these, and nothing else
+named = (0, "")  # until when this Mac's name holds, and the name
 found = {}  # latest searches
 wanted = None  # the beat a phone last wanted a download or a project of
 looked = (None, 0, None)  # the beat whose project we looked for, until when that holds, what we found
@@ -67,19 +68,43 @@ def load():
 
 
 def save(**changes):
-    new = {**load(), **changes}
-    new["secret"] = new["secret"] or secrets.token_urlsafe(16)
-    tmp = FILE.with_suffix(".tmp")
-    tmp.unlink(missing_ok=True)
-    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
-        json.dump(new, f)
-    tmp.replace(FILE)
+    with bell:
+        new = {**load(), **changes}
+        new["secret"] = new["secret"] or secrets.token_urlsafe(16)
+        tmp = FILE.with_suffix(".tmp")
+        tmp.unlink(missing_ok=True)
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+            json.dump(new, f)
+        tmp.replace(FILE)
+
+
+def remember():
+    """This helper is closing: leave the next one what the phones have on screen."""
+    try:
+        if titles:
+            LIST.write_text(json.dumps({"titles": dict(list(titles.items())[-500:]), "lined": lined, "at": time.time()}))
+    except Exception:
+        pass  # a full disk, for instance. Closing matters more.
+
+
+def recall():
+    global lined
+    try:
+        saved = json.loads(LIST.read_text())
+        titles.update({beat_id(i): str(title) for i, title in saved["titles"].items()})
+        if saved["lined"] and 0 <= time.time() - saved["at"] < 600:  # it was for that evening, not for the next one
+            lined = known(saved["lined"]["id"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
 
 
 def name():
-    """This Mac on the local network. It stays the same when the address changes, and iPhones understand it."""
-    out = subprocess.run(["/usr/sbin/scutil", "--get", "LocalHostName"], capture_output=True, text=True).stdout.strip()
-    return f"{out}.local" if out else "localhost"
+    """This Mac on the local network. It stays the same when the address changes, and iPhones understand it. Each request needs it: asking the Mac once every 30 seconds is enough."""
+    global named
+    if time.monotonic() > named[0]:
+        out = subprocess.run(["/usr/sbin/scutil", "--get", "LocalHostName"], capture_output=True, text=True).stdout.strip()
+        named = (time.monotonic() + 30, f"{out}.local" if out else "localhost")
+    return named[1]
 
 
 # ---- The door
@@ -161,7 +186,7 @@ class Door(BaseHTTPRequestHandler):
         except (KeyError, ValueError, TypeError, AttributeError):
             self.reply(400, {})
         except OSError as e:
-            print("phone:", self.path, repr(e), file=sys.stderr, flush=True)
+            helper.complain("phone:", self.path, repr(e))
 
     def reply(self, code, data):
         self.send("application/json", json.dumps(lang.translate(data, self.language)).encode(), code)
@@ -182,6 +207,7 @@ def start(server):
     """Called once by server.py. The previous helper may still be closing."""
     global helper
     helper = server
+    recall()
     if load()["on"]:
         threading.Thread(target=open_door, args=(20,), daemon=True).start()
 
@@ -199,7 +225,7 @@ def open_door(tries=1):
                 return
             except OSError as e:
                 problem = say("Couldn't open port {port} for phones", port=PORT)
-                left or print("phone:", repr(e), file=sys.stderr, flush=True)
+                left or helper.complain("phone:", repr(e))
         time.sleep(0.5)
 
 
@@ -276,7 +302,7 @@ def wait_for_orders(body):
             asked = time.monotonic()
             now = [o for t, o in orders if asked - t < 5]  # too late is worse than never
             orders.clear()
-            if now or not door or asked >= end:
+            if now or not load()["on"] or asked >= end:  # on without a door: its port is busy, or not open yet
                 return {"on": load()["on"], "run": RUN, "orders": now}
             bell.wait(end - asked)
 
@@ -343,16 +369,17 @@ def look():
 
 # ---- For the page
 
-def files(playing):
-    """The download and the Ableton project of the beat playing now, or of the one a phone asked for until that's done."""
-    def both(video):
-        how = {"download": helper.download_state(video), "project": helper.project_state(video) or made_before(video)}
-        return {"id": video, "name": helper.suggested_name(video), **{k: h and {"state": h["state"], "problem": pathless(h.get("problem")), "folder": h.get("folder") and Path(h["folder"]).name} for k, h in how.items()}}
+def files(video, before=True):
+    """The download and the Ableton project of this beat. before: a project from another day too."""
+    how = {"download": helper.download_state(video), "project": helper.project_state(video) or (before and made_before(video)) or None}
+    return {"id": video, "name": helper.suggested_name(video), **{k: h and {"state": h["state"], "problem": pathless(h.get("problem")), "folder": h.get("folder") and Path(h["folder"]).name} for k, h in how.items()}}
+
+
+def under_way(playing):
+    """The same for the beat a phone asked for, when another one is playing since: until it's done, or for a moment when it failed."""
     if wanted and wanted != playing:
-        mine = both(wanted)
-        if any(mine[k] and mine[k]["state"] in ("downloading", "making", "opening") for k in ("download", "project")):
-            return mine
-    return both(playing) if playing else None
+        mine = files(wanted, before=False)
+        return mine if any(mine[k] and mine[k]["state"] in ("downloading", "making", "opening", "failed") for k in ("download", "project")) else None
 
 
 def made_before(video):
@@ -381,7 +408,8 @@ def picture():
             beat = {"id": tab["id"], "title": tab["title"], "author": tab["author"], "playing": tab["playing"], "blocked": tab["blocked"], "position": tab["position"],
                     **{k: b.get(k) for k in ("status", "key", "bpm", "bpmGuess", "options", "voices", "written")}}
         now.update(beat=beat, next=lined or (tab and tab["next"]), lined=lined is not None, youtube=tab is not None, volume=tab and tab["volume"])
-    return {**now, "jobs": files(beat and beat["id"])}
+    now["recordProblem"] = pathless(now["recordProblem"])
+    return {**now, "jobs": beat and files(beat["id"]), "other": under_way(beat and beat["id"])}
 
 
 def state(body):
@@ -416,8 +444,11 @@ def singer(body):
 
 
 def choose(body):
+    video = beat_id(body["id"])
+    with bell:
+        tab = next((t for t in tabs.values() if t["id"] == video), {})  # a helper that has just started may not know the beat yet
     helper.speaking = lang.wanted(body)  # for what Live says about it
-    helper.pick(beat_id(body["id"]), body)
+    helper.pick(video, {**{k: body[k] for k in ("root", "mode") if k in body}, "title": tab.get("title"), "author": tab.get("author")})
     look()
     return picture()
 
