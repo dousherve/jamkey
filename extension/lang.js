@@ -64,7 +64,7 @@ const FRENCH = {
   "Open": "Ouvrir",
   "The settings show up here when it's ready.": "Les réglages s'afficheront ici dès qu'il sera prêt.",
   "It couldn't be opened from here. Open it yourself, or install jamkey again.": "Impossible de l'ouvrir d'ici. Ouvre-le toi-même, ou réinstalle jamkey.",
-  "It's open, but jamkey isn't on in it. In Live, check Settings > Tempo & MIDI.": "Il est ouvert, mais jamkey n'y est pas activé. Dans Live, regarde Settings > Tempo & MIDI.",
+  "It's open, but jamkey isn't on in it. In Live, check Settings > Tempo & MIDI.": "Il est ouvert, mais jamkey n'y est pas activé. Dans Live, regarde Réglages > Tempo & MIDI.",
   "Open it to sync keys and change the settings.": "Ouvre-le pour synchroniser la tonalité et changer les réglages.",
   "Set Live's tempo": "Régler le tempo de Live",
   "To the beat's BPM, even an estimate (~)": "Sur le BPM de la prod, même estimé (~)",
