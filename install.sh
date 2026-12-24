@@ -8,6 +8,7 @@ set -euo pipefail
 say() { if [ "$FRENCH" ]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi; }
 fail() { { echo; say "$@"; } >&2; exit 1; }
 get() { curl -fsSL --connect-timeout 20 --speed-limit 1000 --speed-time 30 -o "$1" "$2"; }  # get FILE URL
+intact() { echo "$2  $1" | shasum -a 256 -c - >/dev/null 2>&1; }  # intact FILE SHA256
 
 # limit SECONDS COMMAND: stops it when it takes longer than that, rather than wait forever.
 limit() {
@@ -146,18 +147,22 @@ find_library() {
 }
 
 install() {
-  local oldest build sum essentia packages env first='' new_script='' new_page='' f
+  local oldest python build sum essentia numpy sdl packages env first='' new_script='' new_page='' f
   local online="Check that this Mac is online, then run this again." en_ligne="Vérifie que ce Mac est connecté à Internet, puis relance."
   MACOS=$(sw_vers -productVersion)
   # Not uname: it says Intel on any Mac, in a Terminal that runs in Rosetta.
-  if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then
-    INTEL='' oldest=15 build=cpython-3.14.11%2B20261215-aarch64 essentia=2.1b6.dev1438
-    sum=31560ea435133f1f81691492e56a84471e618ce242a835eb87e24c79c57c993c
-  else  # this essentia is the last one for macOS 13 and 14, and it stops at Python 3.13
-    INTEL=yes oldest=13 build=cpython-3.13.18%2B20261215-x86_64 essentia=2.1b6.dev1389
-    sum=f42a1c210e73a27dcbecb5bafc0ef6733b5d9f2606c73fc714ecef3e3428cfc0
+  if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then INTEL='' oldest=15; else INTEL=yes oldest=12; fi
+  essentia=2.1b6.dev1438 numpy=2.5.5 python=3.14.11 sdl=''
+  if [ ! "$INTEL" ]; then
+    python+=%2B20261215-aarch64 sum=31560ea435133f1f81691492e56a84471e618ce242a835eb87e24c79c57c993c
+  elif [ "${MACOS%%.*}" -ge 15 ] && [ ! "${JAMKEY_OLD_MAC:-}" ]; then  # the tests try the older one on a newer Mac
+    python+=%2B20261215-x86_64 sum=9e108fdb39f20ebcd1e618c3ece8d34e9b98731429e5f81729c867e94604b191
+  else  # The last essentia for macOS 12, and its Python. It lacks SDL2: without it, macOS shows an alert and everything waits.
+    essentia=2.1b6.dev1110 numpy=1.26.4 sdl=pysdl2_dll-2.32.10-py2.py3-none-macosx_10_11_x86_64.whl
+    python=3.11.18%2B20261215-x86_64 sum=56b1ed9e7e9a6b70e827026058a0fdba5bbaab843df22d0da376a05a99feea15
   fi
-  packages=("essentia==$essentia" numpy==2.5.5 sounddevice==0.5.6 cffi==2.1.1 pycparser==3.12 pyyaml==6.0.5 six==1.17.0)
+  build=cpython-$python
+  packages=("essentia==$essentia" "numpy==$numpy" sounddevice==0.5.6 cffi==2.1.1 pycparser==3.12 pyyaml==6.0.5 six==1.17.0)
   [ "${MACOS%%.*}" -ge $oldest ] || fail "Too old for jamkey: this Mac has macOS $MACOS, and it takes $oldest or later." "Trop ancien pour jamkey : ce Mac a macOS $MACOS, et il faut au moins macOS $oldest."
   not_during_a_jam
   find_library
@@ -175,7 +180,7 @@ Branche son disque, ou choisis un autre dossier dans les réglages de Live, sous
 
   # Python and the packages, in a folder named after their versions: an update only downloads them if they changed,
   # and what runs meanwhile keeps its own. The helper removes the old one later (ytdlp.py).
-  env="$APP/env-$(echo "$build ${packages[*]}" | shasum | cut -c1-8)"
+  env="$APP/env-$(echo "$build ${packages[*]}${sdl:+ $sdl}" | shasum | cut -c1-8)"
   if [ ! -f "$env/ready" ]; then
     say "Downloading Python, and what listens to the beats (about 55 MB)." "Téléchargement de Python, et de ce qui écoute les prods (environ 55 Mo)."
     MAKING=$env
@@ -183,13 +188,20 @@ Branche son disque, ou choisis un autre dossier dans les réglages de Live, sous
     mkdir "$env"
     get "$env/python.tar.gz" "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/$build-apple-darwin-install_only_stripped.tar.gz" ||
       fail "Python couldn't be downloaded from github.com. $online" "Impossible de télécharger Python depuis github.com. $en_ligne"
-    echo "$sum  $env/python.tar.gz" | shasum -a 256 -c - >/dev/null 2>&1 || fail "The download of Python is damaged. Run this again." "Le téléchargement de Python est abîmé. Relance."
+    intact "$env/python.tar.gz" $sum || fail "The download of Python is damaged. Run this again." "Le téléchargement de Python est abîmé. Relance."
     tar -xzf "$env/python.tar.gz" -C "$env"
     rm "$env/python.tar.gz"
     limit 120 "$env/python/bin/python3" -m venv "$env/venv" ||
       fail "The Python that jamkey downloaded doesn't work on this Mac (macOS $MACOS)." "Le Python que jamkey a téléchargé ne marche pas sur ce Mac (macOS $MACOS)."
     limit 900 "$env/venv/bin/python" -m pip --isolated install -q --timeout 20 --retries 2 --disable-pip-version-check --no-cache-dir --no-deps --only-binary :all: "${packages[@]}" ||
       fail "Some packages couldn't be downloaded from pypi.org. $online" "Impossible de télécharger certains paquets depuis pypi.org. $en_ligne"
+    if [ "$sdl" ]; then
+      get "$env/sdl.zip" "https://files.pythonhosted.org/packages/0e/43/4abf8109b7c68cb73bd0f09bfd429bfbfe9767fdab952098ec4f8fb4418a/$sdl" ||
+        fail "SDL2 couldn't be downloaded from pythonhosted.org. $online" "Impossible de télécharger SDL2 depuis pythonhosted.org. $en_ligne"
+      intact "$env/sdl.zip" cab126a82c2bd2cd79b6cb8da906916884789c9f4f1ae4cf861f26438ce651a4 || fail "The download of SDL2 is damaged. Run this again." "Le téléchargement de SDL2 est abîmé. Relance."
+      unzip -p "$env/sdl.zip" sdl2dll/dll/SDL2.framework/Versions/A/SDL2 >"$env/venv/lib/python3.11/site-packages/essentia/.dylibs/libSDL2-2.0.0.dylib"
+      rm "$env/sdl.zip"
+    fi
   fi
   # Better to know now than in the middle of a jam.
   if ! limit 90 "$env/venv/bin/python" helper/analyze.py /System/Library/Sounds/Submarine.aiff >/dev/null || ! limit 90 "$env/venv/bin/python" -c "import sounddevice"; then

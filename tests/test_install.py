@@ -1,5 +1,5 @@
 """install.sh in throwaway homes, with pretend downloads and a pretend Python: what it asks, says, keeps and removes. No internet, nothing outside its folder."""
-import json, os, pathlib, pty, re, select, shutil, subprocess, sys, tempfile, time
+import json, os, pathlib, pty, re, select, shutil, subprocess, sys, tempfile, time, zipfile
 ROOT = pathlib.Path(__file__).parent.parent; TMP = pathlib.Path(tempfile.mkdtemp()).resolve(); STUBS = TMP / "stubs"; SOURCE = TMP / "source/jamkey-main"; STUBS.mkdir()
 for d in ("helper", "extension", "live", "templates"):
     if (ROOT / d).exists(): shutil.copytree(ROOT / d, SOURCE / d, ignore=shutil.ignore_patterns("__pycache__"))
@@ -12,14 +12,16 @@ def stub(name, text): (STUBS / name).write_text("#!/bin/sh\n" + text); (STUBS / 
 stub("python", '''case "$*" in
   *"${FAKE_STUCK:-nothing}"*) exec sleep 50 ;;
   "-m venv "*) mkdir -p "$3/bin"; cp "$0" "$3/bin/python" ;;
-  *" pip "*) echo pip >> "$HOME/calls"; exit ${FAKE_PIP:-0} ;;
+  *" pip "*) echo pip "$@" >> "$HOME/calls"; mkdir -p "$(dirname "$0")/../lib/python3.11/site-packages/essentia/.dylibs"; exit ${FAKE_PIP:-0} ;;
   *ytdlp.py) exit ${FAKE_YT:-0} ;;
   *"newtemplate.py found") printf "$FAKE_FOUND" ;;
   *"newtemplate.py make"*) shift; printf "%s|" "$@" > "$HOME/made"; echo "/Templates/jamkey.als"; exit ${FAKE_MAKE:-0} ;;
 esac''')
-stub("curl", f'''was=; for a; do [ "$was" != -o ] || out=$a; was=$a; done; for a; do case "$a" in *python-build-standalone*) [ ! "$FAKE_OFFLINE" ] || exit 6; mkdir -p "$HOME/p/python/bin"; cp "{STUBS}/python" "$HOME/p/python/bin/python3"; /usr/bin/tar -czf "$out" -C "$HOME/p" python; rm -r "$HOME/p"; exit;; esac; done; exec /usr/bin/curl "$@"''')
+stub("curl", f'''was=; for a; do [ "$was" != -o ] || out=$a; was=$a; done; for a; do case "$a" in *pysdl2*) echo "$a" >> "$HOME/calls"; [ ! "$FAKE_NO_SDL" ] || exit 6; cp "{TMP}/sdl.zip" "$out"; exit;; *python-build-standalone*) echo "$a" >> "$HOME/calls"; [ ! "$FAKE_OFFLINE" ] || exit 6; mkdir -p "$HOME/p/python/bin"; cp "{STUBS}/python" "$HOME/p/python/bin/python3"; /usr/bin/tar -czf "$out" -C "$HOME/p" python; rm -r "$HOME/p"; exit;; esac; done; exec /usr/bin/curl "$@"''')
 stub("perl", 'e=$1 code=$2; shift 3; exec /usr/bin/perl "$e" "$code" ${FAKE_PATIENCE:-50} "$@"')  # what install.sh limits, sooner
 stub("shasum", 'case "$*" in *-c*) exit ${FAKE_SUM:-0};; esac; exec /usr/bin/shasum "$@"')
+stub("sw_vers", 'echo ${FAKE_MACOS:-$(/usr/bin/sw_vers -productVersion)}'); stub("sysctl", '[ ! "$FAKE_INTEL" ] || exit 1; exec /usr/sbin/sysctl "$@"')
+with zipfile.ZipFile(TMP / "sdl.zip", "w") as z: z.writestr("sdl2dll/dll/SDL2.framework/Versions/A/SDL2", "SDL2")
 stub("defaults", 'printf "$FAKE_LANGUAGES"'); stub("pbcopy", 'cat > "$HOME/copied"'); stub("xcode-select", "exit 2"); stub("xcrun", 'touch "$HOME/window"; exit 1')
 
 class Mac:
@@ -125,6 +127,14 @@ def test_what_never_answers():
         assert ("What finds the key of a beat doesn't work on this Mac" in m.said) == (stuck in ("analyze.py", "import sounddevice")) and "Alarm" not in m.said and "Killed" not in m.said, m.said
         assert not subprocess.run(["/usr/bin/pgrep", "-f", str(m.home)], capture_output=True).stdout, stuck  # it's stopped, not left behind
     m = Mac(FAKE_STUCK="analyze.py", FAKE_PATIENCE="1", JAMKEY_LANGUAGE="fr"); assert m.run() == 1 and "Pas de réponse après" in m.said and "ne marche pas sur ce Mac" in m.said, m.said
+
+def test_intel():
+    def got(m): calls = (m.home / "calls").read_text(); return re.search(r"cpython-(3\.\d+).*?(aarch64|x86_64)", calls).groups(), re.search(r"essentia==\S+", calls)[0][-7:], [p.read_text() for p in m.app.glob("env-*/venv/lib/python3.11/site-packages/essentia/.dylibs/libSDL2-2.0.0.dylib")]
+    new, old = (("3.14", "x86_64"), "dev1438", []), (("3.11", "x86_64"), "dev1110", ["SDL2"])
+    for env, expected in (({"FAKE_MACOS": "15.7"}, new), ({"FAKE_MACOS": "26.2"}, new), ({"FAKE_MACOS": "14.8"}, old), ({"FAKE_MACOS": "12.7.6"}, old), ({"FAKE_MACOS": "26.2", "JAMKEY_OLD_MAC": "1"}, old)):
+        m = Mac(FAKE_INTEL="1", **env); assert m.run() == 0 and got(m) == expected and m.clean() and not list(m.app.glob("env-*/sdl.zip")), (env, m.said)
+    for env in ({"FAKE_INTEL": "1", "FAKE_MACOS": "11.7"}, {"FAKE_MACOS": "14.8"} if os.uname().machine == "arm64" else {"FAKE_INTEL": "1", "FAKE_MACOS": "10.15"}): m = Mac(**env); assert m.run() == 1 and "Too old" in m.said and not m.app.exists(), m.said
+    m = Mac(FAKE_INTEL="1", FAKE_MACOS="13.7", FAKE_NO_SDL="1"); assert m.run() == 1 and "SDL2 couldn't be downloaded" in m.said and m.clean() and not list(m.app.glob("env-*")), m.said
 
 def test_during_a_jam():
     m = Mac(); m.run(); (m.app / "helper/old").touch(); jam = process(m, "record.py")

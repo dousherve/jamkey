@@ -27,20 +27,25 @@ jobs:
 
   mac:
     if: github.event.repository.private == false
-    name: ${{ matrix.os }}${{ matrix.brew && ', with Homebrew''s tools' || '' }}
+    name: ${{ matrix.os }}${{ matrix.brew && ', with Homebrew''s tools' || matrix.old && ', as an older one' || '' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel, macos-26, macos-26-intel]
-        brew: [false]
         include:
+          - os: macos-15
+          - os: macos-15-intel
+          - os: macos-15-intel  # what macOS 12 to 14 get, on the oldest Intel Mac that GitHub has
+            old: true
+          - os: macos-26
           - os: macos-26  # not on Intel: Homebrew would have to build them there
             brew: true
+          - os: macos-26-intel
     env:
       JAMKEY_BREW: ${{ matrix.brew && '/opt/homebrew/bin' || '/nowhere' }}
       JAMKEY_NO_YOUTUBE: 1
+      JAMKEY_OLD_MAC: ${{ matrix.old && 'yes' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -72,8 +77,9 @@ jobs:
         run: |
           own=$(cd -P "$APP/venv/.." && pwd)/yt-dlp
           file -L "$APP/venv/bin/python"
+          [[ "$("$APP/venv/bin/python" --version)" == "Python ${{ matrix.old && '3.11' || '3.14' }}."* ]]
           "$APP/venv/bin/python" -m pip list --disable-pip-version-check
-          if [ -e "$own" ]; then for t in yt-dlp deno ffmpeg; do file -L "$own/bin/$t"; done; else ${{ matrix.brew }} && echo "The rest is from Homebrew"; fi
+          if [ -e "$own" ]; then for t in yt-dlp deno ffmpeg; do file -L "$own/bin/$t"; done; else ${{ matrix.brew || false }} && echo "The rest is from Homebrew"; fi
           time "$APP/venv/bin/python" "$APP/helper/analyze.py" /System/Library/Sounds/Submarine.aiff
 
       - name: Update
@@ -82,18 +88,23 @@ jobs:
 
       - name: Tests
         timeout-minutes: 15
-        run: |
+        run: |  # three at a time
+          export PYTHON="$APP/venv/bin/python" OUT="$RUNNER_TEMP/out"
+          mkdir "$OUT"
+          printf '%s\n' tests/test_*.py | xargs -P 3 -n 1 bash -c '
+            f=$OUT/$(basename "$1") start=$SECONDS result=ok
+            "$PYTHON" "$1" > "$f" 2>&1 || result=FAILED
+            echo "$result $((SECONDS - start))" > "$f.result"' test
           failed=0
           printf '| Test | Result | Seconds | Skipped |\n|---|---|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
-          for t in tests/test_*.py; do
-            echo "::group::$t"
-            start=$SECONDS result=ok
-            "$APP/venv/bin/python" "$t" 2>&1 | tee "$RUNNER_TEMP/out" || { result=FAILED failed=1; }
+          for f in "$OUT"/*.py; do
+            read -r result seconds < "$f.result"
+            t=$(basename "$f") skipped=$(grep skipped "$f" | tr '\n' ' ' || true)
+            echo "::group::$t: $result after $seconds s $skipped"
+            cat "$f"
             echo "::endgroup::"
-            skipped=$(grep skipped "$RUNNER_TEMP/out" | tr '\n' ' ' || true)
-            echo "$t: $result $skipped"
-            [ $result = ok ] || echo "::error::$t failed on ${{ matrix.os }}"
-            echo "| $t | $result | $((SECONDS - start)) | $skipped |" >> "$GITHUB_STEP_SUMMARY"
+            [ "$result" = ok ] || { failed=1; echo "::error::$t failed on ${{ matrix.os }}"; }
+            echo "| $t | $result | $seconds | $skipped |" >> "$GITHUB_STEP_SUMMARY"
           done
           exit $failed
 
