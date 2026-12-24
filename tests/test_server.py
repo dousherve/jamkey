@@ -80,6 +80,25 @@ def test_odd_requests():
     for body in (b"[]", b"3", b'"x"', b"null", b""): assert raw(r, "/settings", body) == raw(r, "/player", body) == 400, body
     assert raw(r, "/status", b"{}", **{"Content-Length": "-1"}) == raw(r, "/status", b"{}", **{"Content-Length": "x"}) == raw(r, "/player", b'{"tab": 1, "next": [1]}') == 400 and refused(r, "/play", id="é" * 11, title="x") == 400 and raw(r, "/status", b"{}") == 200; stop(r)
 
+def test_an_old_guess():
+    """An older jamkey was a little off: the BPM is found again when the beat is opened. Not the key, nor a written BPM."""
+    from test_analyze import RATE, beat; import wave
+    r = Rig(48360); sound = r.tmp / "107.wav"; log = r.tmp / "asked"; no = r.tmp / "no"; r.env.update(FAKE_YT_SOUND=str(sound), FAKE_YT_LOG=str(log), FAKE_YT_REFUSE=str(no), JAMKEY_BEATS=str(r.tmp / "beats"))
+    with wave.open(str(sound), "wb") as w: w.setparams((1, 2, RATE, 0, "NONE", None)); w.writeframes((beat(107, 40).clip(-1, 1) * 32767).astype("<i2").tobytes())
+    old = {"title": "Sad type beat", "author": "", "status": "ready", "source": "audio", "key": {"root": 9, "mode": "minor"}, "options": [{"root": 9, "mode": "minor"}], "bpm": 103, "bpmGuess": True}; saved = lambda: json.loads((r.tmp / "b.json").read_text())
+    (r.tmp / "b.json").write_text(json.dumps({A: old, B: {**old, "source": "you"}, C: {**old, "bpmGuess": False}, D: old})); r.helper(); r.post("/settings", tempo=True); r.post("/record", on=True)
+    def checked(video):
+        for _ in range(150):
+            if not (s := r.post("/beat", id=video))["checking"]: return s
+            time.sleep(.1)
+    no.touch(); s = r.post("/play", id=A, title="Sad type beat"); assert (s["status"], s["key"], s["bpm"], s["checking"]) == ("ready", old["key"], 103, True), s  # at once, as before
+    assert checked(A)["bpm"] == 103 and "bpmChecked" not in saved()[A]; r.post("/play", id=A, title="Sad type beat"); assert not r.post("/beat", id=A)["checking"]  # YouTube refused: not again and again
+    no.unlink(); r.post("/play", id=B, title="Sad type beat"); s = checked(B); assert (s["bpm"], s["bpmGuess"], s["source"], s["key"]) == (107, True, "you", old["key"]) and saved()[B]["bpm"] == 107, s
+    assert [d["tempo"] for d in r.got if "tempo" in d] == [103, 103, 107] and keys(r)[-1]["root"] == 9; assert [e["bpm"] for e in map(json.loads, (r.jams()[0] / "log.jsonl").read_text().splitlines()) if e["event"] == "beat" and e["id"] == B] == [103, 107]
+    r.post("/play", id=A, title="Sad type beat"); assert checked(A)["bpm"] == 107; asked = log.read_text(); r.post("/play", id=B, title="Sad type beat"); assert not r.post("/beat", id=B)["checking"]  # once is enough
+    s = r.post("/play", id=C, title="Sad type beat"); assert (s["bpm"], s["checking"]) == (103, False); s = r.post("/play", id=D, title="Sad type beat | 103 BPM"); assert (s["bpm"], s["bpmGuess"], s["checking"]) == (103, False, False), s
+    r.post("/record", on=False); time.sleep(.5); stop(r)
+
 def test_a_real_beat():
     if os.environ.get("JAMKEY_NO_YOUTUBE"): return print("skipped: YouTube refuses the servers that run these tests")
     threading.Thread(target=fake_live, args=(47911,), daemon=True).start()

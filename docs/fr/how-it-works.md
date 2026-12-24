@@ -15,7 +15,7 @@ Ces trois parties tournent sur ton Mac et se parlent entre elles :
 1. Tu ouvres une vidéo. L'extension envoie son titre et sa description à l'assistant.
 2. L'assistant décide si c'est une prod : un titre avec des mots comme « type beat » ou « instrumental », ou une tonalité écrite quelque part.
 3. Il cherche la tonalité dans le texte : « Key: F#m », « 140 BPM C minor », « Fa mineur » et plein d'autres façons de l'écrire.
-4. S'il n'y en a pas, il télécharge une petite version du son et l'écoute avec [Essentia](https://essentia.upf.edu), une bibliothèque du Music Technology Group, à Barcelone. Il compare cinq façons de reconnaître une tonalité, et garde les autres réponses pour **Pas la bonne ?**.
+4. S'il n'y en a pas, il télécharge une petite version du son et l'écoute avec [Essentia](https://essentia.upf.edu), une bibliothèque du Music Technology Group, à Barcelone. Il compare cinq façons de reconnaître une tonalité, et garde les autres réponses pour **Pas la bonne ?**. Si le BPM n'est pas écrit non plus, il le trouve en même temps : il cherche le tempo que toute la prod suit, du début à la fin. S'il n'y en a pas, ce n'est qu'une estimation.
 5. Il envoie la tonalité au script de contrôle, qui change Key et Scale sur tous les AutoTune qui les affichent.
 6. L'assistant retient la tonalité pour la prochaine fois.
 

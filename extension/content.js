@@ -452,7 +452,7 @@ async function ask(path, extra = {}) {
   if (b.status === "offline" && Date.now() - opening < 180000) b.opening = true;
   if (working(b.making)) opening = Date.now();
   if (beat) render(b); // the small player has no badge
-  if (b.status === "listening") timer = setTimeout(() => ask("/beat"), 700);
+  if (b.status === "listening" || b.checking) timer = setTimeout(() => ask("/beat"), 700);
   else if (!underWay.length && (working(b.making) || working(b.download))) timer = setTimeout(() => ask("/beat"), 1000); // asked for from a phone, or before this page was reloaded
   // Ableton opened later, or still loading the set: keep trying while this tab is on screen. Not with a project open: the next set comes with another helper.
   else if (b.status === "offline" || (b.status === "ready" && !b.voices && !b.project)) timer = setTimeout(play, 4000);

@@ -13,7 +13,7 @@ jamkey is made of three parts. They run on your Mac and talk to each other there
 1. You open a video. The extension sends its title and description to the helper.
 2. The helper decides if it's a beat: a title with words like "type beat" or "instrumental", or a key written somewhere.
 3. It looks for the key in the text: "Key: F#m", "140 BPM C minor", "Fa mineur" and many other ways to write it.
-4. If there's none, it downloads a small version of the sound and listens to it with [Essentia](https://essentia.upf.edu), a library made by the Music Technology Group in Barcelona. It compares five ways to recognise a key, and keeps the others for **Wrong key?**.
+4. If there's none, it downloads a small version of the sound and listens to it with [Essentia](https://essentia.upf.edu), a library made by the Music Technology Group in Barcelona. It compares five ways to recognise a key, and keeps the others for **Wrong key?**. If the BPM isn't written either, it finds it at the same time: it looks for the tempo that the whole beat follows from start to end. If there isn't one, it's only an estimate.
 5. It sends the key to the control script, which changes Key and Scale on every AutoTune that shows them.
 6. The helper remembers the key for next time.
 

@@ -83,6 +83,7 @@ for test in tests/test_*.py; do "$PYTHON" "$test" || echo "FAILED: $test"; done
 | Test | What it checks |
 |---|---|
 | `test_keyparse.py`, `test_beatname.py` | reading keys, BPMs and names in titles |
+| `test_analyze.py` | finding a BPM by listening, on made-up beats |
 | `test_server.py` | finding a key, with the real YouTube |
 | `test_jam.py`, `test_cards.py` | recording |
 | `test_library.py`, `test_project.py` | the Jams page, projects and downloads |
