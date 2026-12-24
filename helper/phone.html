@@ -329,7 +329,7 @@ const FR = {
   "No beat playing": "Aucune prod en cours",
   "Open YouTube in Chrome on the Mac": "Ouvre YouTube dans Chrome sur le Mac",
   "Chrome wants a click first: click anywhere on the YouTube page on the Mac. Once is enough.": "Chrome attend un clic : sur le Mac, clique une fois sur la page YouTube.",
-  "A project is open in Ableton: its key stays": "Un projet est ouvert dans Ableton : il garde sa tonalité",
+  "“{project}” is open in Ableton: its key stays": "« {project} » est ouvert dans Ableton : sa tonalité reste",
   "Ableton isn't answering": "Ableton ne répond pas",
   "No AutoTune with Key and Scale in this set": "Pas d'AutoTune avec Key et Scale dans ce set",
   "Couldn't find the key, choose it here": "Tonalité introuvable, choisis-la ici",
@@ -534,7 +534,7 @@ function render() {
 
   const words = Date.now() < said.until ? said.text :
     b?.blocked && !playing() ? t("Chrome wants a click first: click anywhere on the YouTube page on the Mac. Once is enough.") :
-    now.project ? t("A project is open in Ableton: its key stays") :
+    now.project ? t("“{project}” is open in Ableton: its key stays", { project: now.project.length > 40 ? now.project.slice(0, 39).trimEnd() + "…" : now.project }) :
     beaten && b.voices === null ? t("Ableton isn't answering") :
     beaten && !b.voices && !busy ? t("No AutoTune with Key and Scale in this set") :
     b?.status === "failed" ? t("Couldn't find the key, choose it here") : "";

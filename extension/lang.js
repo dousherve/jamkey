@@ -34,7 +34,7 @@ const FRENCH = {
   "Opening Ableton…": "Ouverture d'Ableton…",
   "jamkey: reload this page": "jamkey : recharge la page",
   "Ableton isn't answering": "Ableton ne répond pas",
-  "A project is open in Ableton: its key stays": "Projet ouvert dans Ableton : sa tonalité reste",
+  "“{project}” is open in Ableton: its key stays": "« {project} » est ouvert dans Ableton : sa tonalité reste",
   "No AutoTune with Key and Scale in this set": "Pas d'AutoTune avec Key et Scale dans ce set",
   "Finding the key…": "Recherche de la tonalité…",
   "Couldn't find the key, pick it here": "Pas trouvée, choisis-la ici",

@@ -306,7 +306,7 @@ function render(b) {
     b.status === "offline" ? b.opening ? t("Opening Ableton…") : t("jamkey needs Ableton") :
     b.status === "error" ? t("jamkey: reload this page") :
     b.voices === null || b.voices === undefined ? t("Ableton isn't answering") :
-    project ? t("A project is open in Ableton: its key stays") :
+    project ? t("“{project}” is open in Ableton: its key stays", { project: project.length > 40 ? project.slice(0, 39).trimEnd() + "…" : project }) :
     !inLive ? t("No AutoTune with Key and Scale in this set") :
     busy ? t("Finding the key…") :
     b.status === "failed" ? t("Couldn't find the key, pick it here") :

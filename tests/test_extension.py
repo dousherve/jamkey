@@ -149,7 +149,7 @@ def test_a_new_set_gets_the_key():
       // The tab asks while Live is between two sets: still once.
       w.forget(); h.up = false; h.recording = null; await w.wait(6000); h.again(); await w.wait(30000); assert.equal(w.of("/play").length, 1);
       // From a project that was open to a new set, as the README says.
-      h.project = "Song"; h.voices = 0; await w.does("play"); w.forget(); await w.wait(20000); assert.equal(w.of("/play").length, 0); assert.match(w.badge(".note").written, /project is open/);
+      h.project = "Song"; h.voices = 0; await w.does("play"); w.forget(); await w.wait(20000); assert.equal(w.of("/play").length, 0); assert.match(w.badge(".note").written, /^“Song” is open in Ableton/); h.project = "Long ".repeat(20); await w.wait(3000); assert.equal(w.badge(".note").written, "“" + "Long ".repeat(8).trim() + "…” is open in Ableton: its key stays");
       h.again(); await w.wait(3000); assert.equal(w.of("/play").length, 1); assert.equal(h.current, A); assert.equal(w.badge(".note").written, "");
       w.stored.on = false; w.eval("turn(false)"); w.forget(); h.again(); await w.wait(20000); assert.equal(w.of("/play").length, 0); // turned off""")
 

@@ -229,7 +229,7 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | "No AutoTune with Key and Scale in this set" | Do step 3 for each AutoTune. |
 | "reload this page" | The extension was updated or reloaded. Reload the YouTube tab. |
 | "No mic in Ableton" | Live can't arm a track without a sound card. Connect it, and choose it in Live's **Settings > Audio**. |
-| "A project is open in Ableton: its key stays" | Open a new set in Live to jam again. If it's already a new set, there's an audio clip in your template: remove it and save the template again. |
+| "“…” is open in Ableton: its key stays", with your project's name | Open a new set in Live to jam again. If it's already a new set, there's an audio clip in your template: remove it and save the template again. |
 | "jamkey added nothing: this project already has clips" in Live | Your template has clips on its audio tracks. Remove them, save the template, and make a new project. |
 | "There's no template…" | In Live, save your set with **File > Save Live Set As Template**. |
 | "The beat couldn't be downloaded…" | YouTube sometimes refuses, then accepts a moment later. If it keeps happening, run `brew upgrade yt-dlp`. |
