@@ -1,12 +1,13 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Without viewport-fit=cover: with it, iOS 27.2 blurs the 30 points below the clock, and nothing on the page can stop that. -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- On the iPhone's Home Screen, it opens like an app. The icon keeps this whole address, code included: no manifest, which would replace it. -->
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="jamkey">
-<!-- The page fills the screen, clock included. Otherwise iOS keeps room for the clock above it, and forgets to remove it when the phone turns. -->
+<!-- Otherwise iOS keeps room for the clock above the page, and can forget to remove it when the phone turns. -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -15,20 +16,27 @@
 <link rel="apple-touch-icon" href="/home-icon.png">
 <title>jamkey</title>
 <style>
-  :root { --tall: 100dvh; --under: calc(env(safe-area-inset-top) + min(2 * env(safe-area-inset-top), 30px)); color-scheme: light dark; --page: light-dark(#fff, #141618); --card: light-dark(#f0f2f3, #24272a); --text: light-dark(#14171a, #f3f5f6); --soft: light-dark(#59616a, #a8b0b8);
+  :root { --tall: 100dvh; --low: 16px; --side: 16px; color-scheme: light dark; --page: light-dark(#fff, #141618); --card: light-dark(#f0f2f3, #24272a); --text: light-dark(#14171a, #f3f5f6); --soft: light-dark(#59616a, #a8b0b8);
     --line: light-dark(#e2e5e8, #2c3034); --rail: light-dark(#d5dade, #3a3f44); --green: light-dark(#1fae86, #35d0a5); --red: #e0002d }
   * { box-sizing: border-box }
   [hidden] { display: none !important }
   html { background: var(--page); -webkit-text-size-adjust: 100%; overscroll-behavior: none }
   /* Everything fits: nothing to scroll, except on a tiny screen. */
-  @media (min-height: 541px), (orientation: landscape) and (min-height: 300px) { .still, .still body { overflow: hidden; height: var(--tall) } }
+  @media (min-height: 541px), (orientation: landscape) and (min-height: 300px) { html, body { overflow: hidden; height: var(--tall) } }
   body { margin: 0; color: var(--text); font: 16px/20px system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
   main, #search { display: flex; flex-direction: column; gap: 12px; max-width: 520px; margin: 0 auto; height: var(--tall); min-height: min(560px, var(--tall));
-    padding: max(12px, var(--under)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) }
+    padding: 12px var(--side) var(--low) }
   #search { min-height: 0 }
-  @media (min-height: 700px) { main, #search { padding-top: max(20px, var(--under)) } }
-  /* --under: when the page goes behind the clock, iOS 27.2 blurs the 30 points below it too, and nothing on the page can stop that. */
-  /* Opened from the Home Screen, the iPhone blurs whatever is near the top, unless something fixed is there. It has to be a real element. */
+  @media (min-height: 700px) { html:not(.app) :is(main, #search) { padding-top: 20px } }
+  /* Opened from the Home Screen, the page starts below the clock and goes down to the bottom of the screen, where recent iPhones have the bar to go home. */
+  @media (min-height: 740px) { .app { --low: 34px } }
+  @media (orientation: landscape) and (max-height: 500px) {
+    /* On its side, iOS already keeps the page clear of the camera, the same on both sides: no margin on top of that. */
+    :root { --side: max(0px, 16px - (var(--max, 100vw) - 100vw) / 2) }
+    /* It can still count the clock it no longer shows, and make the page too short. The screen's size is always right. */
+    .app { --tall: var(--min, 100dvh) }
+  }
+  /* Opened from the Home Screen, the iPhone blurs whatever is near the top, unless something fixed is there. It has to be a real element, and it covers what's under it. */
   .edge { position: fixed; z-index: 1; inset: 0 0 auto; height: 10px; background: var(--page); pointer-events: none }
   button, input { margin: 0; border: 0; padding: 0; background: var(--card); color: inherit; font: inherit; -webkit-tap-highlight-color: transparent }
   button { cursor: pointer; touch-action: manipulation }
@@ -103,15 +111,17 @@
   #mic { flex: 1 1 0; min-height: 60px; grid: auto-flow minmax(0, 1fr) / minmax(0, 1fr) }
   #mic:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .bottom { flex: none; height: 80px }
-  #mic button { display: flex; align-items: center; justify-content: center; gap: 0 .3em; padding: 0 10px; border-radius: 22px; color: var(--soft); font-size: var(--size); line-height: 1.15; font-weight: 700; white-space: nowrap; overflow: hidden }
+  #mic button { position: relative; display: flex; align-items: center; justify-content: center; padding: 0 max(10px, .3em); border-radius: 22px; color: var(--soft); font-size: var(--size); line-height: 1.15; font-weight: 700; white-space: nowrap; overflow: hidden }
   /* Each on its own layer: otherwise, when their number changes, iOS can leave a strip of the old gap across a button. */
   #mic button { will-change: transform }
   #mic span { min-width: 0 }
-  #mic.under button { flex-direction: column; white-space: normal }
+  #mic.wrap button { white-space: normal }
   #mic.cut span { overflow-wrap: anywhere }
-  #mic svg { width: max(20px, .8em); height: max(20px, .8em) }
+  /* A small crossed microphone in the corner when it's off, nothing when it's on: the name never moves. */
+  #mic button { container-type: size }
+  #mic svg { position: absolute; top: clamp(7px, 9cqh, 12px); right: clamp(8px, 9cqh, 12px); width: clamp(13px, 14cqh, 18px); height: clamp(13px, 14cqh, 18px) }
   #mic .gone { stroke: var(--card); stroke-width: 5 }
-  #mic [aria-pressed=true] :is(.gone, .slash) { display: none }
+  #mic [aria-pressed=true] svg { visibility: hidden }
   #mic button[aria-pressed=true] { background: var(--text); color: var(--page) }
   .gap { flex: 1 }
   .side { display: contents }
@@ -130,7 +140,7 @@
   #rec::before { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / .4); transform: scaleX(0); transform-origin: left; transition: transform .15s }
   .live #rec.held::before { transform: none; transition: transform .7s linear }
 
-  dialog { bottom: calc(100dvh - var(--tall)); width: 100%; max-width: 520px; margin: auto auto 0; border: 0; padding: 20px 16px max(16px, env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; background: var(--page); color: inherit }
+  dialog { bottom: calc(100dvh - var(--tall)); width: 100%; max-width: 520px; margin: auto auto 0; border: 0; padding: 20px 16px var(--low); border-radius: 28px 28px 0 0; background: var(--page); color: inherit }
   dialog:focus-visible { outline: none }
   dialog::backdrop { bottom: calc(100dvh - var(--tall)); height: auto; background: rgb(0 0 0 / .45) }
   dialog .edge { background: color-mix(in srgb, var(--page), #000 45%) } /* so the clock's part of the screen gets dark too */
@@ -166,7 +176,7 @@
   form input::-webkit-search-cancel-button { display: none }
   #close { height: 48px; padding: 0 8px; background: none; font-size: 17px; font-weight: 600 }
   #hint { padding: 0 4px; color: var(--soft); font-size: 14px }
-  #hits { flex: 1; min-height: 0; margin: 0 -16px; padding: 0 16px; overflow-y: auto; overscroll-behavior: contain }
+  #hits { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--side)); padding: 0 var(--side); overflow-y: auto; overscroll-behavior: contain }
   .item { display: flex; align-items: center; gap: 8px }
   .item + .item { border-top: 1px solid var(--line) }
   .hit { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 84px; padding: 10px 0; background: none; text-align: left }
@@ -191,7 +201,6 @@
   #away b { font-size: 26px; line-height: 32px }
   #away p { max-width: 280px; margin: 0 auto; color: var(--soft); font-size: 17px; line-height: 23px }
   #away button { justify-self: center; height: 44px; margin-top: 16px; padding: 0 18px; border-radius: 22px; font-size: 16px; font-weight: 600 }
-  #clock { position: fixed; visibility: hidden; height: env(safe-area-inset-top) } /* how tall the iPhone's clock is */
   #awake { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: .01; pointer-events: none }
   /* Small iPhones */
   @media (max-width: 380px) { #files button { gap: 10px; padding: 0 12px } #files small { font-size: 14px } }
@@ -224,7 +233,6 @@
   @media (prefers-reduced-motion: reduce) { .busy { animation: none } }
 </style>
 <div class="edge"></div>
-<div id="clock"></div>
 <main>
   <div class="side">
   <div class="top"><button id="logo" aria-label="Language"><img src="/icon.png" alt=""></button><button class="find"><svg class="thin" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span data-t>Search beats</span></button></div>
@@ -497,18 +505,23 @@ const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i
 const picture = (id) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 const write = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
-// Singers' names, always whole and as big as they can be. The microphone goes under them when that's better.
+// Singers' names, always whole and as big as they can be without meeting the microphone in the corner.
 let fitted = "";
 function fit() {
   const mic = $("#mic"), state = [mic.offsetWidth, mic.offsetHeight, mic.innerText].join();
   if (state === fitted || !mic.offsetWidth) return;
   fitted = state;
   const tight = () => [...mic.querySelectorAll("button, span")].some((e) => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight);
-  for (let size = 64; size >= 8; size--) for (const under of size < 32 ? [false, true] : [false]) {
-    mic.classList.toggle("under", under);
+  const meet = (size) => [...mic.children].some((b) => {
+    const line = document.createRange(), icon = b.lastChild.getBoundingClientRect();
+    line.selectNodeContents(b.firstChild);
+    return [...line.getClientRects()].some((r) => r.right > icon.left - 4 && r.top + size * .15 < icon.bottom); // the letters start a bit lower than their line
+  });
+  for (let size = 76; size >= 8; size--) for (const wrap of size < 32 ? [false, true] : [false]) {
+    mic.classList.toggle("wrap", wrap);
     mic.classList.toggle("cut", size < 12);
     mic.style.setProperty("--size", `${size}px`);
-    if (!tight()) return;
+    if (!tight() && !meet(size)) return;
   }
 }
 const MIC = '<span></span><svg class="thin" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="gone" d="m4 4 16 16"/><path class="slash" d="m4 4 16 16"/></svg>';
@@ -562,7 +575,7 @@ function render() {
     write(s.firstChild, who);
     s.ariaLabel = `${who}, ${on ? t("Mic on") : t("Mic off")}`;
     s.ariaPressed = String(on);
-    s.lastChild.classList.toggle("busy", !!calling && on); // until Live has done it
+    s.firstChild.classList.toggle("busy", !!calling && on); // until Live has done it
   });
   fit();
   $("#star").hidden = $("#rec small").hidden = $("#rec time").hidden = !now.recording;
@@ -574,23 +587,10 @@ function render() {
   for (const item of $$(".item")) mark(item);
   tick();
 }
-// From the Home Screen, the page has the whole screen, but when it turns iOS can forget to count the clock's part. So we count.
-// Icons added before that have the clock above the page, and a gap there when it turns: they still need to scroll.
-let whole = false;
-try { whole = !!localStorage.getItem("whole"); } catch {}
-function measure() {
-  const app = !!navigator.standalone, root = document.documentElement, upright = root.clientWidth < root.clientHeight; // not innerHeight: the keyboard changes it
-  if (app && upright && whole !== $("#clock").offsetHeight > 0) {
-    whole = !whole;
-    try { localStorage.setItem("whole", whole ? "yes" : ""); } catch {}
-  }
-  root.classList.toggle("still", !app || whole);
-  root.style.setProperty("--tall", app && whole ? `${Math[upright ? "max" : "min"](screen.width, screen.height)}px` : "100dvh");
-}
-measure();
-addEventListener("resize", measure);
+// For the style: whether it was opened from the Home Screen, and the size of an iPhone's screen, the same whichever way it's held.
+document.documentElement.classList.toggle("app", !!navigator.standalone);
+if ("standalone" in navigator && Math.min(screen.width, screen.height) < 500) for (const side of ["min", "max"]) document.documentElement.style.setProperty(`--${side}`, `${Math[side](screen.width, screen.height)}px`);
 function tick() {
-  measure();
   const time = now?.recording ? clock(Math.max(0, Date.now() + late - now.recording) / 1000) : "";
   for (const el of $$("time")) write(el, time);
   $(".bar time").hidden = !time;
