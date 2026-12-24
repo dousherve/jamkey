@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 import settings
+import sound
 
 INDEX = settings.FILE.with_name("downloads.json")  # [{path, saved, mtime}]
 YT_DLP = os.environ.get("JAMKEY_YT_DLP", "yt-dlp")
@@ -28,7 +29,7 @@ lock = threading.Lock()
 def download(video, to, choices, run):
     """Returns the path of the audio, or None. YouTube sometimes refuses a download, then accepts it a moment later."""
     for n, formats in enumerate(choices):
-        if run(YT_DLP, "-q", "--no-playlist", "-f", formats, "-o", f"{to}/{n}.%(ext)s", f"https://www.youtube.com/watch?v={video}") is not None:
+        if run(YT_DLP, "--ignore-config", "-q", "--no-playlist", "-f", formats, "-o", f"{to}/{n}.%(ext)s", f"https://www.youtube.com/watch?v={video}") is not None:
             return next((str(p) for p in Path(to).glob(f"{n}.*")), None)
 
 
@@ -38,9 +39,7 @@ def best(video, to):
     if not path:
         return None
     wav = f"{to}/best.wav"
-    done = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-vn", "-map_metadata", "-1", "-bitexact", *WAV[settings.option("quality")], wav], stdin=subprocess.DEVNULL, capture_output=True)
-    if done.returncode:
-        raise OSError(f"can't make a WAV of {video}: {done.stderr.decode(errors='replace')[-200:]}")
+    sound.convert("ffmpeg", "-v", "error", "-y", "-i", path, "-vn", "-map_metadata", "-1", "-bitexact", *WAV[settings.option("quality")], wav)
     return wav
 
 
@@ -78,7 +77,7 @@ def file_name(title, video, suffix):
 def find(video):
     """A kept beat, or None. Only a WAV counts: an .m4a was only kept to find its key."""
     try:
-        return next((str(p) for p in settings.folder("beats").iterdir() if f"[{video}]" in p.name and p.suffix.lower() == ".wav"), None)
+        return next((str(p) for p in settings.folder("beats").iterdir() if f"[{video}]" in p.name and p.name[0] != "." and p.suffix.lower() == ".wav"), None)
     except OSError:
         return None
 
@@ -92,7 +91,12 @@ def keep(path, video, title):
         with lock:
             if to.exists():
                 return
-            shutil.move(path, to)
+            half = to.with_name(f".{video}{to.suffix}.part")  # not save()'s: both may be at it
+            try:
+                shutil.move(path, half)
+                half.replace(to)
+            finally:
+                half.unlink(missing_ok=True)
             store(load() + [{"path": str(to), "saved": time.time(), "mtime": to.stat().st_mtime}])
     except OSError as e:
         print("beats:", repr(e), file=sys.stderr, flush=True)
@@ -139,6 +143,8 @@ def tidy():
             try:
                 if path.stat().st_mtime != f["mtime"]:
                     continue  # changed since: it's the user's now
+                if path.with_name(path.name + ".asd").exists():
+                    continue  # Live writes this beside a sample it uses: a set may need it
                 if time.time() - f["saved"] > days * 86400:
                     path.unlink()
                     continue

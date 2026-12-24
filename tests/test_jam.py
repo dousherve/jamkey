@@ -185,6 +185,18 @@ def test_beats_saved_with_the_jam():
     (jam / f"Prods/a type beat [{A}].wav").unlink(); r.post("/settings", jamBeats=False); r.p.terminate(); r.p.wait(5); r.helper()
     r.post("/record", on=True); over(C, 3); r.post("/record", on=False); time.sleep(4); assert log.read_text().split().count(A) == 1 and C not in log.read_text(); r.p.terminate()
 
+def test_every_jam_gets_its_beats():
+    """Live was closed before the beats of two jams were saved: both get them. Not a jam from before yesterday."""
+    r = Rig(48250)
+    def played(name, video, days=0):
+        jam = r.tmp / "jams" / name; jam.mkdir(); t = time.time() - 1000 - days * 86400; put = lambda e, at, **d: jamlog.add(jam, e, wall=t + at, **d)
+        put("start", 0, rate=48000); put("clock", 0, frame=0); put("beat", 0, id=video, title="Type beat"); [put("pos", at, id=video, t=at, rate=1, playing=at < 20) for at in range(0, 25, 5)]; os.utime(jam / "log.jsonl", (t,) * 2); return jam / f"Prods/Type beat [{video}].wav"
+    first, second, old = played("first", A), played("second", B), played("old", "c" * 11, 2); (r.tmp / "jams/odd/log.jsonl").mkdir(parents=True); r.helper()
+    for _ in range(100):
+        if first.exists() and second.exists(): break
+        time.sleep(.1)
+    assert first.exists() and second.exists() and second.stat().st_mtime <= first.stat().st_mtime; time.sleep(1); assert not old.parent.exists(); r.p.terminate()
+
 def test_tempo_and_forgetting():
     r = Rig(48110).helper(); tempos = lambda: [d["tempo"] for d in r.got if "tempo" in d]
     beat = dict(id=A, title="Dark type beat", description="Key: F minor\n138 BPM"); other = dict(id=B, title="Sad type beat", description="90 / Am")

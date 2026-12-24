@@ -1,6 +1,5 @@
 """Makes a small audio file of a beat from a jam, or of a passage of it, ready to send."""
 import re
-import subprocess
 import tempfile
 import wave
 from pathlib import Path
@@ -11,6 +10,7 @@ import beatfiles
 import jamlog
 import library
 import settings
+import sound
 from lang import say
 
 
@@ -50,9 +50,7 @@ def make(jam, video, start=None, end=None):
         n = min(round(rate * 0.15), len(x))
         x[-n:] = x[-n:] * np.linspace(1, 0, n)[:, None]
         x.flush()
-        done = subprocess.run(["/usr/bin/afconvert", "-f", "m4af", "-d", "aac", "-b", "256000", str(wav), str(m4a)], capture_output=True)
-        if done.returncode:
-            raise OSError(f"can't make the file: {done.stderr.decode()[-200:]}")
+        sound.convert("/usr/bin/afconvert", "-f", "m4af", "-d", "aac", "-b", "256000", str(wav), str(m4a))
         half = to.with_name(f".{video}.tmp")
         half.write_bytes(m4a.read_bytes())
         half.replace(to)

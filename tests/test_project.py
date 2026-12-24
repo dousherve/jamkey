@@ -108,6 +108,33 @@ def test_beat_alone():
     assert r.until(A, "download", "saved")["folder"] == str(r.tmp / "beats"); r.until(A, "making", "opening"); assert r.asked() == [A] and r.files("beats") == [f"Dark type beat [{A}].wav"] and wav(r) == (1, 2, 44100, 16)  # medium
     assert not (r.tmp / "downloads.json").exists() and r.post("/download", id=A)["download"]["state"] == "saved" and r.asked() == [A]; r.stop()
 
+def test_nothing_half_written():
+    """A copy that's interrupted never has the name of a beat."""
+    import jambeats, shutil
+    jam = TMP / "jams/half"; jam.mkdir(parents=True); src = TMP / "half.wav"; copies, real = [], (shutil.move, shutil.copyfile); settings.save(keepDays=7)
+    def cut(path, to): pathlib.Path(to).write_bytes(b"ha"); copies.append(pathlib.Path(to).name); raise OSError(28, "No space left on device")
+    listed = lambda folder: [p.name for p in folder.iterdir()] if folder.exists() else []; beats = settings.folder("beats"); beats.mkdir(exist_ok=True); before = listed(beats); best, beatfiles.best = beatfiles.best, lambda video, tmp: str(src); C = "c" * 11
+    src.write_text("audio"); shutil.move = shutil.copyfile = cut
+    try:
+        for again in range(2):
+            if again: (beats / f"Mine [{C}].wav").write_text("audio"); before.append(f"Mine [{C}].wav")  # copied, rather than moved
+            try: jambeats.save(jam, C, "Beat"); assert False
+            except OSError: assert listed(jam / "Prods") == [] and not (jam / "log.jsonl").exists()
+        beatfiles.keep(str(src), B, "Beat"); assert sorted(listed(beats)) == sorted(before)
+        assert len(copies) == 3 and all(name[0] == "." and name.endswith(".part") for name in copies), copies
+    finally: (shutil.move, shutil.copyfile), beatfiles.best = real, best
+    jambeats.save(jam, C, "Beat"); assert listed(jam / "Prods") == [f"Beat [{C}].wav"]; (beats / f"Mine [{C}].wav").unlink()
+
+def test_the_tools():
+    """What the user has set for yt-dlp doesn't change what we download, and a tool that hangs doesn't hang us."""
+    cmds = []; beatfiles.download(A, str(TMP), beatfiles.BEST, lambda *cmd: cmds.append(cmd)); assert len(cmds) == 3 and all(c[1] == "--ignore-config" for c in cmds), cmds
+    import sound as sounds
+    sounds.PATIENCE, t = .3, time.time()
+    try: sounds.convert("/bin/sleep", "10"); assert False
+    except OSError as e: assert "no answer" in str(e) and time.time() - t < 3; sounds.PATIENCE = 900
+    beats = settings.folder("beats"); beats.mkdir(exist_ok=True); (beats / f"._x [{'d' * 11}].wav").write_text("what macOS adds on some disks"); assert beatfiles.find("d" * 11) is None
+    t = TMP / "templates"; t.mkdir(); (t / "Mine.als").write_text("x"); (t / "._Mine.als").write_text("x"); os.utime(t / "Mine.als", (1, 1)); was, project.TEMPLATES = project.TEMPLATES, str(t); assert project.template().name == "Mine.als"; project.TEMPLATES = was
+
 def test_never_deleted():
     """What the user asked for stays, whatever the setting says, even if it was only kept for its key until then."""
     src = TMP / "0.wav"; folder = settings.folder("beats"); index = lambda: json.loads(beatfiles.INDEX.read_text())
