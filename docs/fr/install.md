@@ -2,7 +2,7 @@
 
 [English](../install.md)
 
-Compte une dizaine de minutes, surtout de l'attente. C'est à faire une seule fois.
+Installer jamkey pas à pas : une dizaine de minutes, surtout de l'attente, et c'est à faire une seule fois.
 
 - [Ce qu'il te faut](#ce-quil-te-faut)
 - [1. Installe les fichiers](#1-installe-les-fichiers)
@@ -20,7 +20,7 @@ Compte une dizaine de minutes, surtout de l'attente. C'est à faire une seule fo
 - **Ableton Live 12.3 ou plus récent.** Le template en a besoin, et les mises à jour de Live 12 sont gratuites. jamkey est fait avec la version 12.4.17 Intro. Les autres versions et éditions n'ont pas été essayées. Pas besoin de Max for Live.
 - **AutoTune, AutoTune Advanced ou Auto-Tune Artist**, d'Antares.
 - **Google Chrome**, sur le même Mac, version 133 ou plus récente.
-- **Pour enregistrer :** une carte son, ou n'importe quel micro. Voir [quelle carte son](../recording.md#which-sound-card) (en anglais). L'enregistrement n'a pas encore été essayé avec une vraie carte.
+- **Pour enregistrer :** une carte son, ou n'importe quel micro. Voir [quelle carte son](recording.md#quelle-carte-son). L'enregistrement n'a pas encore été essayé avec une vraie carte.
 - **Pour les paroles :** macOS 26 ou plus récent, une puce Apple, et les outils de ligne de commande d'Apple. Sans ça, tout le reste marche.
 
 Pas besoin de Homebrew. Si tu l'as, avec les dernières versions de yt-dlp, deno et ffmpeg, jamkey s'en sert au lieu de télécharger les siens, et n'y touche jamais.
@@ -114,7 +114,7 @@ Ensuite, enregistre-le deux fois :
 - avec **Fichier > Sauvegarder Set Live comme Set par défaut…** (**File > Save Live Set As Default Set…**), pour que tous tes nouveaux sets partent de lui
 - avec **Fichier > Sauvegarder Set Live comme modèle…** (**File > Save Live Set As Template…**), pour que jamkey le trouve quand il crée un projet
 
-Ne mets pas le mot « backup » dans le nom du template : jamkey ignore ceux-là. Si tu as plusieurs templates, jamkey prend le plus récent, ou celui que tu choisis : clique sur l'icône de jamkey dans Chrome, puis sur le menu **Template**.
+Ne mets pas le mot « backup » dans le nom du template : jamkey ignore ceux-là. Si tu as plusieurs templates, jamkey prend le plus récent, ou celui que tu choisis : clique sur l'icône de jamkey dans Chrome, puis choisis dans le menu **Template** des [réglages](settings.md#jams).
 
 ### Afficher Key et Scale
 

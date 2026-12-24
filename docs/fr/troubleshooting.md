@@ -2,7 +2,9 @@
 
 [English](../troubleshooting.md)
 
-Cherche le message que tu vois. Si rien ici ne t'aide, regarde les [journaux](#les-journaux), ou [signale le problème sur GitHub](https://github.com/dousherve/jamkey/issues), en français si tu veux.
+Tous les messages de jamkey, et quoi faire. Cherche celui que tu vois.
+
+Si rien ici ne t'aide, regarde les [journaux](#les-journaux), ou [signale le problème sur GitHub](https://github.com/dousherve/jamkey/issues), en français si tu veux.
 
 - [La tonalité](#la-tonalité)
 - [L'enregistrement](#lenregistrement)
@@ -34,14 +36,14 @@ Pour Live, le nom français vient en premier, et le nom anglais entre parenthès
 
 | Ce que tu vois | Quoi faire |
 |---|---|
-| « Branche une carte son pour enregistrer… » | Branche-la, puis clique encore sur le point rouge. Pour prendre le micro du Mac, ou celui d'un casque, choisis-le dans les [réglages](../settings.md#recording) (en anglais). |
+| « Branche une carte son pour enregistrer… » | Branche-la, puis clique encore sur le point rouge. Pour prendre le micro du Mac, ou celui d'un casque, choisis-le dans les [réglages](settings.md#enregistrement). |
 | « Connecte … pour enregistrer… », avec le nom d'une carte ou d'un micro | C'est celui que tu as choisi dans les réglages. Connecte-le, ou choisis **Automatique**. |
 | « Impossible d'utiliser la carte son », « La carte son ne répond pas » | Débranche-la et rebranche-la. Dans les réglages, vérifie l'entrée où est ton micro : à une fréquence d'échantillonnage élevée, certaines cartes en ont moins. |
 | « Le micro ne capte rien… » | macOS bloque le micro. Autorise Ableton Live dans **Réglages Système > Confidentialité et sécurité > Micro**, puis redémarre Live. S'il est déjà autorisé, vérifie dans les réglages de jamkey l'entrée où est ton micro. |
 | « Pas assez de place sur le disque pour enregistrer », « Le disque est presque plein… » | Il faut 5 Go libres pour commencer, et jamkey s'arrête quand il en reste moins de 2. |
 | « L'enregistrement s'est arrêté tout seul… » | Tout ce qui a été enregistré jusque-là est gardé. Relance. |
 | « Impossible d'écrire dans … » | Choisis un autre dossier, ou branche le disque où il est. Si macOS demande si Live peut accéder au dossier, accepte. |
-| Il n'y a pas de `heard.wav` | Ta carte n'a pas de loopback, ou jamkey ne la connaît pas : voir [quelle carte son](../recording.md#which-sound-card) (en anglais). |
+| Il n'y a pas de `heard.wav` | Ta carte n'a pas de loopback, ou jamkey ne la connaît pas : voir [quelle carte son](recording.md#quelle-carte-son). |
 | `heard.wav` est silencieux | Choisis la carte son comme sortie son du Mac. Avec une Scarlett 4th Gen, vérifie dans Focusrite Control 2 que Loopback est dans son mode de départ, Audio Capture. |
 
 ## Les projets et les téléchargements

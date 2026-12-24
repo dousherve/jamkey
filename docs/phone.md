@@ -1,5 +1,7 @@
 # Control it from a phone
 
+[Français](fr/phone.md)
+
 You're at the mic, the Mac isn't. A page on your phone has the buttons you need: record, star, who's singing, the key, play, restart, next beat, and a search for new ones. There's no app to install.
 
 <picture>

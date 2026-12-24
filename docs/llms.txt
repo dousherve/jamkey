@@ -2,7 +2,7 @@
 
 > jamkey is a free program for Mac, for rappers and singers who jam over type beats on YouTube. It reads or detects a beat's key and sets it on AutoTune in Ableton Live. It also records jams, writes the lyrics, makes Ableton projects from a beat or a jam, and has a page to control it from a phone. It's made of a Chrome extension, a local helper in Python, and a control script in Live. License: AGPL-3.0-only. Source: https://github.com/dousherve/jamkey
 
-This file is for AI agents that help a person install jamkey or find out why something doesn't work. The person is usually a musician, not a developer. The app is in English and French: the names below are the English ones. The install and troubleshooting pages are in both languages too: give the person the ones in their language, and use its words for the steps.
+This file is for AI agents that help a person install jamkey or find out why something doesn't work. The person is usually a musician, not a developer. The app is in English and French: the names below are the English ones. Every docs page is in both languages too: the French ones have the same names, under https://jamkey.dousherve.fr/docs/fr/. Give the person the ones in their language, and use its words for the steps.
 
 ### Does this Mac fit?
 
@@ -90,8 +90,7 @@ Uninstalling: the person quits Live first. Then `curl -fsSL https://jamkey.doush
 - [Settings](https://jamkey.dousherve.fr/docs/settings.md): each setting, and what it's set to at first
 - [If something goes wrong](https://jamkey.dousherve.fr/docs/troubleshooting.md): each message the app shows, with what to do, and the logs
 - [How it works](https://jamkey.dousherve.fr/docs/how-it-works.md): the parts, the ports, the files, what's sent online
-- [Installer jamkey](https://jamkey.dousherve.fr/docs/fr/install.md): chaque étape en détail, ton propre template, un autre Mac, mettre à jour, désinstaller
-- [Si ça ne marche pas](https://jamkey.dousherve.fr/docs/fr/troubleshooting.md): chaque message de jamkey, quoi faire, et les journaux
+- [The same pages in French](https://jamkey.dousherve.fr/docs/fr/): for instance https://jamkey.dousherve.fr/docs/fr/install.md
 
 ## Optional
 

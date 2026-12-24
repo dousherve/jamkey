@@ -1,5 +1,7 @@
 # Your jams
 
+[Français](fr/jams.md)
+
 Click the last button in the recording pill, or the jamkey icon in Chrome's toolbar and then **Browse your jams**. Live needs to be open.
 
 <picture>
