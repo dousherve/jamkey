@@ -12,7 +12,20 @@ Click the last button in the recording pill, or the jamkey icon in Chrome's tool
 - **Lyrics:** what was sung is written under each beat, with the singer's name if several people sang in the jam, or **Mic off** if no mic was on. Click a line to listen from there. See [Lyrics](lyrics.md).
 - **Search:** looks in lyrics, titles, names and notes. Accents and capitals don't matter, and the start of a word is enough. If nothing has all your words, you get the closest lines.
 - **Star, name, note:** star the beats you like, click a jam's date to give it a name, and add a note under any beat. **Starred** at the top shows only those.
+- **Fold:** the arrow by a jam's name hides its beats, and it stays that way the next time. Option-click it to fold or unfold every jam. Searching and **Starred** always show what they find.
 - **Show in Finder:** opens the jam's folder. See [what's in it](recording.md#where-it-goes).
+
+## Delete
+
+Click the small bin, then **Delete** to confirm. Live needs to be open.
+
+- **A jam:** the bin by its name. Its whole folder goes to the Mac's Trash. To get it back, drag it from the Trash into the jams folder, `~/Music/jamkey` at first.
+- **A beat in a jam:** the bin on its card. What was recorded each time it played is erased from the jam's `voice.wav` and `heard.wav`, and it's gone from the lyrics and `prods.txt`, with its star, its note, and its file in the jam's `Prods` folder. The other beats don't change. First, a copy goes to the Trash: a folder with the beat's name and the jam's, with the sound, the beat, and the note and lyrics in `Beat.txt`. You can listen to it, but not put it back in the jam.
+- **The last beat of a jam:** the whole jam goes to the Trash. Beats folded under "without singing" count too.
+
+It takes no room on the disk any more once you empty the Trash. Your Ableton projects, the files in `Shared` and the beats in your own `Prods` folder always stay. But if you dragged a jam's own files into a set yourself, that set needs them: in Live, use **File > Collect All and Save** first.
+
+The jam that's being recorded can't be deleted: stop it first.
 
 ## Share
 

@@ -1,5 +1,8 @@
 """Reads the recordings of a jam: samples, loudness, where somebody sings, and where the beat really is."""
+import fcntl
+import math
 import os
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -9,6 +12,8 @@ import numpy as np
 import jamlog
 
 BLOCK = 0.05  # seconds per loudness value
+LOUD = -36  # dB: singing, in any room
+HOLE = 65536  # bytes: holes in a file begin and end on a multiple of this, which suits every disk
 PATIENCE = 900  # seconds to convert a file: an hour of sound takes less than a minute
 
 
@@ -51,6 +56,34 @@ class Sound:
     def read(self, a, b):
         return pcm(self.raw(a, b), self.channels)
 
+    def erase(self, pieces):
+        """Silence for good between these frames: [(a, b)]. The files stay as long as they were: the times in the log depend on it."""
+        size = 3 * self.channels
+        for first, path, n in self.parts:
+            with open(path, "r+b") as f:
+                for a, b in pieces:
+                    i, j = max(a, first), min(b, first + n)
+                    if i < j:
+                        zero(f, 44 + (i - first) * size, 44 + (j - first) * size)
+                f.flush()
+                os.fsync(f.fileno())
+
+
+def zero(f, a, b):
+    """Zeros from byte a to b of a file. In the middle it's a hole, if the disk can make one: that gives the room back."""
+    i, j = math.ceil(a / HOLE) * HOLE, b // HOLE * HOLE
+    if i < j:
+        try:
+            fcntl.fcntl(f, 99, struct.pack("IIqq", 0, 0, i, j - i))  # F_PUNCHHOLE
+        except OSError:
+            i = j = b
+    else:
+        i = j = b
+    for p, q in ((a, i), (j, b)):
+        f.seek(p)
+        for k in range(p, q, 1 << 20):
+            f.write(bytes(min(q - k, 1 << 20)))
+
 
 def loudness(folder):
     """Peak of what was heard and level of the voice, for every BLOCK. Kept in the jam's folder: it takes a while."""
@@ -60,7 +93,10 @@ def loudness(folder):
     try:
         with np.load(cache) as saved:
             if saved["frames"] == voice.frames:
-                return saved["heard"], saved["voice"]
+                out = saved["heard"], saved["voice"]
+                if hush(folder, *out):
+                    keep(cache, voice.frames, *out)
+                return out
     except Exception:  # not there, or cut short
         pass
     step = round(voice.rate * BLOCK)
@@ -72,20 +108,46 @@ def loudness(folder):
             if n:
                 values.append(measure(sound.read(a, a + n * step).mean(1).reshape(n, step)))
         out.append(np.concatenate(values).astype(np.float32) if values else np.zeros(0, np.float32))
+    hush(folder, *out)
+    keep(cache, voice.frames, *out)
+    return out
+
+
+def keep(cache, frames, heard, voice):
     try:
-        tmp = folder / f".loudness {os.getpid()}.tmp"
+        tmp = cache.with_name(f".loudness {os.getpid()}.tmp")
         with open(tmp, "wb") as f:
-            np.savez(f, frames=voice.frames, heard=out[0], voice=out[1])
+            np.savez(f, frames=frames, heard=heard, voice=voice)
         tmp.replace(cache)
     except OSError:
         pass
-    return out
+
+
+def hush(folder, heard, voice):
+    """Nothing is left of the deleted beats, except how loud the room was. True if there was more.
+
+    The zeros in the recording aren't this room's silence: with them, loud() would find other singing on the other beats.
+    """
+    rooms = {e["id"]: e.get("room") for e in jamlog.read(folder) if e["event"] == "deleted"}
+    changed = False
+    for b in jamlog.beats(folder, deleted=True) if rooms else []:
+        for s in b["spans"]:
+            some = slice(math.ceil(s["start"] / BLOCK), int(s["end"] / BLOCK))
+            for values, level in ((heard, 0), (voice, np.float32(rooms[b["id"]] or 0))):
+                changed = changed or bool((values[some] != level).any())
+                values[some] = level
+    return changed
+
+
+def room(voice):
+    """A level to put in the place of a deleted beat: loud() finds the same room as before, and nothing there."""
+    return min(float(np.percentile(voice, 10, method="lower")), 10 ** ((LOUD - 0.1) / 20)) if len(voice) else 0.0
 
 
 def loud(voice):
     """For every BLOCK, how many dB it is above this room's silence. 0: silence."""
     level = 20 * np.log10(np.maximum(voice, 1e-6))
-    return np.maximum(level - np.clip(np.percentile(level, 10) + 14, -52, -36), 0)
+    return np.maximum(level - np.clip(np.percentile(level, 10, method="lower") + 14, -52, LOUD), 0)
 
 
 def singing(voice, gap=2.0, pad=0.5, least=0.4):

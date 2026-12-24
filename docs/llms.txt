@@ -71,7 +71,7 @@ The most common causes:
 
 ### What to leave alone
 
-- **The person's music.** `~/Music/jamkey` holds their jams, beats and projects (or other folders, see `settings.json`), and `~/Music/Ableton` their sets and templates. jamkey never deletes a jam, and can't bring one back. Nothing in an installation or a repair needs to delete, move or rewrite any of it.
+- **The person's music.** `~/Music/jamkey` holds their jams, beats and projects (or other folders, see `settings.json`), and `~/Music/Ableton` their sets and templates. jamkey never deletes a jam by itself. Only the person does, on the Jams page, where a jam or one of its beats goes to the Mac's Trash. jamkey can't bring one back: from the Trash, a jam's folder can be dragged into the jams folder again. Nothing in an installation or a repair needs to delete, move or rewrite any of it.
 - **A recording that's going on.** While `~/Library/Application Support/jamkey/recording.json` exists, a jam is probably being recorded. Installing, updating, quitting Live or restarting jamkey should wait until it's over.
 - **Two installations at once.** One at a time.
 - **An open set.** Quitting Live can lose unsaved work, so that's for the person to do.

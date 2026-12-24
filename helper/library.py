@@ -1,21 +1,37 @@
-"""The jams on disk, for the Jams page: what was played and sung, what to hear, and the user's stars and notes."""
+"""The jams on disk, for the Jams page: what was played and sung, what to hear, the user's stars and notes, and deleting."""
+import errno
 import json
+import os
 import struct
+import subprocess
+import sys
+import tempfile
 import threading
 from pathlib import Path
 
 import numpy as np
 
+import beatfiles
 import jam as recorder
 import jamlog
 import lyrics
 import project
+import record
 import settings
 import sound
 from lang import say
 
 lock = threading.RLock()
 known = {}  # what listing a jam gave, until its files change
+# Prints where it is in the Trash. A disk without one is an error: nothing is ever deleted for good.
+TRASH = """
+ObjC.import("Foundation");
+function run(argv) {
+  const where = $(), error = $();
+  if (!$.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError($.NSURL.fileURLWithPath(argv[0]), where, error)) throw new Error(error.localizedDescription.js);
+  return where.path.js;
+}
+"""
 
 
 class Missing(Exception):
@@ -40,12 +56,18 @@ def notes(folder):
 def note(folder, video=None, **changes):
     """Remember something about a jam, or about one of its beats."""
     with lock:
+        if video and not parts(folder, video):
+            return  # deleted meanwhile
         saved = notes(folder)
         about = saved.setdefault("beats", {}).setdefault(video, {}) if video else saved
         about.update(changes)
-        tmp = folder / "notes.tmp"
-        tmp.write_text(json.dumps(saved, ensure_ascii=False, indent=1))
-        tmp.replace(folder / "notes.json")
+        write_notes(folder, saved)
+
+
+def write_notes(folder, saved):
+    tmp = folder / "notes.tmp"
+    tmp.write_text(json.dumps(saved, ensure_ascii=False, indent=1))
+    tmp.replace(folder / "notes.json")
 
 
 def parts(folder, video):
@@ -204,3 +226,105 @@ def to_ableton(folder, video, start=None, end=None, again=False, language="en", 
         raise project.Problem(say("Open it after the jam: the project is in {folder}", folder=settings.nice(path.parent)))
     project.open_set(path)
     return settings.nice(path.parent)
+
+
+def delete(name, video=None):
+    """Move a jam to the Trash. Or one of its beats: its sound is erased everywhere it played, and a copy goes to the Trash."""
+    with jamlog.changing:
+        folder = find(name)
+        recorder.status()  # it may have just ended
+        if recorder.folder and recorder.folder.exists() and folder.samefile(recorder.folder):
+            raise project.Problem(say("This jam is being recorded. Stop it first."))
+        beats = [b for b in jamlog.beats(folder) if b["title"]]
+        if video and all(b["id"] != video for b in beats):
+            raise Missing(say("This beat isn't in that jam"))
+        if video and any(b["id"] != video for b in beats):
+            erase(folder, next(b for b in beats if b["id"] == video))
+        else:
+            trash(folder)
+        with lock:
+            known.pop(folder, None)
+
+
+def trash(path):
+    cmd = [os.environ["JAMKEY_TRASH"]] if "JAMKEY_TRASH" in os.environ else ["/usr/bin/osascript", "-l", "JavaScript", "-e", TRASH]  # tests have their own
+    try:
+        done = subprocess.run([*cmd, str(path)], stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+        why = done.stderr.decode(errors="replace").strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        why = repr(e)
+    if path.exists():
+        print("trash:", why, file=sys.stderr, flush=True)
+        raise project.Problem(say("Nothing was deleted: it couldn't go to the Trash. Some disks don't have one."))
+
+
+def erase(folder, beat):
+    """The log comes last: until it says so, the beat is still there, and deleting it again finishes what was interrupted."""
+    video = beat["id"]
+    recordings = {kind: sound.Sound(folder, kind) for kind in ("voice", "heard")}
+    rate = recordings["voice"].rate
+    pieces = [(round(a * rate), round(b * rate)) for a, b in parts(folder, video)]
+    for b in jamlog.beats(folder):
+        for s in b["spans"] if b["id"] != video else []:  # not a sample of the others
+            x, y = round(s["start"] * rate), round(s["end"] * rate)
+            pieces = [(i, j) for a, b_ in pieces for i, j in ((a, min(b_, x)), (max(a, y), b_)) if i < j]
+    files = beat_files(folder, video)
+    room = sound.room(sound.loudness(folder)[1])  # before there are zeros in it
+    try:
+        with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
+            jam = beatfiles.clean(folder.name).encode()[:70].decode(errors="ignore")
+            copy = Path(tmp) / f"{beatfiles.clean(beat['title']) or video} ({jam})"
+            copy.mkdir()
+            keep(folder, beat, recordings, pieces, files, copy)
+            trash(copy)
+    except OSError as e:
+        print("delete:", repr(e), file=sys.stderr, flush=True)
+        if e.errno == errno.ENOSPC:
+            raise project.Problem(say("Nothing was deleted: the disk is too full for the copy that goes to the Trash."))
+        raise project.Problem(say("Nothing was deleted: the copy for the Trash couldn't be made. Details are in helper.log."))
+    try:
+        with lock:
+            saved = notes(folder)
+            if saved.get("beats", {}).pop(video, None) is not None:
+                write_notes(folder, saved)
+        if written := lyrics.read(folder):
+            lyrics.save(folder, written["language"], written["lines"], without=video)
+        for path in files:
+            path.unlink(missing_ok=True)
+        jamlog.write_summary(folder, without=video)
+        for recording in recordings.values():
+            recording.erase(pieces)
+        jamlog.add(folder, "deleted", id=video, room=room)
+    except OSError as e:
+        print("delete:", repr(e), file=sys.stderr, flush=True)
+        raise project.Problem(say("Only a part of it was deleted. Try again to finish."))
+    sound.loudness(folder)
+
+
+def beat_files(folder, video):
+    """The files of this beat in the jam's own folder."""
+    said = {folder / e["file"] for e in jamlog.read(folder) if e["event"] == "audio" and e["id"] == video}
+    mine = {p for p in (folder / "Prods").glob("*") if f"[{video}]" in p.name}
+    return [p for p in sorted(said | mine) if p.is_file() and p.resolve().is_relative_to(folder.resolve())]
+
+
+def keep(folder, beat, recordings, pieces, files, to):
+    """All that's about to be deleted: the sound, as it was recorded, each time the beat played after the other, the beat, and what was written."""
+    for kind, recording in recordings.items():
+        n, out = 0, None
+        for a, b in pieces if recording.parts else []:
+            for i in range(a, b, recording.rate * 10):
+                if not out or out.bytes > record.MAX_BYTES:
+                    n += 1
+                    out and out.close()
+                    out = record.Wav(to / (f"{kind}.wav" if n == 1 else f"{kind} {n}.wav"), recording.channels, recording.rate)
+                out.write(recording.raw(i, min(b, i + recording.rate * 10)))
+        out and out.close()
+    for path in files:
+        (to / path.name).write_bytes(path.read_bytes())
+    mine = notes(folder).get("beats", {}).get(beat["id"], {}).get("note")
+    saved = lyrics.read(folder)
+    lines = lyrics.with_singers(saved["lines"], jamlog.singers(folder)) if saved else []
+    where = parts(folder, beat["id"])
+    lines = [{**x, "at": at} for x in lines if (at := along(where, x["at"])) is not None]
+    (to / "Beat.txt").write_text("\n".join([beat["title"], f"https://youtu.be/{beat['id']}", *([mine] if mine else []), "", *lyrics.readable(lines)]))

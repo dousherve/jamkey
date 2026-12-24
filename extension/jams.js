@@ -13,9 +13,19 @@ async function post(path, body = {}) {
   }
 }
 
-let jams = null, onlyStarred = false, writes = false, lack; // writes: the helper can write lyrics, and it's on. lack: what it would need
+let jams = null, onlyStarred = false, writes = false, lack, canDelete = false; // writes: the helper can write lyrics, and it's on. lack: what it would need. canDelete: not an older one
 const FEW = 4; // lines of lyrics under a beat, before you ask for all of them
-const unfolded = new Set(), shapes = new Map(), drawn = new Map(); // what drawing a jam again has to keep
+const unfolded = new Set(), opened = new Set(), shapes = new Map(), drawn = new Map(); // what drawing a jam again has to keep
+
+// The jams you folded, remembered in Chrome. While you search or look at the starred ones, all are open.
+let shut = new Set(), filtering = false;
+const remembered = chrome.storage.local.get({ foldedJams: [] }).then((s) => { shut = new Set(s.foldedJams); });
+const remember = () => chrome.storage.local.set({ foldedJams: [...shut] });
+chrome.storage.onChanged.addListener(({ foldedJams }) => { // this page may be open twice
+  if (!foldedJams) return;
+  shut = new Set(foldedJams.newValue ?? []);
+  for (const { fold } of drawn.values()) fold();
+});
 
 // One beat plays at a time.
 const audio = new Audio();
@@ -55,7 +65,7 @@ const save = () => (saving ??= (async () => {
     if (!answer.id) u.wrong = () => answer.problem ?? t("That didn't work. Details are in helper.log.");
     else {
       if (unsaved.get(key) === u) unsaved.delete(key);
-      jams = withUnsaved(jams.map((j) => (j.id === answer.id ? answer : j)));
+      jams = withUnsaved(jams.map((j) => (j.id === answer.id ? { ...answer, beats: answer.beats.filter((b) => j.beats.some((x) => x.id === b.id)) } : j))); // it may be from before a beat was deleted
     }
   }
   saving = null;
@@ -75,6 +85,7 @@ addEventListener("beforeunload", (e) => unsaved.size && e.preventDefault()); // 
 const typing = () => !!document.activeElement?.matches(".name, .note, .project");
 
 async function load() {
+  await remembered;
   if (unsaved.size) await save(); // before anything is drawn again
   const known = edits, answer = await post("/jams");
   if (!answer?.jams) {
@@ -84,7 +95,13 @@ async function load() {
     return;
   }
   if (jams && (edits !== known || typing())) return; // since we asked. Next time, then
+  const gone = [...shut].filter((id) => answer.jams.every((j) => j.id !== id));
+  if (gone.length && answer.jams.length) { // none at all: their disk may only be unplugged
+    for (const id of gone) shut.delete(id);
+    remember();
+  }
   const before = writes;
+  canDelete = !!answer.canDelete;
   writes = !!answer.canWrite && !!answer.lyrics;
   $(".language").hidden = !answer.canWrite; // an older jamkey still running in Live, or an older macOS
   $(".language select").value = answer.lyrics ?? "";
@@ -101,6 +118,56 @@ async function load() {
 $(".language select").addEventListener("change", async (e) => {
   await post("/settings", { lyrics: e.target.value || null });
   load();
+});
+
+// Deleting a jam, or a beat of a jam, once you've said yes.
+const question = $("#delete"), sure = $(".danger", question);
+let asked = null; // { jam, id, whole }: id is a beat's, whole when the jam goes with it
+const sayDelete = say(sure, () => (sure.disabled ? t("Deleting…") : t("Delete")));
+function wrongDelete(words) {
+  $(".problem", question).hidden = !words;
+  say($(".problem", question), words ?? (() => ""));
+}
+function askDelete(jam, beat) {
+  const all = jams.find((j) => j.id === jam.id) ?? jam; // a search may only show some of its beats
+  const last = beat && all.beats.length < 2;
+  asked = { jam: jam.id, id: beat?.id, whole: !beat || last };
+  say($("h2", question), () => t("Delete “{name}”?", { name: beat?.title ?? (jam.name || day(new Date(jam.start))) }));
+  say($(".what", question), () => (last ? t("It's the last beat of this jam, so the whole jam goes to the Trash, with its lyrics and notes.") : !beat ? t("The whole jam goes to the Trash, with its lyrics and notes.")
+    : t("Everything recorded over this beat ({time} in all) is erased from the jam, with its lyrics, star and note. A copy goes to the Trash first.", { time: clock(beat.length) })));
+  wrongDelete();
+  question.showModal();
+}
+$(".cancel", question).addEventListener("click", () => question.close());
+question.addEventListener("cancel", (e) => sure.disabled && e.preventDefault()); // Escape
+sure.addEventListener("click", async () => {
+  if (!canDelete) return wrongDelete(() => t("Restart Ableton Live to finish updating jamkey."));
+  const { jam, id, whole } = asked, goes = (x) => x?.jam === jam && (whole || x.id === id);
+  const busy = (on) => { sure.disabled = $(".cancel", question).disabled = on; sayDelete(); };
+  wrongDelete();
+  busy(true);
+  if (goes(playing)) audio.pause();
+  await saving; // a note may be on its way
+  const answer = await post("/delete", { jam, id: id ?? null });
+  busy(false);
+  if (!answer?.deleted) {
+    wrongDelete(() => answer?.problem ?? (answer ? t("That didn't work. Details are in helper.log.") : t("Open Ableton first, then try again.")));
+    if (!question.open) question.showModal(); // Chrome lets a second Escape close it
+    return;
+  }
+  edits++; // a list asked for before this still has it
+  if (goes(playing)) {
+    playing = null;
+    URL.revokeObjectURL(audio.src);
+    audio.removeAttribute("src");
+    audio.load();
+  }
+  for (const [key, u] of unsaved) if (goes(u)) unsaved.delete(key);
+  for (const kept of [cards, shapes, unfolded]) for (const key of [...kept.keys()]) if (key === `${jam} ${id}` || (whole && key.startsWith(`${jam} `))) kept.delete(key);
+  if (whole) opened.delete(jam);
+  jams = whole ? jams.filter((j) => j.id !== jam) : jams.map((j) => (j.id === jam ? { ...j, beats: j.beats.filter((b) => b.id !== id) } : j));
+  question.close();
+  draw();
 });
 
 // Searching. Accents, capitals and punctuation don't count, and a word can be cut short. Notes keep their sign: F# isn't F, B♭ is Bb.
@@ -159,6 +226,7 @@ function closest(beats, words) {
 
 function draw() {
   const words = searched();
+  filtering = onlyStarred || words.length > 0;
   const among = jams.map((j) => ({ ...j, beats: j.beats.filter((b) => !onlyStarred || b.starred) }));
   const pick = (choose) => among.map((j) => ({ ...j, beats: choose(j) })).filter((j) => j.beats.length);
   let wanted = onlyStarred ? pick((j) => j.beats) : among, near = false;
@@ -179,7 +247,8 @@ function draw() {
   drawn.clear();
   $("main").replaceChildren(...wanted.map((j) => {
     const now = JSON.stringify([j, words, writes, j.beats.map((b) => b.hits && [...b.hits])]);
-    const same = before.get(j.id)?.now === now ? before.get(j.id) : { now, el: drawJam(j, words) };
+    const same = before.get(j.id)?.now === now ? before.get(j.id) : { now, ...drawJam(j, words) };
+    same.fold();
     drawn.set(j.id, same);
     return same.el;
   }));
@@ -205,19 +274,42 @@ function drawJam(jam, words) {
   name.addEventListener("change", () => { jam.name = name.value.trim(); keep(jam, { name: jam.name }); });
   name.addEventListener("keydown", (e) => e.key === "Enter" && name.blur());
   const singers = [...new Set(jam.beats.flatMap((b) => b.singers))].map(plain);
-  say($(".soft", el), () => [(jam.name ? `${day(date)}, ` : "") + hour(date), t("{time} long", { time: clock(jam.length) }), listed(singers)].filter(Boolean).join(" · "));
+  const sayAbout = say($(".soft", el), () => [(jam.name ? `${day(date)}, ` : "") + hour(date), t("{time} long", { time: clock(jam.length) }), listed(singers), el.classList.contains("shut") && count(jam.beats.length, "{n} beat", "{n} beats")].filter(Boolean).join(" · "));
   $(".show", el).addEventListener("click", () => post("/show", { jam: jam.id }));
+  // Folded, it's only hidden: what's playing or being made goes on. Waveforms load when they can be seen.
+  const arrow = $(".arrow", el), sayArrow = say(arrow, () => (shut.has(jam.id) ? t("Unfold (Option-click: all jams)") : t("Fold (Option-click: all jams)")), "title");
+  const fold = () => {
+    const on = shut.has(jam.id) && !filtering;
+    el.classList.toggle("shut", on);
+    arrow.hidden = filtering;
+    arrow.ariaExpanded = String(!on);
+    sayArrow();
+    sayAbout();
+  };
+  arrow.addEventListener("click", (e) => {
+    const change = shut.has(jam.id) ? "delete" : "add", at = arrow.getBoundingClientRect().top;
+    for (const { id } of e.altKey ? jams : [jam]) shut[change](id);
+    remember();
+    for (const each of drawn.values()) each.fold();
+    scrollBy(0, arrow.getBoundingClientRect().top - at); // the arrow stays under the mouse
+  });
+  $(".bin", el).addEventListener("click", () => askDelete(jam));
   // Starred first, then the ones you sang on most. The others are folded away.
   const good = (b) => b.starred || b.sung >= 3 || words.length;
   const sorted = [...jam.beats].sort((a, b) => b.starred - a.starred || b.sung - a.sung);
   $(".beats", el).replaceChildren(...sorted.filter(good).map((b) => drawBeat(jam, b, words)));
-  const rest = jam.beats.filter((b) => !good(b)), fold = $("details", el);
-  fold.hidden = !rest.length;
+  const rest = jam.beats.filter((b) => !good(b)), others = $("details", el);
+  others.hidden = !rest.length;
   say($("summary", el), () => count(rest.length, "{n} beat without singing", "{n} beats without singing"));
-  fold.addEventListener("toggle", () => fold.open && fold.children.length === 1 && fold.append(...rest.map((b) => drawBeat(jam, b, words))));
+  const unfold = () => others.children.length === 1 && others.append(...rest.map((b) => drawBeat(jam, b, words)));
+  others.addEventListener("toggle", () => { opened[others.open ? "add" : "delete"](jam.id); if (others.open) unfold(); });
+  if (opened.has(jam.id) && rest.length) { // as it was before it was drawn again
+    unfold();
+    others.open = true;
+  }
   const problem = $(".problem", el);
   showUnsaved(jam, undefined, (words) => { problem.hidden = !words; say(problem, words ?? (() => "")); });
-  return el;
+  return { el, fold };
 }
 
 function drawBeat(jam, beat, words) {
@@ -237,6 +329,7 @@ function drawBeat(jam, beat, words) {
     star.ariaPressed = String(beat.starred);
     keep(jam, { star: beat.starred }, beat.id);
   });
+  $(".bin", el).addEventListener("click", () => askDelete(jam, beat));
   const note = $(".note", el);
   note.value = beat.note;
   note.classList.toggle("hit", words.some((w) => has(beat.note, w)));
@@ -276,7 +369,7 @@ function drawBeat(jam, beat, words) {
     shape ??= await post("/wave", { jam: jam.id, id: beat.id });
     if (shape?.heard) shapes.set(key, shape);
     paint();
-  }).observe(el);
+  }).observe(wave);
 
   // Listening.
   const play = $(".play", el);
@@ -492,7 +585,7 @@ addEventListener("keydown", (e) => {
 let typed = 0, waiting = null;
 addEventListener("input", () => { typed = Date.now(); }, true);
 const busy = () => unsaved.size > 0 || Date.now() - typed < 5000 || (typing() && document.hasFocus()) || (playing && (playing.loading || !audio.paused)) ||
-  $(".project:not([hidden]), .chosen:not([hidden]), .foot button:disabled, .wave:active, dialog[open]") !== null;
+  $(".project:not([hidden]), .chosen:not([hidden]), .foot button:disabled, .danger:disabled, .wave:active, dialog[open]") !== null;
 chrome.runtime.onMessage.addListener(({ order }, sender, respond) => {
   if (order !== "leave") return;
   if (!document.hasFocus() && document.activeElement?.matches(".name, .note")) document.activeElement.blur(); // saves what you typed before going elsewhere

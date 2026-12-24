@@ -1,4 +1,4 @@
-"""Starts, follows and stops the recording of a jam. Jams are never deleted: that's up to the user."""
+"""Starts, follows and stops the recording of a jam. Never deletes one: only the user does (library.py)."""
 import json
 import os
 import shutil

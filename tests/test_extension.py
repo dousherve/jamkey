@@ -22,7 +22,7 @@ class El {
   attachShadow() { return Object.assign(new El(), { host: this }); }
   getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
   matches(s) { return this.is === s || s.split(", ").includes(this.tagName); }
-  closest() { return null; } before() {} remove() {} focus() {} select() {} blur() {} showModal() { this.open = true; } close() { this.open = false; } getContext() { return {}; } play() { this.paused = false; return Promise.resolve(); } pause() { this.paused = true; }
+  closest() { return null; } before() {} remove() {} focus() {} select() {} blur() {} showModal() { this.open = true; } close() { this.open = false; } load() {} removeAttribute(k) { delete this[k]; } getContext() { return {}; } play() { this.paused = false; return Promise.resolve(); } pause() { this.paused = true; }
 }
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(setImmediate); };
 // One world: a page or the service worker. answer(path, body) is the helper; it throws when it's closed.
@@ -44,7 +44,7 @@ function world(answer) {
     wait: async (ms) => { const end = now + ms; for (await settle(); ;) { const next = timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at || a.id - b.id)[0]; if (!next) break; now = Math.max(now, next.at); if (next.every) next.at = now + next.every; else drop(next.id); next.f(); await settle(); } now = end; } };
   const reply = async (r) => { if (r instanceof Blob) return { headers: new Map([["Content-Type", "audio/wav"]]), blob: async () => r }; return { status: 200, ok: true, headers: new Map([["Content-Type", "application/json"]]), json: async () => r }; };
   const context = vm.createContext({ console, document, URL, URLSearchParams, Intl, Blob, File: class {}, TextEncoder, crypto, AbortSignal: { timeout() {} }, Date: Clock, Node: { TEXT_NODE: 3 }, NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 }, Option: function (text, value) { return Object.assign(new El("option"), { text, value }); }, Audio: El, ResizeObserver: Watcher, IntersectionObserver: Watcher,
-    setTimeout: (f, ms) => later(f, ms), setInterval: (f, ms) => later(f, ms, ms), clearTimeout: drop, clearInterval: drop, requestAnimationFrame: (f) => later(f, 16), matchMedia: () => new El(), getComputedStyle: () => ({}), innerHeight: 900, devicePixelRatio: 1, screen: {}, localStorage: {},
+    setTimeout: (f, ms) => later(f, ms), setInterval: (f, ms) => later(f, ms, ms), clearTimeout: drop, clearInterval: drop, requestAnimationFrame: (f) => later(f, 16), matchMedia: () => new El(), getComputedStyle: () => ({}), innerHeight: 900, scrollBy() {}, devicePixelRatio: 1, screen: {}, localStorage: {},
     location: { pathname: "/", search: "", hash: "#secret", origin: "https://www.youtube.com", href: "https://www.youtube.com/" }, navigator: { language: "en" }, CustomEvent: class {},
     addEventListener: (t, f) => events.addEventListener(t, f), postMessage: (data) => { heard.push(data); events.fire("message", { source: vm.runInContext("globalThis", context), data }); }, importScripts: (f) => vm.runInContext(fs.readFileSync("extension/" + f, "utf8"), context),
     fetch: (url, o) => url === "manifest.json" ? w.manifest() : !o ? w.file(url) : request(new URL(url, "http://mac").pathname, JSON.parse(o.body)).then(reply),
@@ -87,11 +87,13 @@ def node(code, rig=True):
 JAMS = r"""
   // The helper's jams on disk. The page must show, and the disk must get, the newest of what was typed.
   const beat = (id, more) => ({ id, title: `${id[0]} type beat`, author: "Me", key: null, bpm: 142.5, singers: [], sung: 5, stars: [], length: 60, lyrics: [], starred: false, note: "", suggested: "x", project: false, ...more });
-  let up = true, full = false, slow = null, answer = {}; const jam = { id: "jam1", start: 0, length: 60, name: "", lyricsState: null, beats: [beat(A), beat(B)] }, copy = (x) => JSON.parse(JSON.stringify(x));
+  let up = true, full = false, slow = null, gone = false, answer = {}; const jam = { id: "jam1", start: 0, length: 60, name: "", lyricsState: null, beats: [beat(A), beat(B)] }, copy = (x) => JSON.parse(JSON.stringify(x));
   const w = world(async (path, body) => {
-    const then = copy(jam); if (slow) await slow(path, body); if (!up) throw Error("closed");
+    const then = gone ? [] : [copy(jam)]; if (slow) await slow(path, body); if (!up) throw Error("closed");
     if (path === "/note") { if (full) return { error: "[Errno 28] No space left on device" }; const b = jam.beats.find((b) => b.id === body.id); if (b) { b.note = body.note ?? b.note; b.starred = body.star ?? b.starred; } else jam.name = body.name; return copy(jam); }
-    return path === "/jams" ? { jams: [then], lyrics: "fr", canWrite: true, ...answer } : {};
+    if (path === "/delete") { if (answer.problem) return { problem: answer.problem }; gone = !body.id || jam.beats.length < 2; jam.beats = jam.beats.filter((b) => b.id !== body.id); return { deleted: true }; }
+    if (path === "/audio") return new Blob(["sound"], { type: "audio/wav" });
+    return path === "/jams" ? { jams: then, lyrics: "fr", canWrite: true, canDelete: true, ...answer } : {};
   });
   const card = () => w.document.querySelector("main").children[0], beats = () => card().querySelector(".beats").children, on = (id) => beats().find((x) => x.querySelector(".title").title[0] === id[0]), note = (id) => on(id).querySelector(".note"), wrong = (el) => { const p = el.querySelector(".problem"); return p.hidden ? "" : p.children.join("") || p.textContent; };
   const type = async (el, text) => { el.value = text; el.fire("change"); await settle(); }, saves = () => w.of("/note").map(({ note, name, star }) => note ?? name ?? star);
@@ -142,6 +144,63 @@ def test_notes_and_a_full_disk():
       slow = (path) => { if (path === "/note") throw Error("closed just then"); }; await type(note(A), "kept"); assert.match(wrong(on(A)), /^Not saved yet/); slow = null; await w.wait(3100); assert.equal(jam.beats[0].note, "kept"); assert.equal(wrong(on(A)), "");""")
     node(JAMS + r"""
       full = true; await type(note(A), "kept"); await type(note(B), "too"); assert.match(wrong(on(A)), /helper\.log/); assert.match(wrong(on(B)), /helper\.log/); w.eval("draw()"); assert.equal(note(A).value, "kept"); full = false; await w.wait(3100); assert.deepEqual(jam.beats.map((b) => b.note), ["kept", "too"]); assert.equal(wrong(on(A)), "");""")
+
+def test_folding():
+    node(JAMS + r"""
+      const others = ["jam2", "jam3"].map((id) => ({ ...copy(jam), id, beats: [beat(A)] })); answer = { get jams() { return [copy(jam), ...others]; } }; await w.wait(3100);
+      const all = () => w.document.querySelector("main").children, arrow = (i) => all()[i].querySelector(".arrow"), shut = () => all().map((el) => Number(el.classList.contains("shut"))).join(""), click = async (i, more) => { arrow(i).fire("click", more); await settle(); }, about = (i) => all()[i].querySelector(".soft").textContent;
+      assert.deepEqual([shut(), arrow(0).ariaExpanded, arrow(0).title], ["000", "true", "Fold (Option-click: all jams)"]); assert(!about(0).includes("beats"));
+      on(A).querySelector(".play").fire("click"); await settle(); await click(0); assert(w.eval("!audio.paused")); // it goes on
+      assert.deepEqual([shut(), arrow(0).ariaExpanded, arrow(0).title, w.stored.foldedJams], ["100", "false", "Unfold (Option-click: all jams)", ["jam1"]]); assert.match(about(0), /1:00 long · 2 beats$/); await click(1); assert.match(about(1), / · 1 beat$/); await click(1);
+      jam.beats[0].sung = 9; const before = card(); await w.wait(3100); assert.notEqual(card(), before); assert.equal(shut(), "100"); // drawn again
+      // Searching and Starred open them all, and nothing is forgotten.
+      const search = async (words) => { w.document.querySelector(".search").value = words; w.document.querySelector(".search").fire("input"); await w.wait(200); };
+      await search("a type"); assert.deepEqual([shut(), arrow(0).hidden, about(0).includes("beats")], ["000", true, false]); await search(""); assert.deepEqual([shut(), arrow(0).hidden], ["100", false]);
+      for (const j of [jam, ...others]) for (const b of j.beats) b.starred = true; await w.wait(3100); const el = card(); w.document.querySelector("#starred").fire("click"); await settle(); assert.equal(shut(), "000"); assert.equal(card(), el); w.document.querySelector("#all").fire("click"); await settle(); assert.equal(shut(), "100");
+      // Option-click: all of them, as the one you clicked.
+      await click(1, { altKey: true }); assert.equal(shut(), "111"); await click(2); assert.equal(shut(), "110"); await click(2, { altKey: true }); assert.equal(shut(), "111"); await click(0, { altKey: true }); assert.equal(shut(), "000");
+      // The same page in another tab. And a jam that's gone is forgotten, but not when none can be read.
+      await w.context.chrome.storage.local.set({ foldedJams: ["jam2", "jam3"] }); assert.equal(shut(), "011"); const list = others.splice(1); await w.wait(3100); assert.deepEqual(w.stored.foldedJams, ["jam2"]);
+      answer = { jams: [] }; await w.wait(3100); assert.equal(all().length, 0); assert.deepEqual(w.stored.foldedJams, ["jam2"]); answer = { jams: [copy(jam), ...others, ...list] }; await w.wait(3100); assert.equal(shut(), "010");
+      // The page opened again, once Chrome has said what was folded.
+      const again = world(async (path) => (path === "/jams" ? { jams: answer.jams } : {})); again.stored.foldedJams = ["jam1"]; await again.run("extension/lang.js", "extension/shared.js", "extension/jams.js"); await again.wait(100); assert.deepEqual(again.document.querySelector("main").children.map((x) => x.classList.contains("shut")), [true, false, false]);""")
+
+DELETING = JAMS + r"""
+  const box = w.document.querySelector("#delete"), press = async (s) => { box.querySelector(s).fire("click"); await settle(); }, bin = async (el) => { el.querySelector(".bin").fire("click"); await settle(); }, says = (s) => box.querySelector(s).textContent, all = () => w.document.querySelector("main").children;
+"""
+
+def test_deleting():
+    node(DELETING + r"""
+      // Nothing without a yes, and it says what goes.
+      await bin(on(A)); assert(box.open); assert.equal(says("h2"), "Delete “a type beat”?"); assert.match(says(".what"), /over this beat \(1:00 in all\).*copy goes to the Trash first/); await press(".cancel"); assert(!box.open); assert.equal(w.of("/delete").length, 0);
+      await bin(card()); assert.match(says(".what"), /^The whole jam goes to the Trash/); await press(".cancel");
+      // A beat that plays, with a note that isn't saved: both go, and nothing brings them back.
+      on(A).querySelector(".play").fire("click"); await settle(); assert(w.eval("!audio.paused && !!audio.src")); up = false; await type(note(A), "lost with it"); await type(note(B), "stays"); up = true;
+      await bin(on(A)); await press(".danger"); assert.deepEqual(w.of("/delete").map(({ jam, id }) => [jam, id]), [["jam1", A]]); assert(!box.open); assert.deepEqual([beats().length, on(A)], [1, undefined]); assert(w.eval("audio.paused && !audio.src && !playing"));
+      await w.wait(7000); assert.deepEqual(saves().slice(-1), ["stays"]); assert.equal(jam.beats[0].note, "stays"); assert(!saves().slice(2).includes("lost with it"));
+      // The last one: the whole jam.
+      await bin(on(B)); assert.match(says(".what"), /^It's the last beat of this jam, so the whole jam goes/); await press(".danger"); assert.equal(all().length, 0); await w.wait(4000); assert.equal(all().length, 0); assert.match(w.document.querySelector("#message p").textContent, /^No jams yet/);""")
+    node(DELETING + r"""
+      // A search shows one of its two beats: it isn't the last one. And the whole jam goes in one click too.
+      w.document.querySelector(".search").value = "a type"; w.eval("draw()"); assert.equal(beats().length, 1); await bin(on(A)); assert.match(says(".what"), /^Everything recorded over this beat/); await press(".cancel");
+      await bin(card()); await press(".danger"); assert.equal(w.of("/delete")[0].id, null); assert.equal(all().length, 0);""")
+
+def test_deleting_and_older_answers():
+    node(DELETING + r"""
+      // The list was asked for before, and answers after. So does a note.
+      let go; slow = (path) => path === "/jams" && new Promise((done) => { go = done; }); jam.beats[1].sung = 7; await w.wait(3100); slow = null; await bin(on(A)); await press(".danger"); assert.equal(beats().length, 1); go(); await settle(); assert.equal(beats().length, 1); await w.wait(3100); assert.equal(beats().length, 1);""")
+    node(DELETING + r"""
+      // A star that's on its way is let through first, and what the helper says of it doesn't bring the beat back.
+      let go; slow = (path) => path === "/note" && new Promise((done) => { go = done; }); on(A).querySelector(".star").fire("click"); await settle(); await bin(on(A)); await press(".danger"); assert.equal(w.of("/delete").length, 0); assert.equal(says(".danger"), "Deleting…"); assert(box.querySelector(".cancel").disabled);
+      slow = null; go(); await settle(); assert.equal(w.of("/delete").length, 1); assert.equal(says(".danger"), "Delete"); assert.deepEqual([beats().length, box.open], [1, false]);""")
+
+def test_deleting_that_fails():
+    node(DELETING + r"""
+      const wrongs = async (words) => { await press(".danger"); assert.match(says(".problem"), words); assert(!box.querySelector(".problem").hidden && box.open && !box.querySelector(".danger").disabled); assert.equal(beats().length, 2); };
+      await bin(on(A)); answer = { problem: "This jam is being recorded. Stop it first." }; await wrongs(/^This jam is being recorded/); up = false; await wrongs(/^Open Ableton first/); up = true; answer = {};
+      await press(".cancel"); await bin(on(B)); assert(box.querySelector(".problem").hidden); await press(".cancel");
+      // An older helper is still running in Live: nothing is asked of it.
+      w.forget(); answer = { canDelete: undefined }; await w.wait(3100); await bin(on(A)); await wrongs(/^Restart Ableton Live/); assert.equal(w.of("/delete").length, 0);""")
 
 def test_searching_notes():
     node(JAMS + r"""

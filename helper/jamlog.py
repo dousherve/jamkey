@@ -2,9 +2,10 @@
 
 log.jsonl holds one event per line, each with the clock time it happened ("wall"):
   start, files, clock (wall time of a sample), beat (key, BPM), pos (position in the beat), armed (tracks), stop,
-  audio (a beat was saved: its file), star (that was good)
+  audio (a beat was saved: its file), star (that was good), deleted (a beat: everything about it is gone, see library.py)
 """
 import json
+import threading
 import time
 from bisect import bisect_right
 from pathlib import Path
@@ -12,6 +13,7 @@ from statistics import median
 
 import keyparse
 
+changing = threading.RLock()  # held while a jam that's over is changed: by one at a time
 GAP = 90  # a beat without news for this long (seconds) is over: its tab was closed
 
 
@@ -29,9 +31,9 @@ def key(v):
 
 # What each event can't do without, and what it may have.
 NEEDS = {"start": {"rate": lambda v: number(v, 1)}, "files": {"frame": number, "voice": text}, "clock": {"frame": number}, "beat": {"id": text}, "stop": {"frame": number, "reason": text},
-         "pos": {"id": text, "t": number, "rate": lambda v: number(v, 0), "playing": lambda v: isinstance(v, bool)}, "audio": {"id": text, "file": text}, "error": {"message": text},
+         "pos": {"id": text, "t": number, "rate": lambda v: number(v, 0), "playing": lambda v: isinstance(v, bool)}, "audio": {"id": text, "file": text}, "error": {"message": text}, "deleted": {"id": text},
          "armed": {"tracks": lambda v: isinstance(v, list) and all(map(text, v))}}
-MAY = {"files": {"heard": text}, "beat": {"title": text, "author": text, "key": key, "bpm": number}, "armed": {"since": number}}
+MAY = {"files": {"heard": text}, "beat": {"title": text, "author": text, "key": key, "bpm": number}, "armed": {"since": number}, "deleted": {"room": number}}
 EDGE = 0.2  # seconds kept around a turn at the mic: nobody turns it on and off right on time
 
 
@@ -96,16 +98,17 @@ def timeline(events):
     return seconds
 
 
-def beats(folder):
+def beats(folder, deleted=False):
     """The beats of a jam in order: [{id, title, key, bpm, armed, spans: [{start, end, position, rate}]}]
 
-    start and end are seconds into the recording, position is where the beat was at start.
+    start and end are seconds into the recording, position is where the beat was at start. deleted: those that the
+    user deleted, instead of the others.
     """
     events = sorted(read(folder), key=lambda e: e["wall"])
     if not any(e["event"] == "start" for e in events) or not any(e["event"] == "clock" for e in events):
         return []
     seconds = timeline(events)
-    end = max(e["wall"] for e in events if e["event"] != "audio")  # beats may be saved after the end
+    end = max(e["wall"] for e in events if e["event"] not in ("audio", "deleted"))  # that may be long after the end
     known, spans = {}, []
     span = None
 
@@ -157,7 +160,8 @@ def beats(folder):
         for b in result:
             if at < b["spans"][-1]["end"] and until > b["spans"][0]["start"]:
                 b["armed"] += [t for t in tracks if t not in b["armed"]]
-    return result
+    gone = {e["id"] for e in events if e["event"] == "deleted"}
+    return [b for b in result if (b["id"] in gone) == deleted]
 
 
 def armed(folder):
@@ -197,8 +201,8 @@ def clock(s):
     return f"{s // 3600}:{s // 60 % 60:02}:{s % 60:02}" if s >= 3600 else f"{s // 60}:{s % 60:02}"
 
 
-def write_summary(folder):
-    """prods.txt, for people."""
+def write_summary(folder, without=None):
+    """prods.txt, for people. without: a beat that's being deleted."""
     events = read(folder)
     start, stop = (next((e for e in events if e["event"] == n), None) for n in ("start", "stop"))
     if not start:
@@ -206,6 +210,8 @@ def write_summary(folder):
     length = f", {clock(stop['frame'] / start['rate'])} long" if stop else ""
     lines = [f"Jam of {time.strftime('%Y-%m-%d, %H:%M', time.localtime(start['wall']))}{length}", ""]
     for b in beats(folder):
+        if b["id"] == without:
+            continue
         details = [keyparse.name(b["key"]) if b["key"] else "Chromatic", f"{b['bpm']} BPM" if b["bpm"] else "", " + ".join(b["armed"])]
         lines += [f"{clock(b['spans'][0]['start'])} to {clock(b['spans'][-1]['end'])}  {b['title'] or b['id']}",
                   "    " + ", ".join(d for d in details if d), f"    https://youtu.be/{b['id']}", ""]

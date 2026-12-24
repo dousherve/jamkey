@@ -65,6 +65,10 @@ Look for the message you see. If nothing here helps, look at the [logs](#the-log
 | No **Lyrics** menu on the Jams page | A line there says what's missing. If it's the command line tools, run `xcode-select --install` in Terminal, then install jamkey again, and restart Live. |
 | "Couldn't write the lyrics…" | macOS may need internet to download the language the first time. Choose **Off** in the **Lyrics** menu, then your language again. The reason is in `helper.log`. |
 | "No words heard." | Somebody sang, but no word could be made out. Check the language in the **Lyrics** menu. |
+| "This jam is being recorded. Stop it first." | Click the red dot to stop, then delete it. |
+| "Nothing was deleted: it couldn't go to the Trash…" | jamkey never deletes anything for good. Some disks, such as network ones, have no Trash: remove the jam's folder yourself in the Finder. |
+| "Nothing was deleted: the disk is too full…", "…the copy for the Trash couldn't be made…" | A copy of a beat goes to the Trash before it's erased. Make some room and try again. Otherwise, the reason is in `helper.log`. |
+| "Only a part of it was deleted…" | Delete it again to finish. The disk may be full or unplugged: the reason is in `helper.log`. |
 
 ## The phone
 
