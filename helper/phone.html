@@ -68,11 +68,11 @@
   .play button { height: 60px; border-radius: 22px }
   .play svg { display: block; width: 32px; height: 32px; margin: auto }
   #up { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 4px; font-size: 15px }
-  #up > span { color: var(--soft) }
+  #up > span { margin-right: 10px; color: var(--soft) }
   #up b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-  /* Too long: it rolls by, with a second copy behind it. The left edge fades over the gap before the title. */
-  #up b.rolls { margin-left: -10px; text-overflow: clip; -webkit-mask: linear-gradient(to right, transparent, #000 10px calc(100% - 20px), transparent) }
-  .rolls span { position: relative; display: inline-block; padding-left: 10px }
+  /* Too long: it rolls by, with a second copy behind it. The left edge fades in the gap before the title, not up to "Up next". */
+  #up b.rolls { margin-left: -8px; text-overflow: clip; -webkit-mask: linear-gradient(to right, transparent, #000 8px calc(100% - 20px), transparent) }
+  .rolls span { position: relative; display: inline-block; padding-left: 8px }
   .rolls span::after { content: attr(data-again); margin-left: 40px }
   #drop { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50% }
   #drop::after { content: ""; position: absolute; inset: -8px }
