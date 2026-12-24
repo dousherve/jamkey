@@ -151,7 +151,7 @@ def test_folding():
       const all = () => w.document.querySelector("main").children, arrow = (i) => all()[i].querySelector(".arrow"), shut = () => all().map((el) => Number(el.classList.contains("shut"))).join(""), click = async (i, more) => { arrow(i).fire("click", more); await settle(); }, about = (i) => all()[i].querySelector(".soft").textContent;
       assert.deepEqual([shut(), arrow(0).ariaExpanded, arrow(0).title], ["000", "true", "Fold (Option-click: all jams)"]); assert(!about(0).includes("beats"));
       on(A).querySelector(".play").fire("click"); await settle(); await click(0); assert(w.eval("!audio.paused")); // it goes on
-      assert.deepEqual([shut(), arrow(0).ariaExpanded, arrow(0).title, w.stored.foldedJams], ["100", "false", "Unfold (Option-click: all jams)", ["jam1"]]); assert.match(about(0), /1:00 long · 2 beats$/); await click(1); assert.match(about(1), / · 1 beat$/); await click(1);
+      assert.deepEqual([shut(), arrow(0).ariaExpanded, arrow(0).title, w.stored.foldedJams], ["100", "false", "Unfold (Option-click: all jams)", ["jam1"]]); assert.match(about(0), /1\smin long · 2 beats$/); await click(1); assert.match(about(1), / · 1 beat$/); await click(1);
       jam.beats[0].sung = 9; const before = card(); await w.wait(3100); assert.notEqual(card(), before); assert.equal(shut(), "100"); // drawn again
       // Searching and Starred open them all, and nothing is forgotten.
       const search = async (words) => { w.document.querySelector(".search").value = words; w.document.querySelector(".search").fire("input"); await w.wait(200); };
@@ -172,7 +172,7 @@ DELETING = JAMS + r"""
 def test_deleting():
     node(DELETING + r"""
       // Nothing without a yes, and it says what goes.
-      await bin(on(A)); assert(box.open); assert.equal(says("h2"), "Delete “a type beat”?"); assert.match(says(".what"), /over this beat \(1:00 in all\).*copy goes to the Trash first/); await press(".cancel"); assert(!box.open); assert.equal(w.of("/delete").length, 0);
+      await bin(on(A)); assert(box.open); assert.equal(says("h2"), "Delete “a type beat”?"); assert.match(says(".what"), /over this beat \(1\smin in all\).*copy goes to the Trash first/); await press(".cancel"); assert(!box.open); assert.equal(w.of("/delete").length, 0);
       await bin(card()); assert.match(says(".what"), /^The whole jam goes to the Trash/); await press(".cancel");
       // A beat that plays, with a note that isn't saved: both go, and nothing brings them back.
       on(A).querySelector(".play").fire("click"); await settle(); assert(w.eval("!audio.paused && !!audio.src")); up = false; await type(note(A), "lost with it"); await type(note(B), "stays"); up = true;

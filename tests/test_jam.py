@@ -1,5 +1,5 @@
 """Records with a pretend sound card and a pretend Ableton. No sound, no internet, nothing written in ~/Music."""
-import json, os, pathlib, socket, subprocess, sys, tempfile, threading, time, types, urllib.request, wave
+import json, os, pathlib, re, socket, subprocess, sys, tempfile, threading, time, types, urllib.request, wave
 ROOT = pathlib.Path(__file__).parent.parent
 sys.path[:0] = [str(ROOT / "helper"), str(ROOT / "tests")]
 import numpy as np
@@ -73,7 +73,9 @@ def test_a_jam():
         i = round(span["start"] * 48000); want = round(wall * 48000) % fake_card.PERIOD
         found = next(k for k in range(-2400, 2400) if np.array_equal(heard[i:i + 64, 0], fake_card.NOISE[(want + k + np.arange(64)) % fake_card.PERIOD]))
         assert abs(found) < 480, (found, "samples off")
-    text = (jam / "prods.txt").read_text(); assert "F Minor, 138 BPM, Nova" in text and f"youtu.be/{B}" in text and "E Minor" in text, text
+    assert [jamlog.duration(s) for s in (0.4, 37.9, 60, 239, 3600, 3904)] == ["0 s", "37 s", "1 min", "3 min 59 s", "1 h", "1 h 5 min"]
+    text = (jam / "prods.txt").read_text(); assert re.search(r" (\d+ min )?\d+ s long\n", text), text
+    assert "F Minor, 138 BPM, Nova" in text and f"youtu.be/{B}" in text and "E Minor" in text, text
     r.p.terminate(); print(text)
 
 def test_problems():
