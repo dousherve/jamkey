@@ -44,7 +44,7 @@ function world(answer) {
     wait: async (ms) => { const end = now + ms; for (await settle(); ;) { const next = timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at || a.id - b.id)[0]; if (!next) break; now = Math.max(now, next.at); if (next.every) next.at = now + next.every; else drop(next.id); next.f(); await settle(); } now = end; } };
   const reply = async (r) => { if (r instanceof Blob) return { headers: new Map([["Content-Type", "audio/wav"]]), blob: async () => r }; return { status: 200, ok: true, headers: new Map([["Content-Type", "application/json"]]), json: async () => r }; };
   const context = vm.createContext({ console, document, URL, URLSearchParams, Intl, Blob, File: class {}, TextEncoder, crypto, AbortSignal: { timeout() {} }, Date: Clock, Node: { TEXT_NODE: 3 }, NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 }, Option: function (text, value) { return Object.assign(new El("option"), { text, value }); }, Audio: El, ResizeObserver: Watcher, IntersectionObserver: Watcher,
-    setTimeout: (f, ms) => later(f, ms), setInterval: (f, ms) => later(f, ms, ms), clearTimeout: drop, clearInterval: drop, requestAnimationFrame: (f) => later(f, 16), matchMedia: () => new El(), getComputedStyle: () => ({}), innerHeight: 900, scrollBy() {}, devicePixelRatio: 1, screen: {}, localStorage: {},
+    setTimeout: (f, ms) => later(f, ms), setInterval: (f, ms) => later(f, ms, ms), clearTimeout: drop, clearInterval: drop, requestAnimationFrame: (f) => later(f, 16), matchMedia: () => new El(), getComputedStyle: () => ({}), innerHeight: 900, scrollBy() {}, scrollY: 0, devicePixelRatio: 1, screen: {}, localStorage: {},
     location: { pathname: "/", search: "", hash: "#secret", origin: "https://www.youtube.com", href: "https://www.youtube.com/" }, navigator: { language: "en" }, CustomEvent: class {},
     addEventListener: (t, f) => events.addEventListener(t, f), postMessage: (data) => { heard.push(data); events.fire("message", { source: vm.runInContext("globalThis", context), data }); }, importScripts: (f) => vm.runInContext(fs.readFileSync("extension/" + f, "utf8"), context),
     fetch: (url, o) => url === "manifest.json" ? w.manifest() : !o ? w.file(url) : request(new URL(url, "http://mac").pathname, JSON.parse(o.body)).then(reply),
@@ -164,6 +164,31 @@ def test_folding():
       answer = { jams: [] }; await w.wait(3100); assert.equal(all().length, 0); assert.deepEqual(w.stored.foldedJams, ["jam2"]); answer = { jams: [copy(jam), ...others, ...list] }; await w.wait(3100); assert.equal(shut(), "010");
       // The page opened again, once Chrome has said what was folded.
       const again = world(async (path) => (path === "/jams" ? { jams: answer.jams } : {})); again.stored.foldedJams = ["jam1"]; await again.run("extension/lang.js", "extension/shared.js", "extension/jams.js"); await again.wait(100); assert.deepEqual(again.document.querySelector("main").children.map((x) => x.classList.contains("shut")), [true, false, false]);""")
+
+def test_a_short_singing():
+    """One rule: somebody sang from a second on, or if there are lyrics. Only the others are "without singing", but for a star or a note."""
+    node(JAMS + r"""
+      const C = "c".repeat(11), fold = () => card().querySelector("details"), under = () => (fold().hidden ? "" : card().querySelector("summary").textContent), shown = () => beats().map((el) => el.querySelector(".title").title[0]).join(""), says = (id) => on(id).querySelector(".soft").children[0].data, state = (id) => on(id).querySelector(".tools p").textContent;
+      const line = { at: 1, end: 2, text: "Une ligne", singer: "2 Nova" }, none = { sung: 0, singers: [], lyrics: [], starred: false, note: "" }, set = async (more) => { Object.assign(jam.beats[1], none, more); await w.wait(3100); };
+      for (const [more, about] of [[{ sung: 2, singers: ["2 Nova"], lyrics: [line] }, /Nova for 2\u00a0s$/], [{ sung: 1, singers: ["2 Nova"] }, /Nova for 1\u00a0s$/], [{ sung: 0.6, singers: ["2 Nova"], lyrics: [line] }, /BPM · Nova$/], [{ lyrics: [{ ...line, singer: "" }] }, /BPM$/], [{ starred: true }, /BPM$/], [{ note: "for later" }, /BPM$/]]) {
+        await set(more); assert.deepEqual([shown().length, under()], [2, ""], JSON.stringify(more)); assert.match(says(B), about); await set({ sung: 0.9 }); assert.deepEqual([shown(), under()], ["a", "1 beat without singing"]);
+      }
+      // The lyrics say how they're doing from then on too.
+      jam.lyricsState = "writing"; await set({ sung: 1, singers: ["2 Nova"] }); assert.equal(state(B), "Writing the lyrics…"); jam.lyricsState = null; await w.wait(3100); assert.equal(state(B), "No words heard."); jam.lyricsState = "writing";
+      // Its lyrics are written later: it comes out by itself, and what's open stays so.
+      jam.beats.push(beat(C, none)); await set({ sung: 0.9 }); assert.equal(under(), "2 beats without singing"); fold().open = true; fold().fire("toggle"); jam.lyricsState = null; await set({ sung: 0.9, lyrics: [line] }); assert.deepEqual([shown(), under(), fold().open], ["ab", "1 beat without singing", true]);
+      await w.context.chrome.storage.local.set({ lang: "fr" }); await settle(); await set({ sung: 2, singers: ["2 Nova"], lyrics: [line] }); assert.match(says(B), /Nova pendant 2\u00a0s$/); assert.equal(under(), "1 prod sans voix"); await set({}); assert.equal(under(), "2 prods sans voix");""")
+
+def test_the_page_stays_still():
+    """A beat that comes out above what you're looking at doesn't push it down."""
+    node(JAMS + r"""
+      const by = [], place = (el, key, top) => ({ dataset: { key }, getBoundingClientRect: () => ({ top, bottom: top + 100, height: 100 }) }); let list = []; w.context.scrollBy = (x, y) => by.push(y); w.document.querySelectorAll = () => list;
+      const redraw = async (then) => { const read = w.document.querySelector("main").replaceChildren; w.document.querySelector("main").replaceChildren = function (...x) { read.apply(this, x); list = then; }; jam.beats[0].sung++; await w.wait(3100); w.document.querySelector("main").replaceChildren = read; };
+      const was = () => { list = [place(0, "jam1", -300), place(0, "jam1 b", -40), place(0, "jam1 c", 80)]; };
+      was(); w.context.scrollY = 500; await redraw([place(0, "jam1", -300), place(0, "jam1 a", -40), place(0, "jam1 b", 210), place(0, "jam1 c", 330)]); assert.deepEqual(by, [250]);
+      was(); w.context.scrollY = 0; await redraw([place(0, "jam1 b", 210)]); assert.deepEqual(by, [250]); // at the top, what's new shows
+      was(); w.context.scrollY = 500; await redraw([place(0, "jam1 c", 0)]); assert.deepEqual(by, [250]); // deleted meanwhile
+    """)
 
 DELETING = JAMS + r"""
   const box = w.document.querySelector("#delete"), press = async (s) => { box.querySelector(s).fire("click"); await settle(); }, bin = async (el) => { el.querySelector(".bin").fire("click"); await settle(); }, says = (s) => box.querySelector(s).textContent, all = () => w.document.querySelector("main").children;

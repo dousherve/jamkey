@@ -11,7 +11,7 @@ Clique sur le dernier bouton du badge, ou sur l'icône de jamkey dans la barre d
   <img alt="La page Jams. Une jam appelée Vendredi, tard a une flèche pour la replier, une corbeille et le bouton Afficher dans le Finder. Elle a deux prods, chacune avec une forme d'onde où la voix est en vert, le début des paroles, une corbeille, une étoile, une note, et les boutons Partager et Ouvrir dans Ableton." src="images/jams-light.webp">
 </picture>
 
-- **Ce que tu vois :** tes jams, la dernière en premier, avec les prods sur lesquelles tu as chanté. Les favorites passent devant, et celles où personne n'a chanté sont repliées. La voix est en vert dans la forme d'onde.
+- **Ce que tu vois :** tes jams, la dernière en premier, avec les prods sur lesquelles tu as chanté. Les favorites passent devant, et celles où personne n'a chanté sont repliées, sauf si elles ont une étoile ou une note. La voix est en vert dans la forme d'onde.
 - **Écouter :** clique sur le bouton de lecture, ou n'importe où dans la forme d'onde. Tu entends ce que tu entendais en direct, si ta carte son a un [loopback](recording.md#quelle-carte-son).
 - **Paroles :** ce qui a été chanté est écrit sous chaque prod, avec le nom de qui chante si vous étiez plusieurs dans la jam. Un trait vertical sous un nom veut dire que c'est toujours la même personne qui chante. Clique sur une ligne pour écouter à partir de là. Voir [Les paroles](lyrics.md).
 - **Chercher :** dans les paroles, les titres, les noms et les notes. Les accents et les majuscules ne comptent pas, et le début d'un mot suffit. Si rien ne contient tous tes mots, tu as les lignes les plus proches.
