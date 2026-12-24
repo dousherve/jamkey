@@ -73,8 +73,8 @@ pre code { font: inherit }
 .found { padding: 14px 16px; border-radius: 12px; background: var(--tint) }
 .found svg { display: block; width: 100%; height: 48px; stroke: light-dark(#a9c2ba, #45675c); stroke-width: 2.4 }
 .found .voice { stroke: light-dark(#12a07a, #35d0a5) }
-.found p { margin-top: 10px }
-.found p span { margin-right: 8px; color: var(--soft); font-variant-numeric: tabular-nums }
+.found p { margin-top: 10px; padding-left: 39px }
+.found p span { float: left; margin-left: -39px; color: var(--soft); font-variant-numeric: tabular-nums }
 .found mark { color: inherit; border-radius: 4px; padding: 1px 3px; background: light-dark(#ffe08a, #6b5312) }
 .phone { display: flex; align-items: center; justify-self: start; gap: 10px }
 .phone > * { height: 72px; border-radius: 22px }
@@ -167,6 +167,7 @@ td:nth-child(2) { min-width: 220px }
   .lead { font-size: 17px; line-height: 24px }
   .get p { font-size: 14.5px }
   .get pre { font-size: clamp(11.5px, 3.25vw, 13px) } /* in two lines on most phones */
+  .found { padding-inline: 12px } /* the lyrics in two lines on most phones */
   .install ol > li { padding-left: 40px }
   .install ol > li::before { font-size: 36px }
 }
