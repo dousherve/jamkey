@@ -85,6 +85,7 @@ for test in tests/test_*.py; do "$PYTHON" "$test" || echo "FAILED: $test"; done
 | Test | Ce qu'il vérifie |
 |---|---|
 | `test_keyparse.py`, `test_beatname.py` | lire les tonalités, les BPM et les noms dans les titres |
+| `test_analyze.py` | trouver un BPM à l'écoute, sur des prods inventées |
 | `test_server.py` | trouver une tonalité, avec le vrai YouTube |
 | `test_jam.py`, `test_cards.py` | l'enregistrement |
 | `test_library.py`, `test_project.py` | la page Jams, les projets et les téléchargements |

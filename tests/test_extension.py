@@ -237,6 +237,12 @@ def test_searching_notes():
       const marks = (text, words) => { const el = new El(); w.eval("write")(el, text, w.eval("fold")(words).plain.split(" ").filter(Boolean)); assert.equal(el.children.map((x) => x.textContent).join(""), text); return el.children.filter((x) => x.tagName === "mark").map((x) => x.textContent); };
       assert.deepEqual(marks("Cœur F♯m dark, f# too", "f# dark"), ["F♯", "dark", "f#"]); assert.deepEqual(marks("Étude in B♭ minor", "bb etude"), ["Étude", "B♭"]); assert.deepEqual(marks("Hit #love #1", "love 1"), ["love", "1"]); assert.deepEqual(marks("F♯ Minor", "minor"), ["Minor"]);""")
 
+def test_an_old_bpm_is_found_again():
+    node(r"""
+      const h = helper(), w = await tab(h), bpm = () => w.badge(".bpm").textContent; let b = { bpm: 103, bpmGuess: true, checking: true }; h.more = () => b;
+      await w.starts(A); assert.equal(bpm(), "~103 BPM"); await w.wait(2000); assert.ok(w.of("/beat").length); b = { bpm: 107, bpmGuess: true, checking: false };
+      await w.wait(1000); assert.equal(bpm(), "~107 BPM"); w.forget(); await w.wait(20000); assert.equal(w.of("/beat").length, 0);""")
+
 def test_a_new_set_gets_the_key():
     node(r"""
       const h = helper(), w = await tab(h); await w.starts(A); assert.equal(h.current, A); assert.equal(w.badge(".bpm").textContent, "142.5 BPM");
