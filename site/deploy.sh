@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds jamkey's website and sends it: site/deploy.sh [host]. Safe to run again.
-# On the server, /srv/jamkey belongs to you, and a Caddy in Docker mounts it on /sites/jamkey and imports /sites/*/Caddyfile.
+# On the server, /srv/jamkey belongs to you, and the site's own Caddy, in Docker, sees it as /sites/jamkey.
+# If compose.yaml changes, copy it there and run `docker compose up -d` in that folder: this script doesn't.
 set -euo pipefail
 cd "$(dirname "$0")"
 host="${1:-zerotwo}"
@@ -23,7 +24,7 @@ caddy=$(docker ps -q --filter volume=/srv/jamkey)
 [ "$caddy" ] || { echo "No container has /srv/jamkey"; exit 1; }
 if [ -e Caddyfile ]; then cp Caddyfile Caddyfile.before; else : > Caddyfile.before; fi
 cp new/Caddyfile Caddyfile
-if ! docker exec "$caddy" caddy validate --config /etc/caddy/Caddyfile > check.log 2>&1; then
+if ! docker exec "$caddy" caddy validate --config /sites/jamkey/Caddyfile --adapter caddyfile > check.log 2>&1; then
   cat check.log
   cp Caddyfile.before Caddyfile
   echo "Caddy refuses site/Caddyfile. It still runs with the one from before."

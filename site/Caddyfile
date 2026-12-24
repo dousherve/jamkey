@@ -1,4 +1,10 @@
-# jamkey's website. The Caddy on the server imports this file, and sees its folder as /sites/jamkey.
+# jamkey's website, in its own container, which sees /srv/jamkey as /sites/jamkey.
+# HTTPS, certificates and the redirect from http:// belong to the server's front, /srv/entree.
+{
+	admin off
+	auto_https off
+}
+
 (jamkey_headers) {
 	header {
 		# Browsers ask each time whether it changed, so an update is seen at once.
@@ -12,7 +18,7 @@
 	}
 }
 
-jamkey.dousherve.fr {
+http://jamkey.dousherve.fr {
 	root * /sites/jamkey/pages
 	encode zstd gzip
 

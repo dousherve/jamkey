@@ -1,0 +1,27 @@
+# jamkey's website, on zerotwo in /srv/jamkey. No public port: the server's front (/srv/entree) calls it "jamkey".
+name: jamkey
+
+services:
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    command: ["caddy", "run", "--config", "/sites/jamkey/Caddyfile", "--adapter", "caddyfile"]
+    volumes:
+      # The folder, not the files: an update is seen without a new container.
+      - /srv/jamkey:/sites/jamkey:ro
+    networks:
+      sites:
+        aliases: [jamkey]
+    tmpfs: [/data, /config]
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options: { max-size: 5m, max-file: "2" }
+
+networks:
+  sites:
+    external: true
