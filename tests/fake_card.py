@@ -48,13 +48,14 @@ def sound_card(name, channels, put):
         time.sleep(1000)
     unplug, running = float(os.environ.get("JAMKEY_FAKE_UNPLUG", "inf")), [True]
     began = time.time()
+    first = round(began * rate)  # once: rounded for each block, two of them may not follow each other
 
     def play():
         n = 0
         while running[0] and n / rate < unplug:
             wall = began + n / rate
             time.sleep(max(0, wall + BLOCK / rate - time.time()))
-            beat = NOISE[(round(wall * rate) + np.arange(BLOCK)) % PERIOD]
+            beat = NOISE[(first + n + np.arange(BLOCK)) % PERIOD]
             put(pack([beat if k in (loopback, loopback + 1) else beat // (100 * k) for k in range(1, channels + 1)]), wall, False)
             n += BLOCK
 

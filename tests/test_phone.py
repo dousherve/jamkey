@@ -58,7 +58,7 @@ def test_door():
     icon = p.send("GET", "/home-icon.png")[1]; assert icon[:4] == b"\x89PNG" and icon[25] == 2 and icon == (ROOT / "helper/home-icon.png").read_bytes()  # opaque: iOS paints what's see-through black
     assert p.send("GET", "/", Host="evil.example")[0] == p.send("GET", "/", Host="127.0.0.1.evil.example:48602")[0] == 403 and p.send("GET", "/", Host=f"{name().upper()}:48602")[0] == 200
     assert p.raw("/state", b"{}")[0] == 401; assert p.ask("/state")["beat"] is None
-    assert p.raw("/state", b"{}", "0" * 64)[0] == p.raw("/state", b"{}", "\u00e9")[0] == p.raw("/state", b"{}", host="evil.example")[0] == Phone(48602, "").send("POST", "/state", b"{}", **{"X-Jamkey": f"{p.run} x {hmac.new(b'', f'{p.run}\nx\n/state\n{{}}'.encode(), hashlib.sha256).hexdigest()}"})[0] == 403
+    unsigned = f"{p.run}\nx\n/state\n{{}}"; assert p.raw("/state", b"{}", "0" * 64)[0] == p.raw("/state", b"{}", "\u00e9")[0] == p.raw("/state", b"{}", host="evil.example")[0] == Phone(48602, "").send("POST", "/state", b"{}", **{"X-Jamkey": f"{p.run} x {hmac.new(b'', unsigned.encode(), hashlib.sha256).hexdigest()}"})[0] == 403
     assert p.raw("/star", b"{}")[0] == 200; assert p.send("POST", "/star", b"{}", **p.last)[0] == 403  # overheard and sent again
     assert p.raw("/star", b"{}")[0] == 200; assert p.send("POST", "/record", b"{}", **p.last)[0] == p.send("POST", "/star", b'{"a":1}', **p.last)[0] == 403  # or changed on the way
     for path in ("/settings", "/folder", "/open", "/forget", "/jams", "/audio", "/share", "/lyrics", "/show", "/note", "/make", "/phone", "/player/", "/orders", "/position", "/"): assert p.ask(path, id=A, which="jams", jam="x", on=True) == 404, path
