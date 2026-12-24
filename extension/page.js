@@ -1,13 +1,13 @@
 // Runs inside YouTube's page to read the title and description of the video on screen.
 (() => {
-  let last = "", lastNext = "", lastVolume = null, lastAd = false, loud = 50, since = 0;
+  let last = "", beat = "", still = false, lastNext = "", lastVolume = null, lastAd = false, loud = 50, since = 0;
   // What YouTube plays next, for the phone page: its Next button says so.
   const checkNext = () => {
     const button = document.querySelector("#movie_player .ytp-next-button"), link = button?.getAttribute("href");
-    const id = (link && new URL(link, location.href).searchParams.get("v")) || "";
-    if (id === lastNext) return;
-    lastNext = id;
-    window.postMessage({ jamkeyNext: id ? { id, title: button.dataset.tooltipText || "" } : null }, location.origin);
+    const id = (link && new URL(link, location.href).searchParams.get("v")) || "", title = (id && button.dataset.tooltipText) || "";
+    if (id + title === lastNext) return; // the title may come after the link
+    lastNext = id + title;
+    window.postMessage({ jamkeyNext: id ? { id, title } : null }, location.origin);
   };
   // YouTube's own volume, from 0 to 100, whoever changed it.
   const player = () => document.getElementById("movie_player");
@@ -48,11 +48,17 @@
     checkVolume();
     checkAd();
     const id = location.pathname === "/watch" ? new URLSearchParams(location.search).get("v") : null;
-    if (id === last) return;
-    if (!id) { last = id; return window.postMessage({ jamkey: null }, location.origin); }
-    const d = document.getElementById("movie_player")?.getPlayerResponse?.()?.videoDetails;
+    if (id && id === last) return;
+    const d = (id || beat) && player()?.getPlayerResponse?.()?.videoDetails;
+    if (!id) { // the beat may go on in YouTube's small player
+      const before = still;
+      still = !!beat && d?.videoId === beat;
+      if (!still) beat = "";
+      if (id !== last || still !== before) window.postMessage({ jamkey: last = id, still }, location.origin);
+      return;
+    }
     if (d?.videoId !== id) return; // still loading, or an old video's details
-    last = id;
+    last = beat = id;
     window.postMessage({ jamkey: { id, title: d.title, author: d.author, description: d.shortDescription || "" } }, location.origin);
   };
   setInterval(check, 300);

@@ -46,6 +46,14 @@ NOT_PLAYED = lang.say("Play this beat on YouTube first")
 tempo = None  # (video id, BPM) last sent to Live: a tempo changed by hand stays until the next beat
 
 
+def complain(*what):
+    """In helper.log. When the disk is full, that doesn't work either: go on without it."""
+    try:
+        print(*what, file=sys.stderr, flush=True)
+    except OSError:
+        pass
+
+
 def load_cache():
     try:
         beats.update(json.loads(CACHE.read_text()))
@@ -58,10 +66,14 @@ def remembered():
 
 
 def save_cache():
+    """If the disk is full, the keys are only remembered until Live closes: AutoTune follows all the same."""
     done = {i: {k: v for k, v in b.items() if k != "voices"} for i, b in remembered().items()}
     tmp = CACHE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(done, ensure_ascii=False, indent=1))
-    tmp.replace(CACHE)
+    try:
+        tmp.write_text(json.dumps(done, ensure_ascii=False, indent=1))
+        tmp.replace(CACHE)
+    except OSError as e:
+        complain("beats.json:", repr(e))
 
 
 def ask_live(request):
@@ -77,7 +89,10 @@ def ask_live(request):
 
 def tell_live(key):
     """Set the key in Live (None = Chromatic). Returns the number of AutoTunes set."""
-    return ask_live({"root": key and key["root"], "mode": key["mode"] if key else "chromatic", **({} if speaking == "en" else {"lang": speaking})}).get("voices")
+    answer = ask_live({"root": key and key["root"], "mode": key["mode"] if key else "chromatic", **({} if speaking == "en" else {"lang": speaking})})
+    if "singers" in answer:  # a saved set is open: say so at once
+        hear_mic(answer)
+    return answer.get("voices")
 
 
 def tell_tempo(again=False):
@@ -94,10 +109,10 @@ mic = {"at": 0, "singers": [], "project": None}  # who can sing and who does, an
 
 
 def status():
-    """What every answer tells: the recording, the singers, the project."""
+    """What every answer tells: the recording, the singers, the project, and which helper this is, following which beat. Live starts a new one with every set."""
     if time.monotonic() - mic["at"] > 1:
         hear_mic(ask_live({"ask": "singers"}))
-    return {**jam.status(), "singers": mic["singers"], "project": mic["project"]}
+    return {**jam.status(), "singers": mic["singers"], "project": mic["project"], "run": phone.RUN, "current": current}
 
 
 def hear_mic(answer):
@@ -119,7 +134,10 @@ def armed():
 def note_beat(video):
     """Write the beat being played and its key in the jam's log."""
     if b := beats.get(video):
-        jam.log("beat", id=video, title=b["title"], author=b.get("author"), key=b.get("key"), bpm=b.get("bpm"), source=b.get("source"))
+        try:
+            jam.log("beat", id=video, title=b["title"], author=b.get("author"), key=b.get("key"), bpm=b.get("bpm"), source=b.get("source"))
+        except OSError as e:
+            complain("log.jsonl:", repr(e))
 
 
 def record(on):
@@ -132,17 +150,18 @@ def record(on):
 
 def view(video):
     b = beats.get(video) or {"status": "unknown"}
-    return {**b, "id": video, "current": video == current, "making": project_state(video), "download": download_state(video), "made": project.made_alone(video) is not None, "suggested": suggested_name(video)}
+    return {**b, "id": video, "making": project_state(video), "download": download_state(video), "made": project.made_alone(video) is not None, "suggested": suggested_name(video)}
 
 
-def apply(video):
-    """Send this beat's key to Live if it is still the beat being played."""
+def apply(video, news=True):
+    """Send this beat's key to Live if it is still the beat being played. news: the jam's log doesn't know it yet."""
     with lock:
         if video == current:
             beats[video]["voices"] = tell_live(beats[video].get("key"))
             if beats[video]["voices"] is not None:
                 tell_tempo()
-            note_beat(video)
+            if news:
+                note_beat(video)
 
 
 def stop_job(video):
@@ -175,19 +194,32 @@ def run(video, b, *cmd):
     try:
         out, err = p.communicate(timeout=90)
     except subprocess.TimeoutExpired:
-        os.killpg(p.pid, signal.SIGKILL)
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            pass  # it has just finished
         out, err = p.communicate()
     with lock:
         if jobs.get(video) is p:
             del jobs[video]
     if p.returncode:
         if b["status"] == "listening":  # not just skipped
-            print(video, cmd[0], "failed:", err.strip()[-300:], file=sys.stderr, flush=True)
+            complain(video, cmd[0], "failed:", err.strip()[-300:])
         return None
     return out
 
 
 def listen(video, b):
+    """Find the key in the beat's audio. Whatever goes wrong, the search ends: a project may be waiting for it."""
+    try:
+        analyze(video, b)
+    except Exception as e:
+        complain(video, "failed:", repr(e))
+    finally:
+        heard(video, b, None)  # nothing, if it's already known
+
+
+def analyze(video, b):
     """Download the beat's audio, detect its key, then keep or delete the audio."""
     with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
         step = lambda *cmd: run(video, b, *cmd)
@@ -219,28 +251,39 @@ def play(video, title, description, author=""):
         if video == current and beats.get(video, {}).get("status") in ("ready", "listening"):
             if beats[video].get("voices"):
                 return
-        if video != current:
+        news = video != current
+        if news:
             leave()
         current = video
         b = beats.get(video)
-        key = keyparse.parse_key(title, description)
+        key, bpm = keyparse.parse_key(title, description), keyparse.parse_bpm(title, description)
+        misread = b and not key and description and b["source"] == "description" and b["key"]  # by an older jamkey, or taken out since
         # A written key also replaces one we had to guess from the audio.
-        if not b or b["status"] in ("failed", "skipped") or (key and b["source"] == "audio"):
-            b = beats[video] = {"title": title[:200], "author": author[:100], "status": "ready" if key else "listening", "source": "description", "key": key, "bpm": keyparse.parse_bpm(title, description)}
+        if not b or b["status"] in ("failed", "skipped") or (key and b["source"] == "audio") or misread:
+            news = True
+            b = beats[video] = {"title": title[:200], "author": author[:100], "status": "ready" if key else "listening", "source": "description", "key": key, "bpm": bpm}
             if not key:
                 threading.Thread(target=listen, args=(video, b), daemon=True).start()
         elif key and b["source"] == "description" and key != b["key"]:  # remembered by an older jamkey, or rewritten since
-            b["key"] = key
-        beats[video] = beats.pop(video)  # the last one played is last
-        save_cache()
-    apply(video)
+            news, b["key"] = True, key
+        if bpm and bpm != b.get("bpm"):
+            news = True
+            b.update(bpm=bpm, bpmGuess=False)
+        if news:  # else it's Chrome trying again, until Live has an AutoTune
+            beats[video] = beats.pop(video)  # the last one played is last
+            save_cache()
+    apply(video, news)
 
 
 def pick(video, wanted):
-    """The key chosen by hand: {root, mode}"""
+    """The key chosen by hand: {root, mode}, and the title, author and description in case this helper hasn't met the beat yet."""
     root, mode = wanted.get("root"), wanted["mode"]
-    if mode not in ("major", "minor", "chromatic") or (mode != "chromatic" and root not in range(12)) or video not in beats:
+    if mode not in ("major", "minor", "chromatic") or (mode != "chromatic" and root not in range(12)) or not (video in beats or wanted.get("title")):
         raise ValueError("bad key")
+    with lock:
+        if video not in beats:
+            title = str(wanted["title"])
+            beats[video] = {"title": title[:200], "author": str(wanted.get("author") or "")[:100], "status": "skipped", "source": "you", "key": None, "bpm": keyparse.parse_bpm(title, str(wanted.get("description") or ""))}
     choose(video, None if mode == "chromatic" else {"root": root, "mode": mode})
 
 
@@ -389,7 +432,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Origin") != ORIGIN:
             return self.reply(403, {"error": "forbidden"})
         try:
-            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 200_000)))
+            body = json.loads(self.rfile.read(max(0, min(int(self.headers.get("Content-Length", 0)), 200_000))))
+            if not isinstance(body, dict):
+                raise ValueError("bad request")
             self.language = lang.wanted(body)
             if self.path == "/status":
                 return self.reply(200, status())
@@ -431,11 +476,14 @@ class Handler(BaseHTTPRequestHandler):
                         settings.choose(body["which"], self.language)
                     else:
                         path = settings.folder(body["which"])
-                        path.mkdir(parents=True, exist_ok=True)
+                        try:
+                            path.mkdir(parents=True, exist_ok=True)
+                        except OSError:
+                            pass  # its disk is unplugged: show the closest folder that's there
                         settings.show(path)
                 return self.reply(200, {**settings.view(), "remembered": len(remembered()), **status()})
             video = body["id"]
-            if not re.fullmatch(r"[\w-]{11}", video):
+            if not re.fullmatch(r"[\w-]{11}", video, re.ASCII):
                 raise ValueError("bad video id")
             if self.path in ("/play", "/choose"):
                 speaking = self.language
@@ -468,9 +516,9 @@ class Handler(BaseHTTPRequestHandler):
         except (project.Problem, library.Missing) as e:
             self.reply(200, {"problem": e.args[0]})
         except OSError as e:
-            print(self.path, repr(e), file=sys.stderr, flush=True)
+            complain(self.path, repr(e))
             self.reply(500, {"error": str(e)})
-        except (KeyError, ValueError, TypeError) as e:
+        except (KeyError, ValueError, TypeError, AttributeError) as e:
             self.reply(400, {"error": str(e)})
 
     def browse(self, body):
@@ -534,6 +582,7 @@ def quit_with_parent():
 def leave_all():
     for video in list(jobs):
         stop_job(video)
+    phone.remember()
     settings.close()
     os._exit(0)
 
@@ -542,7 +591,10 @@ def note_live():
     """Remember which Live runs us, for open_live.sh."""
     out = subprocess.run(["/bin/ps", "-o", "comm=", "-p", str(os.getppid())], capture_output=True, text=True).stdout.strip()
     if out.endswith(".app/Contents/MacOS/Live"):
-        (HERE.parent / "live-app").write_text(out.removesuffix("/Contents/MacOS/Live"))
+        try:
+            (HERE.parent / "live-app").write_text(out.removesuffix("/Contents/MacOS/Live"))
+        except OSError as e:
+            complain("live-app:", repr(e))
 
 
 def main():
@@ -564,7 +616,10 @@ def main():
     threading.Thread(target=jambeats.watch, daemon=True).start()
     threading.Thread(target=lyrics.watch, daemon=True).start()
     threading.Thread(target=jam.watch, args=(armed,), daemon=True).start()
-    print("ready", flush=True)
+    try:
+        print("ready", flush=True)
+    except OSError:
+        pass  # helper.log again
     server.serve_forever()
 
 

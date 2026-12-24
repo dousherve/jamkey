@@ -438,9 +438,11 @@ function hear(answer) {
   if (hoped && (b?.id !== hoped.id || (hoped.playing && b.blocked && !hoped.blocked) || (b.playing === hoped.playing && !hoped.again))) hoped = null;
   if (before?.recording && !now.recording) say(now.recordProblem ?? t("Jam saved"), !now.recordProblem);
   else if (now.recordProblem && now.recordProblem !== before?.recordProblem && now.lang === before?.lang) say(now.recordProblem);
-  else if (now.jobs && now.jobs.id === before?.jobs?.id && !files.open) for (const kind of ["download", "project"])
-    if (now.jobs[kind]?.problem && !before.jobs[kind]?.problem) say(now.jobs[kind].problem);
-  opening = now.jobs?.project?.state === "opening" ? Date.now() + 60000 : 0;
+  else if (!files.open) for (const jobs of [now.jobs, now.other]) { // other: the beat you asked for, when another one is playing since
+    const old = jobs && [before?.jobs, before?.other].find((j) => j?.id === jobs.id);
+    if (old) for (const kind of ["download", "project"]) if (jobs[kind]?.problem && !old[kind]?.problem) say(jobs[kind].problem);
+  }
+  opening = [now.jobs, now.other].some((jobs) => jobs?.project?.state === "opening") ? Date.now() + 60000 : 0;
   render();
 }
 // A new set takes a few seconds to open: no need to alarm anyone at once.
@@ -480,7 +482,7 @@ async function tap(button, path, body, rest = 500) {
 // ---- What's on screen
 const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const keyName = (key) => (key ? t(key.mode === "minor" ? "{note} Minor" : "{note} Major", { note: key.note ?? NOTES[key.root] }) : t("Chromatic"));
-const tempo = (b) => (b?.bpm ? `${b.bpmGuess ? "~" : ""}${b.bpm} BPM` : "");
+const tempo = (b) => (b?.bpm ? `${b.bpmGuess ? "~" : ""}${String(b.bpm).replace(".", lang === "fr" ? "," : ".")} BPM` : "");
 const same = (a, b) => a?.root === b?.root && a?.mode === b?.mode;
 const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":").replace(/^0:0?/, "");
 const picture = (id) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
@@ -736,7 +738,7 @@ $("#star").addEventListener("click", async (e) => {
 
 // One tap starts a recording. To stop it, hold: a stray tap can't cut a jam in two.
 const rec = $("#rec");
-let hold = 0, started = 0;
+let hold = 0, started = 0, stopping = false; // stopping: this press began during a recording, so letting go, even much later, starts nothing
 const record = async (on) => {
   rec.disabled = true;
   rec.classList.add("busy");
@@ -746,8 +748,12 @@ const record = async (on) => {
   started = Date.now();
   render();
 };
-rec.addEventListener("click", () => !now.recording && Date.now() - started > 1000 && record(true));
+rec.addEventListener("click", () => {
+  if (!stopping && !now.recording && Date.now() - started > 1000) record(true);
+  stopping = false;
+});
 rec.addEventListener("pointerdown", () => {
+  stopping = !!now.recording;
   if (!now.recording) return;
   rec.classList.add("held");
   clearTimeout(hold);

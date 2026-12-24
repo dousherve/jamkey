@@ -2,6 +2,7 @@
 const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 // B♭ when that's how the beat's author wrote it, else A♯.
 const keyName = (key, language = lang) => (key.mode === "minor" ? t("{note} Minor", { note: key.note ?? NOTES[key.root] }, language) : t("{note} Major", { note: key.note ?? NOTES[key.root] }, language));
+const bpmText = (bpm) => String(bpm).replace(".", lang === "fr" ? "," : "."); // 142.5, or 142,5
 
 // Messages end with the folder they talk about, as in "Saved in ~/Music/jamkey": make it a link that opens it in the Finder.
 function writeWithLink(el, text, open) {

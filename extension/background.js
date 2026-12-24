@@ -19,7 +19,8 @@ const ask = async (path, body = {}) => {
     const { live } = await chrome.storage.session.get("live");
     answer = { status: "offline", opening: !!live && !live.failed && Date.now() - live.at < 90000 };
   }
-  showRecording(!!answer.recording);
+  const offline = answer.status === "offline";
+  if ("recording" in answer || offline) showRecording(!!answer.recording, offline); // some answers don't say
   return answer;
 };
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
@@ -50,15 +51,15 @@ const listen = async () => {
   let tries = 0;
   while (await isOn()) {
     try {
-      const answer = await (await fetch(HELPER + "/orders", { method: "POST", body: JSON.stringify({ run }) })).json();
+      const asked = Date.now(), answer = await (await fetch(HELPER + "/orders", { method: "POST", body: JSON.stringify({ run }) })).json();
       tries = 0;
-      phone = !!answer.on;
-      await chrome.storage.local.set({ phone });
+      if (phone !== !!answer.on) await chrome.storage.local.set({ phone: phone = !!answer.on });
       if (!phone) break;
       if (answer.run !== run) { // a new helper doesn't know the tabs yet
         run = answer.run;
         for (const { id } of await chrome.tabs.query({})) chrome.tabs.sendMessage(id, { order: "tell" }).catch(() => {});
       }
+      else if (!answer.orders.length && Date.now() - asked < 500) await new Promise((done) => setTimeout(done, 1500)); // it should have waited
       for (const msg of answer.orders) chrome.tabs.sendMessage(msg.tab, msg).catch(() => tell({ tab: msg.tab, gone: true }));
     } catch { // Ableton is opening another set, or it's closed: then the alarm looks again from time to time
       if (!phone || ++tries > 20) break;
@@ -100,13 +101,13 @@ const chooseFolder = async (body) => {
   chrome.action.openPopup().catch(() => {}); // still open, or Chrome isn't in front any more
 };
 
-// "REC" on the toolbar icon, wherever you are in Chrome. The alarm notices when Live is closed meanwhile.
-const showRecording = (recording) => {
+// "REC" on the toolbar icon, wherever you are in Chrome. The alarm notices when Live is closed meanwhile, or back with another set: the recording may still be going on.
+const showRecording = (recording, offline) => {
   chrome.action.setBadgeText({ text: recording ? "REC" : "" });
   chrome.action.setBadgeBackgroundColor({ color: "#ff0033" });
   chrome.action.setBadgeTextColor({ color: "#ffffff" });
   if (recording) chrome.alarms.get("recording").then((a) => a || chrome.alarms.create("recording", { periodInMinutes: 0.5 }));
-  else chrome.alarms.clear("recording");
+  else if (!offline) chrome.alarms.clear("recording");
 };
 chrome.alarms.onAlarm.addListener(() => ask("/status"));
 

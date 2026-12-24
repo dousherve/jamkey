@@ -17,16 +17,19 @@ def answered(r):
 def test_folders():
     tmp = pathlib.Path(tempfile.mkdtemp()); say = tmp / "say"; new = tmp / "Été é jams"; new.mkdir(); locked = tmp / "locked"; locked.mkdir(); locked.chmod(0o500)
     r = Rig(48010, JAMKEY_FAKE_CHOICE=f'sleep .5; cat "{say}"').helper(); s = r.post("/settings")
-    assert s == {"jams": str(r.tmp / "jams"), "beats": os.environ["JAMKEY_BEATS"], "projects": str(r.tmp / "projects"), "singers": s["singers"], "project": None, "keepDays": 0, "quality": "medium", "tempo": False, "jamBeats": True, "lyrics": "fr", "remembered": 0, "choosing": False, "problem": None, "recording": None, "recordProblem": None}, s
+    assert s == {"jams": str(r.tmp / "jams"), "beats": os.environ["JAMKEY_BEATS"], "projects": str(r.tmp / "projects"), "singers": s["singers"], "project": None, "run": s["run"], "current": None, "keepDays": 0, "quality": "medium", "tempo": False, "jamBeats": True, "lyrics": "fr", "remembered": 0, "choosing": False, "problem": None, "recording": None, "recordProblem": None}, s
     say.write_text("\n"); assert r.post("/folder", which="jams")["choosing"]; assert answered(r) == s  # cancelled
     say.write_text(f"{locked}\n"); r.post("/folder", which="jams"); a = answered(r); assert a["problem"] == f"Can't write in {locked}" and a["jams"] == s["jams"], a
     say.write_text(f"{new}\n"); r.post("/folder", which="beats"); r.post("/folder", which="jams"); a = answered(r)  # clicked twice: the last one counts
     assert a["jams"] == str(new) and a["beats"] == s["beats"] and a["problem"] is None, a
     assert r.post("/record", on=True)["recording"]; time.sleep(1); assert r.post("/record", on=False)["jams"] == str(new) and len(list(new.iterdir())) == 1 and not r.jams()
     assert r.post("/settings", keepDays=None)["keepDays"] is None
-    r.p.terminate(); r.p.wait(5); r.helper(); a = r.post("/settings"); assert a["jams"] == str(new) and a["keepDays"] is None, a  # remembered
+    r.p.terminate(); r.p.wait(5); r.helper(); a = r.post("/settings"); assert a["jams"] == str(new) and a["keepDays"] is None and a["run"] != s["run"], a  # remembered
     assert refused(r, "/settings", keepDays=3) == refused(r, "/settings", keepDays=False) == refused(r, "/settings", quality="low") == refused(r, "/settings", tempo=1) == refused(r, "/folder", which="../x") == refused(r, "/open", which="x") == refused(r, "/open") == 400
-    (r.tmp / "settings.json").write_text("[oops"); assert r.post("/settings") == s; r.p.terminate()
+    (r.tmp / "settings.json").write_text("[oops"); assert r.post("/settings") == {**s, "run": a["run"]}; r.p.terminate()
+    # A folder on a disk that's unplugged: the closest one that's there opens.
+    away = tmp / "Volumes"; away.mkdir(); (r.tmp / "settings.json").write_text(json.dumps({"jams": str(away / "SSD/Jams")})); fake = tmp / "open"; fake.write_text(f'#!/bin/sh\necho "$1" >> "{tmp}/opened"\n'); fake.chmod(0o755); away.chmod(0o500)
+    r.env["JAMKEY_OPEN"] = str(fake); r.p.wait(5); r.helper(); assert r.post("/open", which="jams")["jams"] == str(away / "SSD/Jams") and (tmp / "opened").read_text() == f"{away}\n"; r.p.terminate()
 
 def test_links():
     tmp = pathlib.Path(tempfile.mkdtemp()); fake = tmp / "open"; fake.write_text(f'#!/bin/sh\necho "$1" >> "{tmp}/opened"\n'); fake.chmod(0o755)

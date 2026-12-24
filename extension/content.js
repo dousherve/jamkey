@@ -4,6 +4,7 @@ const source = (b) => (b.source === "description" ? t("from the description") : 
 const BEAT = /\btype\s*beat|\binstru(?:mental)?s?\b|\b(?:free|rap|trap|drill)\s+beat|\briddim\b|\bbeat\s+(?:instrumental|rap)|\bprod(?:\.|\s+by)/i;
 
 let beat = null; // what page.js read: { id, title, description }
+let mini = null; // the last one, while it goes on in YouTube's small player
 let shown = null; // the helper's last answer
 let timer = 0;
 let on = false; // the switch in the toolbar icon's sheet, read below
@@ -186,6 +187,7 @@ const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i
 let recording = null; // when the recording started
 let singers = []; // the voice tracks in Live, and who is armed
 let project = null; // the saved set open in Live, if any: jamkey changes nothing in it
+let helper = {}; // which one answered last, and the beat it was following: { run, current }
 let changed = -Infinity; // when the language did
 let notice = { say: () => "", until: 0 }; // problem: what the helper said, if it's from there
 
@@ -199,6 +201,8 @@ function renderRecording() {
 // Every answer says whether we're recording, and what went wrong if we aren't any more.
 function hearRecording(b, asked = false, before = recording) {
   if (!("recording" in b)) return;
+  const old = helper;
+  if (b.run) helper = { run: b.run, current: b.current };
   if (b.singers) [singers, project] = [b.singers, b.project];
   if (notice.problem && b.recordProblem && Date.now() < changed + 1500) notice.problem = b.recordProblem; // the same one, in the other language
   const problem = b.recordProblem && (asked || (recording && b.recordProblem !== notice.problem));
@@ -208,19 +212,24 @@ function hearRecording(b, asked = false, before = recording) {
   recording = b.recording;
   if (started) tellPosition();
   if (shown) render(shown);
+  // Live has opened another set, and started another helper with it: the beat that the last one was following needs its key there too.
+  if (old.run && helper.run !== old.run && old.current && old.current === here()?.id) play(true);
 }
 
 // Where the beat is, for the recording's log. Hidden tabs too: Live often covers Chrome.
 const video = () => document.querySelector("#movie_player video");
+const here = () => beat ?? mini, heard = () => video()?.paused === false;
 function tellPosition(gone = false) {
-  const v = video();
-  if (!on || !recording || !beat || !v) return;
+  const v = video(), { id } = here() ?? {};
+  if (!on || !recording || !id) return;
   const ad = document.querySelector("#movie_player")?.classList.contains("ad-showing");
-  const playing = gone !== true && !ad && !v.paused && !v.ended && v.readyState > 2;
-  const body = { id: beat.id, at: Date.now(), t: v.currentTime, rate: v.playbackRate, playing };
-  chrome.runtime.sendMessage({ path: "/position", body }).then((b) => (b?.status === "offline" ? play() : b && hearRecording(b)), () => {});
+  const playing = gone !== true && !!v && !ad && !v.paused && !v.ended && v.readyState > 2;
+  if (playing && location.pathname === "/watch" && new URLSearchParams(location.search).get("v") !== id) return; // on to the next beat: page.js says so in a moment
+  const body = { id, at: Date.now(), t: v?.currentTime ?? 0, rate: v?.playbackRate ?? 1, playing };
+  // No answer: only the tab whose beat was followed looks for the next helper, or another one could put its own beat's key.
+  chrome.runtime.sendMessage({ path: "/position", body }).then((b) => (b?.status === "offline" ? (helper.current ?? id) === id && play() : b && hearRecording(b)), () => {});
 }
-for (const event of ["playing", "pause", "seeked", "ratechange", "waiting", "ended"])
+for (const event of ["playing", "pause", "seeked", "ratechange", "waiting", "ended", "emptied"])
   document.addEventListener(event, (e) => { if (e.target.matches?.("#movie_player video")) { tellPosition(); tellPhone(); } }, true);
 document.addEventListener("durationchange", (e) => e.target.matches?.("#movie_player video") && tellPhone(), true);
 addEventListener("pagehide", () => { tellPosition(true); tellPhone({ gone: true }); });
@@ -273,7 +282,7 @@ function render(b) {
     if (name && o.text !== name) o.text = name;
   }
   select.options[select.length - 1].disabled = !ready;
-  bpm.textContent = b.bpm ? `${b.bpmGuess ? "~" : ""}${b.bpm} BPM` : "";
+  bpm.textContent = b.bpm ? `${b.bpmGuess ? "~" : ""}${bpmText(b.bpm)} BPM` : "";
   next.hidden = !ready || !(b.options?.length > 1);
   live.hidden = b.status !== "offline" || b.opening;
   jam.hidden = ["offline", "error"].includes(b.status); // the jams come from the helper too
@@ -329,9 +338,9 @@ star.addEventListener("click", async () => {
   star.classList.add("done");
   setTimeout(() => star.classList.remove("done"), 1500);
 });
-// Tracks may be armed in Ableton itself.
+// Tracks may be armed in Ableton itself, and Ableton may open another set, even while it covers Chrome.
 setInterval(async () => {
-  if (!on || badge.hidden || document.visibilityState !== "visible" || ["offline", "error"].includes(shown?.status)) return;
+  if (!on || (beat ? badge.hidden : !mini) || !(heard() || (beat && document.visibilityState === "visible")) || ["offline", "error"].includes(shown?.status)) return;
   const b = await chrome.runtime.sendMessage({ path: "/status" }).catch(() => null);
   if (b && b.status !== "offline") hearRecording(b);
 }, 2000);
@@ -357,9 +366,10 @@ async function fetchBeat(path, again, name) {
   if (!id) return;
   underWay.push(path);
   renderGet();
-  let b = await send(path, { again, name }), told;
+  let b = await send(path, { again, name }), told, last;
   const now = () => (path === "/make" ? b.making : b.download) ?? {};
   while (DOING.includes(now().state)) {
+    last = now().state;
     if (now().state !== "downloading") opening = Date.now();
     if (now().problem && !told) { // it opens, but its beat isn't in your folder
       told = now().problem;
@@ -373,6 +383,7 @@ async function fetchBeat(path, again, name) {
   const { state, folder, problem = b.problem } = now(), during = !!recording;
   if (problem ?? b.error) tell(() => problem ?? (b.error === "not found" ? t("Restart Ableton Live to finish updating jamkey.") : t("That didn't work. Details are in helper.log.")));
   else if (state === "saved") tell(() => t("The beat is in {folder}", { folder }));
+  else if (!state && last === "downloading") tell(() => t("The download was cut short: Ableton closed or opened another set. Try again."));
   else if (state === "made") tell(() => (during ? t("Open it after the jam: the project is in {folder}", { folder }) : t("The project is in {folder}", { folder })));
   play(); // the menu may have changed, or Live be opening the set
 }
@@ -411,28 +422,29 @@ for (const type of ["keydown", "keypress", "keyup", "beforeinput", "input", "com
   }, true);
 
 async function ask(path, extra = {}) {
-  const id = beat?.id;
+  const id = here()?.id;
   if (!id || !on) return;
   clearTimeout(timer);
   let b;
   try { b = await chrome.runtime.sendMessage({ path, body: { id, ...extra } }); } catch { b = { status: "error" }; }
-  if (beat?.id !== id || !b || !on) return; // moved on to another beat, or turned off
+  if (here()?.id !== id || !b || !on) return; // moved on to another beat, or turned off
   if (b.status === "offline" && Date.now() - opening < 90000) b.opening = true;
-  shown = b;
-  hearRecording(b);
-  render(b);
+  if (beat) render(b); // the small player has no badge
   if (b.status === "listening") timer = setTimeout(() => ask("/beat"), 700);
-  // Ableton opened later, or still loading the set: keep trying while this tab is on screen.
-  else if (b.status === "offline" || (b.status === "ready" && !b.voices)) timer = setTimeout(play, 4000);
+  // Ableton opened later, or still loading the set: keep trying while this tab is on screen. Not with a project open: the next set comes with another helper.
+  else if (b.status === "offline" || (b.status === "ready" && !b.voices && !b.project)) timer = setTimeout(play, 4000);
+  if (path === "/play" && b.run) helper = b; // this helper has the beat now
+  hearRecording(b);
 }
 
+const about = () => { const { title, author, description } = here(); return { title, author, description }; };
 const play = (force = false, again = false) => {
   // Live may cover Chrome, but a playing beat is the one we hear.
-  if (beat && (document.visibilityState === "visible" || video()?.paused === false)) ask("/play", { title: beat.title, author: beat.author, description: beat.description, force: force === true, again });
+  if (heard() ? here() : beat && document.visibilityState === "visible") ask("/play", { ...about(), force: force === true, again });
 };
 const choose = (v) => {
   const [mode, i] = v.split(":");
-  ask("/choose", mode === "chromatic" ? { mode } : { mode, root: Number(i) });
+  if (beat) ask("/choose", { ...about(), mode, ...(mode !== "chromatic" && { root: Number(i) }) }); // a helper that has just started may not know the beat yet
 };
 const tryNext = () => {
   const options = shown?.options?.map(value);
@@ -443,10 +455,14 @@ window.addEventListener("message", (e) => {
   if (e.source !== window || !e.data) return;
   if ("jamkeyNext" in e.data) { upNext = e.data.jamkeyNext; tellPhone(); }
   if ("jamkeyVolume" in e.data) { volume = e.data.jamkeyVolume; tellPhone(); }
-  if ("jamkeyAd" in e.data) tellPhone();
+  if ("jamkeyAd" in e.data) { tellPhone(); tellPosition(); }
   if (!("jamkey" in e.data)) return;
-  beat = e.data.jamkey;
+  const old = here(), now = e.data.jamkey, still = !now && e.data.still;
+  if (old && old.id !== now?.id && !still) tellPosition(true);
+  mini = still ? old : null;
+  beat = now;
   tellPhone();
+  tellPosition();
   shown = null;
   clearTimeout(timer);
   closeName();
@@ -512,7 +528,7 @@ const turn = (value) => {
   if (on) return play();
   clearTimeout(timer);
   badge.hidden = true;
-  if (beat) chrome.runtime.sendMessage({ path: "/stop", body: { id: beat.id } }).catch(() => {});
+  if (here()) chrome.runtime.sendMessage({ path: "/stop", body: { id: here().id } }).catch(() => {});
 };
 // The settings sheet asks about this tab's video, and may say it's a beat after all.
 chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
