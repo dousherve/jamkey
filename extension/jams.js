@@ -312,7 +312,7 @@ function drawBeat(jam, beat, words) {
   };
 
   // The lyrics: a few lines, which follow what you hear, or all of them.
-  const lines = beat.lyrics ?? [], several = new Set(lines.map((l) => l.singer)).size > 1, more = $(".more", el), copy = $(".copy", el);
+  const lines = beat.lyrics ?? [], several = new Set(jam.beats.flatMap((b) => b.singers)).size > 1, more = $(".more", el), copy = $(".copy", el);
   const rows = lines.map((l) => {
     const row = document.createElement("button"), [at, name, text] = ["soft", "who", "words"].map((c) => { const s = document.createElement("span"); s.className = c; return s; });
     row.className = "line";

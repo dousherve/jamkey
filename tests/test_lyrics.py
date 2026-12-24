@@ -51,6 +51,8 @@ def test_line_cutting():
     assert abs(got[2][0] - got[1][1] - .6) < .06 and all(a[1] <= b[0] + .001 for a, b in zip(got, got[1:])), got
     assert lyrics.lines([(20, 23, " Oui.")], loud) == [] and lyrics.lines([(1, 1.2, " ...")], loud) == [] and lyrics.lines([], loud) == []  # heard in silence
     assert lyrics.lines([(1.0, 1.2, "C'est"), (1.2, 1.4, "ça"), (1.4, 1.6, "!")], loud)[0][2] == "C'est ça!"
+    room = np.zeros(200); room[20:60] = 8; room[80:100] = 22  # after a word, two seconds of the beat, faint in the mic, then the next word, short and loud
+    assert lyrics.lines([(0.5, 5.2, "Oui")], room) == [[4.0, 5.0, "Oui"]]
 
 def test_long_jam():
     # Five minutes without a breath: cut in pieces, sent in several times, and no word lost or written twice.

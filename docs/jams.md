@@ -9,7 +9,7 @@ Click the last button in the recording pill, or the jamkey icon in Chrome's tool
 
 - **What you see:** your jams, latest first, with the beats you sang on. Starred ones come first, and beats nobody sang on are folded away. The voice is green in the waveform.
 - **Listen:** click the play button, or anywhere in the waveform. It sounds as you heard it live, if your sound card has a [loopback](recording.md#which-sound-card).
-- **Lyrics:** what was sung is written under each beat, with the singer's name if there are several. Click a line to listen from there. See [Lyrics](lyrics.md).
+- **Lyrics:** what was sung is written under each beat, with the singer's name if several people sang in the jam. Click a line to listen from there. See [Lyrics](lyrics.md).
 - **Search:** looks in lyrics, titles, names and notes. Accents and capitals don't matter, and the start of a word is enough. If nothing has all your words, you get the closest lines.
 - **Star, name, note:** star the beats you like, click a jam's date to give it a name, and add a note under any beat. **Starred** at the top shows only those.
 - **Show in Finder:** opens the jam's folder. See [what's in it](recording.md#where-it-goes).

@@ -83,9 +83,9 @@ def loudness(folder):
 
 
 def loud(voice):
-    """For every BLOCK, whether it's above this room's silence."""
+    """For every BLOCK, how many dB it is above this room's silence. 0: silence."""
     level = 20 * np.log10(np.maximum(voice, 1e-6))
-    return level > np.clip(np.percentile(level, 10) + 14, -52, -36)
+    return np.maximum(level - np.clip(np.percentile(level, 10) + 14, -52, -36), 0)
 
 
 def singing(voice, gap=2.0, pad=0.5, least=0.4):

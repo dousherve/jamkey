@@ -143,7 +143,8 @@ def heard(start, end, loud):
             parts.append([k, k + 1])
     if not parts:
         return None
-    i, j = max(parts, key=lambda p: p[1] - p[0])  # the others are the ends of its neighbours
+    # Long and loud: the others are the ends of its neighbours, or the beat, faint in the mic.
+    i, j = max(parts, key=lambda p: sum(loud[p[0]:p[1]]))
     return max(start, i * sound.BLOCK), min(end, j * sound.BLOCK)
 
 
