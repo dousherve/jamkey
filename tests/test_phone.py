@@ -108,6 +108,7 @@ def test_buttons():
     assert p.ask("/singer", name="LH")["singers"]; assert r.got[-1] == {"arm": "LH"} or {"arm": "LH"} in r.got; assert p.ask("/star") ["starred"] is False
     assert not any("arm" in g for g in r.got if g != {"arm": "LH"}); n = sum("arm" in g for g in r.got); assert p.ask("/record", on=True)["recording"] and sum("arm" in g for g in r.got) == n  # recording arms nobody
     assert p.ask("/star")["starred"] and p.ask("/record", on=False)["recording"] is None and len(r.jams()) == 1 and '"star"' in (r.jams()[0] / "log.jsonl").read_text()
+    tab(1, A, playing=True); assert {"tab": 1, "order": "look"} in does("/download", id=A)  # YouTube shows it too, and goes on by itself
     r.post("/player", tab=1, gone=True); r.post("/player", tab=2, gone=True); r.post("/player", tab=3, gone=True); assert p.ask("/state")["youtube"] is False and p.ask("/player", do="play")["problem"] == no
     r.p.terminate(); r.p.wait(5); r.env["JAMKEY_FAKE_MISSING"] = "1"; r.helper(); time.sleep(.3)
     assert [p.ask("/record", on=True, lang=x)["recordProblem"] for x in ("fr", "en")] == ["Branche la carte son pour enregistrer", "Plug in the Scarlett to record"]; r.p.terminate(); r.p.wait(5)

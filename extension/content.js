@@ -115,7 +115,7 @@ root.innerHTML = `
   <span class="dot"></span>
   <span class="words"><select aria-label="Key sent to AutoTune"></select><div class="note"></div></span>
   <span class="bpm"></span>
-  <span class="get"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11.5M7 10.5l5 5 5-5M4 16.5v1.5a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1.5"/></svg><select><option value="" hidden></option><option value="/make"></option><option value="again"></option><option value="/download"></option></select></span>
+  <span class="get"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><select><option value="" hidden></option><option value="/make"></option><option value="again"></option><option value="/download"></option></select></span>
   <input class="name" aria-label="Project name" placeholder="Project name" title="Return makes the project, Escape cancels" spellcheck="false" autocomplete="off" maxlength="200" hidden>
   <button class="next" title="Try the next likely key (Option+K)">Wrong key?</button>
   <button class="retry">Try again</button>
@@ -348,17 +348,21 @@ setInterval(async () => {
 // The beat's Ableton project, or the beat alone: it goes on if you change beats meanwhile.
 const underWay = [];
 let opening = -Infinity; // when Live was opening the project: it closes the helper, then starts another one
-const DOING = ["making", "opening", "downloading"];
+const DOING = ["making", "opening", "downloading"], working = (job) => DOING.includes(job?.state);
+const ARROW = "M12 3.5v11.5M7 10.5l5 5 5-5M4 16.5v1.5a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1.5", CHECK = "m5 12.5 4.5 4.5L19 7.5";
 function renderGet() {
   const [, project, again, alone] = menu.options, words = { "/make": t("Making the project…"), "/download": t("Downloading the beat…") };
   get.hidden = jam.hidden;
   if (get.hidden) closeName();
-  get.classList.toggle("wait", underWay.length > 0);
-  get.title = menu.ariaLabel = words[underWay.at(-1)] ?? t("Get this beat");
+  // A phone may have asked for it too.
+  const doing = underWay.at(-1) ?? (working(shown?.making) ? "/make" : working(shown?.download) ? "/download" : null), saved = shown?.download?.state === "saved";
+  get.classList.toggle("wait", !!doing);
+  get.querySelector("path").setAttribute("d", !doing && (saved || shown?.made) ? CHECK : ARROW);
+  get.title = menu.ariaLabel = words[doing] ?? (saved ? t("Beat downloaded") : t("Get this beat"));
   project.text = shown?.made ? t("Open the project") : t("Open in Ableton");
   again.text = t("Make a new one");
   again.hidden = !shown?.made;
-  alone.text = t("Download the beat");
+  alone.text = saved ? t("Beat downloaded") : t("Download the beat"); // choosing it again says where it is
 }
 async function fetchBeat(path, again, name) {
   const id = beat?.id, send = (path, body) => chrome.runtime.sendMessage({ path, body: { id, ...body } }).catch(() => ({ status: "error" }));
@@ -368,7 +372,7 @@ async function fetchBeat(path, again, name) {
   renderGet();
   let b = await send(path, { again, name }), told, last;
   const now = () => (path === "/make" ? b.making : b.download) ?? {};
-  while (DOING.includes(now().state)) {
+  while (working(now())) {
     last = now().state;
     if (now().state !== "downloading") opening = Date.now();
     if (now().problem && !told) { // it opens, but its beat isn't in your folder
@@ -379,6 +383,7 @@ async function fetchBeat(path, again, name) {
     b = await send("/beat");
   }
   underWay.splice(underWay.indexOf(path), 1);
+  if (b.id && b.id === shown?.id) shown = { ...shown, making: b.making, download: b.download, made: b.made };
   renderGet();
   const { state, folder, problem = b.problem } = now(), during = !!recording;
   if (problem ?? b.error) tell(() => problem ?? (b.error === "not found" ? t("Restart Ableton Live to finish updating jamkey.") : t("That didn't work. Details are in helper.log.")));
@@ -429,8 +434,10 @@ async function ask(path, extra = {}) {
   try { b = await chrome.runtime.sendMessage({ path, body: { id, ...extra } }); } catch { b = { status: "error" }; }
   if (here()?.id !== id || !b || !on) return; // moved on to another beat, or turned off
   if (b.status === "offline" && Date.now() - opening < 90000) b.opening = true;
+  if (working(b.making)) opening = Date.now();
   if (beat) render(b); // the small player has no badge
   if (b.status === "listening") timer = setTimeout(() => ask("/beat"), 700);
+  else if (!underWay.length && (working(b.making) || working(b.download))) timer = setTimeout(() => ask("/beat"), 1000); // asked for from a phone, or before this page was reloaded
   // Ableton opened later, or still loading the set: keep trying while this tab is on screen. Not with a project open: the next set comes with another helper.
   else if (b.status === "offline" || (b.status === "ready" && !b.voices && !b.project)) timer = setTimeout(play, 4000);
   if (path === "/play" && b.run) helper = b; // this helper has the beat now

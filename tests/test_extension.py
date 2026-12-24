@@ -205,6 +205,20 @@ def test_a_download_cut_short():
       state = { state: "downloading" }; await w.wait(9000); await get(); h.again(); state = null; await w.wait(1000); assert.match(w.badge(".note").written, /^The download was cut short/); // the next helper was already there
       await w.wait(20000); state = { state: "downloading" }; await get(); state = { state: "saved", folder: "~/Prods" }; await w.wait(1000); assert.equal(w.badge(".note").written, "The beat is in ~/Prods");""")
 
+def test_the_checkmark():
+    """Once the beat is here, whoever asked for it: this page, a phone, or the page before it was reloaded."""
+    node(r"""
+      const more = { download: null, making: null, made: false }, h = helper({ more: () => ({ ...more }) }), w = await tab(h), get = w.badge(".get"), menu = w.badge(".get select");
+      const icon = () => ({ M: "arrow", m: "check" })[get.querySelector("path").getAttribute("d")[0]] + (get.classList.contains("wait") ? ", blinking" : ""), alone = () => menu.options[3].text;
+      await w.starts(A); assert.deepEqual([icon(), alone(), get.title], ["arrow", "Download the beat", "Get this beat"]);
+      more.download = { state: "downloading" }; menu.value = "/download"; menu.fire("change"); await w.wait(1500); assert.equal(icon(), "arrow, blinking"); // from here
+      more.download = { state: "saved", folder: "~/Prods" }; await w.wait(1000); assert.deepEqual([icon(), alone(), get.title], ["check", "Beat downloaded", "Beat downloaded"]);
+      more.download = null; await w.starts(B); assert.equal(icon(), "arrow"); // another beat
+      more.download = { state: "downloading" }; w.eval('obey({ order: "look" })'); await settle(); assert.deepEqual([icon(), get.title], ["arrow, blinking", "Downloading the beat…"]); // from a phone
+      more.download = { state: "saved", folder: "~/Prods" }; await w.wait(1100); assert.equal(icon(), "check"); w.forget(); await w.wait(20000); assert.equal(w.of("/beat").length, 0); // and that's it
+      more.download = null; more.making = { state: "making" }; await w.starts(A); assert.equal(icon(), "arrow, blinking"); more.making = null; more.made = true; await w.wait(1100); assert.deepEqual([icon(), get.title], ["check", "Get this beat"]); // a project
+      more.made = false; more.download = { state: "downloading" }; await w.starts(B); more.download = { state: "failed", problem: "No" }; await w.wait(1100); assert.equal(icon(), "arrow");""")
+
 def test_rec_in_the_toolbar():
     node(r"""
       const h = helper({ recording: 1.7e12 }), w = world((path, body) => (path === "/player" ? {} : path === "/make" ? { problem: "Another project is being made." } : path === "/orders" ? (h.up ? { on: false } : Promise.reject()) : h.answer(path, body)));

@@ -92,7 +92,7 @@ You don't need to record a jam to work on a beat. Click the arrow next to the BP
 
 Good to know:
 
-- It takes a few seconds, and the arrow blinks meanwhile. You can already change beats.
+- It takes a few seconds, and the arrow blinks meanwhile. You can already change beats. Then it becomes a checkmark, on YouTube and on your phone, whichever you used. Choose **Beat downloaded** in the menu to see where the file is.
 - **Quality:** Medium or Highest, in the settings. Both start from the best sound YouTube has. YouTube compresses everything it gets, so the producer's own WAV is still better if you buy the beat.
 - If the key is still being found, the project waits for it. If there's none, the project has no key.
 - Either way, the beat goes in `~/Music/jamkey/Prods`, or the folder you chose in the settings. You asked for it, so jamkey never deletes it.

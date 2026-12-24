@@ -43,6 +43,7 @@ const FRENCH = {
   "No mic in Ableton. Is the sound card connected?": "Pas de micro dans Ableton. Carte son branchée ?",
   "Get this beat": "Récupérer la prod",
   "Download the beat": "Télécharger la prod",
+  "Beat downloaded": "Prod téléchargée",
   "Project name": "Nom du projet",
   "Return makes the project, Escape cancels": "Entrée crée le projet, Échap annule",
   "Downloading the beat…": "Téléchargement de la prod…",

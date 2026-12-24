@@ -484,6 +484,7 @@ def on_the_mac(start, body, **more):
     except project.Problem as e:
         raise Problem(pathless(e.args[0]))
     wanted = video
+    look()
     return picture()
 
 
