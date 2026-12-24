@@ -376,6 +376,7 @@ function renderGet() {
   get.classList.toggle("wait", !!doing);
   get.querySelector("path").setAttribute("d", !doing && (saved || shown?.made) ? CHECK : ARROW);
   get.title = menu.ariaLabel = words[doing] ?? (saved ? t("Beat downloaded") : t("Get this beat"));
+  if (menu.matches(":open")) return; // Chrome closes a menu and opens it again when its words are written, even the same ones
   project.text = shown?.made ? t("Open the project") : t("Open in Ableton");
   again.text = t("Make a new one");
   again.hidden = !shown?.made;

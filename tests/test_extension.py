@@ -345,6 +345,14 @@ def test_the_checkmark():
       more.download = null; more.making = { state: "making" }; await w.starts(A); assert.equal(icon(), "arrow, blinking"); more.making = null; more.made = true; await w.wait(1100); assert.deepEqual([icon(), get.title], ["check", "Get this beat"]); // a project
       more.made = false; more.download = { state: "downloading" }; await w.starts(B); more.download = { state: "failed", problem: "No" }; await w.wait(1100); assert.equal(icon(), "arrow");""")
 
+def test_an_open_menu_is_left_alone():
+    """Chrome closes a menu and opens it again as soon as its words are written, even the same ones."""
+    node(r"""
+      const more = { made: false }, w = await tab(helper({ more: () => ({ ...more }) })), menu = w.badge(".get select"); await w.starts(A); let written = 0, words = menu.options[1].text;
+      for (const o of menu.options) { let text = o.text; Object.defineProperty(o, "text", { get: () => text, set: (x) => { text = x; written++; } }); }
+      menu.is = ":open"; more.made = true; w.eval('obey({ order: "look" })'); await w.wait(5000); assert.deepEqual([written, menu.options[1].text], [0, words]);
+      menu.is = null; await w.wait(2100); assert.equal(menu.options[1].text, "Open the project");""")
+
 def test_it_pauses_when_the_project_is_ready():
     node(r"""
       const h = helper(), w = await tab(h), paused = () => w.video.paused; await w.starts(A); await w.wait(60000); assert(!paused()); // Live asks whether to save: the old set is still there, and so is its helper
