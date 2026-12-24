@@ -322,7 +322,7 @@ function renderMic() {
   mic.hidden = !singers.length || singers.length > 4 || !!project || rec.hidden;
   if (mic.children.length !== singers.length) mic.replaceChildren(...singers.map(() => document.createElement("button")));
   singers.forEach(({ name, armed }, i) => {
-    const button = mic.children[i], who = name.replace(/^\d+\s+/, ""); // Live shows "2 LH" for the second track
+    const button = mic.children[i], who = name.replace(/^\d+\s+/, ""); // Live shows "2 Nova" for the second track
     if (button.textContent !== who) button.textContent = who;
     button.ariaPressed = String(armed);
     button.title = armed ? t("{who} is singing. Click to turn the mic off in Ableton.", { who }) : t("Give the mic to {who}", { who });

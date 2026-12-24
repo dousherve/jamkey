@@ -1,7 +1,7 @@
 const $ = (s, from = document) => from.querySelector(s);
 const PLAY = "M4 2.2v11.6L13.5 8z", PAUSE = "M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z";
 const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":").replace(/^0:0?/, "");
-const plain = (track) => track.replace(/^\d+\s+/, ""); // Live shows "2 LH" for the second track
+const plain = (track) => track.replace(/^\d+\s+/, ""); // Live shows "2 Nova" for the second track
 speak(document);
 
 async function post(path, body = {}) {

@@ -69,7 +69,7 @@ async function showLive() {
   $("#liveTitle").textContent = opening ? t("Opening Ableton…") : t("jamkey needs Ableton");
   $("#liveNote").textContent =
     opening ? t("The settings show up here when it's ready.") :
-    live?.failed ? t("It couldn't be opened from here. Open it yourself, or run install.sh again.") :
+    live?.failed ? t("It couldn't be opened from here. Open it yourself, or install jamkey again.") :
     live?.running ? t("It's open, but jamkey isn't on in it. In Live, check Settings > Tempo & MIDI.") :
     t("Open it to sync keys and change the settings.");
 }

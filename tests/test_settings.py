@@ -1,6 +1,6 @@
 """Settings and kept beats, with a pretend folder dialog. No internet, no windows."""
-import json, os, pathlib, tempfile, time, urllib.error
-os.environ["JAMKEY_SETTINGS"] = tempfile.mkdtemp() + "/settings.json"; os.environ["JAMKEY_BEATS"] = tempfile.mkdtemp() + "/beats"; os.environ["JAMKEY_TEMPLATES"] = tempfile.mkdtemp()
+import json, os, pathlib, plistlib, tempfile, time, urllib.error
+os.environ["JAMKEY_SETTINGS"] = tempfile.mkdtemp() + "/settings.json"; os.environ["JAMKEY_BEATS"] = tempfile.mkdtemp() + "/beats"; os.environ["JAMKEY_TEMPLATES"] = tempfile.mkdtemp(); os.environ["JAMKEY_LANGUAGE"] = "fr-FR"
 from test_jam import Rig
 import beatfiles, settings
 HOME = pathlib.Path.home()
@@ -13,6 +13,13 @@ def answered(r):
     for _ in range(50):
         if not (s := r.post("/settings"))["choosing"]: return s
         time.sleep(.1)
+
+def test_the_language_you_sing_in():
+    """The Mac's, until you choose. Chinese isn't one that jamkey writes, and a Mac without the setting is fine."""
+    real = os.environ.pop("JAMKEY_LANGUAGE"); home, settings.Path = settings.Path, type("P", (), {"home": staticmethod(lambda: tmp)}); tmp = pathlib.Path(tempfile.mkdtemp()); prefs = tmp / "Library/Preferences"; prefs.mkdir(parents=True)
+    def first(*languages): (prefs / ".GlobalPreferences.plist").write_bytes(plistlib.dumps({"AppleLanguages": list(languages)})); return settings.mac_language()
+    assert settings.mac_language() == "en" and first("fr-FR", "en-US") == "fr" and first("es-419") == "es" and first("zh-Hans-CN", "fr-FR") == "en" and first() == "en"
+    (prefs / ".GlobalPreferences.plist").write_bytes(b"?"); assert settings.mac_language() == "en"; settings.Path = home; os.environ["JAMKEY_LANGUAGE"] = real
 
 def test_folders():
     tmp = pathlib.Path(tempfile.mkdtemp()); say = tmp / "say"; new = tmp / "Été é jams"; new.mkdir(); locked = tmp / "locked"; locked.mkdir(); locked.chmod(0o500)
