@@ -4,7 +4,7 @@ You're at the mic, the Mac isn't. A page on your phone has the buttons you need:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/phone-dark.webp">
-  <img alt="The phone page: a search field, the beat with its key and BPM, the position, restart, pause and next, the volume, two large buttons for Nova and Juno, a star, and the red recording button that says Hold to stop." src="images/phone-light.webp" width="320">
+  <img alt="The phone page: a search field, the beat with its key and BPM, the position, restart, pause and next, the volume, a wide button for Nova, whose mic is on, and one for Juno under it, a star, and the red recording button that says Hold to stop." src="images/phone-light.webp" width="320">
 </picture>
 
 1. On the Mac, click the jamkey icon in Chrome's toolbar and then **Control from a phone**, and turn it on. Live must be open. If the Mac asks to accept incoming connections, allow it.
