@@ -204,7 +204,8 @@ class jamkey(ControlSurface):
 
         def ours():
             try:
-                return song.file_path == path and os.path.basename(path) == plan["set"] and os.path.getsize(path) == plan["size"]
+                # Not by comparing names: Live may spell "É" in two characters, and jamkey in one.
+                return song.file_path == path and os.path.samefile(path, os.path.join(folder, plan["set"])) and os.path.getsize(path) == plan["size"]
             except OSError:
                 return False
         if not ours():

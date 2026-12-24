@@ -142,6 +142,12 @@ def project(tracks=None, plan={}, name="Dark.als", ticks=150):
     return opened(str(folder / name), ticks, tracks or [Track("Beat", tuned=False), voice("LH"), voice("Napp")])
 
 
+def test_accents():
+    """Live spells "À" in two characters, and jamkey wrote it in one: it's the same set."""
+    for ours, lives in (("PARLE \u00c0 LOLA.als", "PARLE A\u0300 LOLA.als"), ("PARLE A\u0300 LOLA.als", "PARLE \u00c0 LOLA.als")):
+        song, live = project(plan={"set": ours}, name=lives); assert len(song.tracks[0].arrangement_clips) == 1 and song.tempo == 120 and song.root_note == 5; live.disconnect()
+
+
 def test_filled():
     song, live = project(); beat, lh, napp = song.tracks
     assert [Path(c.path).name for c in beat.arrangement_clips] == ["Beat.wav"] and not lh.arrangement_clips and [(Path(c.path).name, c.at) for c in napp.arrangement_clips] == [("1.wav", 8), ("2.wav", 16)] and len(napp.take_lanes) == 2
