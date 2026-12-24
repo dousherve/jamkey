@@ -109,7 +109,7 @@ def test_live():
         def __init__(self, name, values): self.name, self.values, self.max = name, values, len(values) - 1
         def str_for_value(self, v): return self.values[int(v)]
     class Tuner:
-        class_name = "PluginDevice"; can_have_chains = False
+        class_name = "PluginDevice"; class_display_name = "AutoTune"; can_have_chains = False
         def __init__(self): self.parameters = [Menu("Key", live.NAMES), Menu("Scale", ["Chromatic", "Major", "Minor"])]
     folder = pathlib.Path(tempfile.mkdtemp()); (folder / "x.als").write_bytes(b"set"); voice = Track("LH", True)
     song = Thing(tracks=[Track("Beat", False), voice], return_tracks=[], file_path=str(folder / "x.als")); s = live.jamkey.__new__(live.jamkey); Surface.__init__(s, song)

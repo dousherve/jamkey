@@ -16,7 +16,7 @@ You need:
 
 - a Mac with macOS 15 or later
 - Ableton Live 12 (tested with 12.4.17 Intro; Max for Live isn't needed)
-- AutoTune or AutoTune Advanced
+- AutoTune, AutoTune Advanced or Auto-Tune Artist, as an Audio Unit or a VST3
 - Google Chrome on the same Mac
 - to record: a Focusrite Scarlett 2i2 4th Gen, with the mic in input 1
 - [Homebrew](https://brew.sh)
@@ -45,6 +45,8 @@ Live remembers this.
 
 ### 3. Show Key and Scale on each AutoTune
 
+In this README, "AutoTune" means any of the three versions. You can mix them in a set, and each gets the same key.
+
 jamkey can only change settings that Live shows in the plug-in's panel. For each AutoTune in your set:
 
 1. In Live's device view, click the triangle in the AutoTune title bar to unfold its panel.
@@ -52,6 +54,10 @@ jamkey can only change settings that Live shows in the plug-in's panel. For each
 3. Otherwise click **Configure**, change Key and then Scale in the AutoTune window, and click **Configure** again.
 
 Save the set as your default template so you only do this once.
+
+Auto-Tune Artist shows them by itself. Leave **Learn Scale from MIDI** off, and don't bypass or remove notes on its keyboard: Key and Scale are then all it needs.
+
+With another version, like Auto-Tune Pro, jamkey sets the key once Live shows its scales by name. If they're only numbers in Live's panel, it changes nothing rather than guess: open the plug-in's window once.
 
 ### 4. Add the badge to Chrome
 
@@ -137,6 +143,7 @@ Click the jamkey icon in Chrome's toolbar. Except for the switch and the languag
 - **Remembered keys:** how many beats jamkey knows the key of. **Forget all** also forgets the keys you picked by hand. The beat being played keeps its key until you open another one.
 - **Jams, Save in:** where new jams go, `~/Music/jamkey` at first. Jams you already have stay where they are.
 - **Jams, Ableton projects in:** where **Open in Ableton** makes its projects, from a jam or from YouTube, `~/Music/jamkey/Projects` at first.
+- **Jams, Template:** the set that new projects start from, also when you make them on the Jams page or a phone. At first, it's the latest one in Live's `User Library > Templates`. With several, choose one here, for instance if you have one for each computer or each AutoTune. Sets with "backup" in their name aren't listed. With only one, there's nothing to choose, so the setting is hidden.
 - **Jams, Save the beats too:** on at first. Every beat that plays for 10 seconds or more while you record is saved in the jam's folder. jamkey never deletes these.
 - **Downloaded beats, Keep in:** where the beats go, `~/Music/jamkey/Prods` at first. The files are named after the video, ready to drag into Live.
 - **Downloaded beats, Quality:** for every beat jamkey saves for you: the ones you download, those in your projects, and those saved with your jams. Beats you already have stay as they are: to get one again in another quality, delete its file first.
@@ -171,7 +178,7 @@ Good to know:
 - **Open the project** opens the set you saved last in the project's folder, whatever its name.
 - **Save the project in Live to keep your changes.** If you close it without saving, jamkey fills it again the next time you open it. Once saved, jamkey never touches it.
 - While a project is open, playing beats on YouTube doesn't change its key or tempo. That's true of every saved set, not only those jamkey made.
-- The template is the latest set in Live's `User Library > Templates` whose name doesn't contain "backup". If it has clips on its audio tracks, jamkey adds nothing to the project, and says so in Live.
+- The template is the one chosen in the settings, or else the latest set in Live's `User Library > Templates` whose name doesn't contain "backup". If it has clips on its audio tracks, jamkey adds nothing to the project, and says so in Live.
 - Moments when the beat played at another speed can be listened to, but aren't put in the project.
 - Projects go in `~/Music/jamkey/Projects`. You can change that in the settings.
 
@@ -226,12 +233,13 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | No badge on YouTube | If the video wasn't detected as a beat, click the jamkey icon, then **Use it**. Otherwise, check that the toolbar icon is green, then reload the page. Check that jamkey is turned on in `chrome://extensions`. |
 | "jamkey needs Ableton" | Click **Open Ableton**. If Live is already open, check step 2 of the install. If that's fine, look at `helper.log` (below). |
 | "Ableton isn't answering" | Live is probably still loading the set, or showing a dialog. The badge keeps trying. |
-| "No AutoTune with Key and Scale in this set" | Do step 3 for each AutoTune. |
+| "No AutoTune with Key and Scale in this set" | Do step 3 for each AutoTune. If Key and Scale are already there, open the AutoTune window once: until then, Live may not give the names in its menus. |
 | "reload this page" | The extension was updated or reloaded. Reload the YouTube tab. |
 | "No mic in Ableton" | Live can't arm a track without a sound card. Connect it, and choose it in Live's **Settings > Audio**. |
 | "“…” is open in Ableton: its key stays", with your project's name | Open a new set in Live to jam again. If it's already a new set, there's an audio clip in your template: remove it and save the template again. |
 | "jamkey added nothing: this project already has clips" in Live | Your template has clips on its audio tracks. Remove them, save the template, and make a new project. |
 | "There's no template…" | In Live, save your set with **File > Save Live Set As Template**. |
+| "The template “…” is gone" | It was renamed, moved or deleted. Click the jamkey icon and choose another **Template**. |
 | "The beat couldn't be downloaded…" | YouTube sometimes refuses, then accepts a moment later. If it keeps happening, run `brew upgrade yt-dlp`. |
 | "The disk is full…" | Make some room, then try again. Nothing half-made is left behind. |
 | "Plug in the Scarlett to record" | Connect it, then click the red dot again. |

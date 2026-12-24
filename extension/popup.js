@@ -34,11 +34,23 @@ function show(answer) {
     for (const s of switches) s.checked = answer[s.id];
     $("#remembered").textContent = count(answer.remembered, "{n} beat", "{n} beats");
     forget.disabled = !answer.remembered;
+    showTemplates(answer);
     calm();
     for (const row of folders) row.querySelector(".path").textContent = answer[row.dataset.folder];
   }
   paint();
 }
+
+// Which set new projects start from. Nothing to choose with only one, unless the chosen one is gone.
+const template = $("#template");
+function showTemplates({ templates = [], template: chosen = null }) {
+  const gone = chosen !== null && !templates.includes(chosen), names = gone ? [chosen, ...templates] : templates;
+  $("#templateRow").hidden = names.length < 2 && !gone;
+  template.replaceChildren(...[null, ...names].map((name) => new Option(name ?? t("The latest"), JSON.stringify(name))));
+  template.value = JSON.stringify(chosen);
+  $("#templateRow .sub").textContent = gone ? t("It's gone, choose another") : t("For new projects");
+}
+template.addEventListener("change", () => ask("/settings", { template: JSON.parse(template.value) }));
 
 const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":").replace(/^0:0?/, "");
 function tick() {

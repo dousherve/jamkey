@@ -43,17 +43,38 @@ class Menu:
         self._value = v; self.sets += 1
 
 
+# What Live really shows for each version (its Audio Unit, its VST3), seen in Live 12.4.17. Only the start of the Scale menus matters.
+CHROMATIC_FIRST = ["Chromatic", "Major", "Minor", "Harmonic Minor"]
+VERSIONS = {"AutoTune": CHROMATIC_FIRST + ["Dorian"] * 11, "AutoTune Advanced": CHROMATIC_FIRST + ["Dorian"] * 36, "Auto-Tune Artist": ["Major", "Minor", "Chromatic", "Ling Ln", "Just Major", "Just Minor"] + ["Pelog"] * 23}
+
+
+class Squeezed(Menu):
+    """The whole menu in 0..1, as in every VST3. numbers: how Live shows it before the window has been opened. An Audio Unit isn't always squeezed."""
+    def __init__(self, name, labels, value, numbers=False): super().__init__(name, labels, value / (len(labels) - 1)); self.max, self.numbers = 1, numbers
+    def str_for_value(self, v): return "%.2f" % v if self.numbers else self.labels[int(v * (len(self.labels) - 1) + .5)]
+
+
+class Numbered(Menu):
+    def str_for_value(self, v): return str(int(v))
+
+
+class Spelled(Squeezed):
+    """Antares writes the black notes in another way when the scale changes."""
+    def str_for_value(self, v): return {"D#": "Eb", "A#": "Bb"}.get(n := super().str_for_value(v), n)
+
+
 class Track:
     can_be_armed = has_audio_input = True; is_foldable = False
     def __init__(self, name, armed=False, tuned=True):
         self.name, self.arm, self.arrangement_clips, self.take_lanes, self.clip_slots = name, armed, [], [], [Thing(has_clip=False, clip=None)]
-        self.devices = [Thing(class_name="AuPluginDevice", can_have_chains=False, parameters=[Menu("Key", script.NAMES, 7), Menu("Scale", ["Chromatic", "Major", "Minor"], 1)])] if tuned else []
+        self.devices = [tuner("AutoTune", Menu("Key", script.NAMES, 7), Menu("Scale", ["Chromatic", "Major", "Minor"], 1))] if tuned else []
     def create_audio_clip(self, path, at): self.arrangement_clips.append(c := Thing(path=path, at=at, is_audio_clip=True)); return c
     def duplicate_clip_to_arrangement(self, clip, at): self.create_audio_clip(clip.path, at)
     def delete_clip(self, clip): self.arrangement_clips.remove(clip)
     def create_take_lane(self): self.take_lanes.append(lane := Track("", tuned=False)); return lane
 
 
+def tuner(version, *parameters): return Thing(class_name="AuPluginDevice", class_display_name=version, can_have_chains=False, parameters=list(parameters))
 def voice(name, armed=False): return Track(name, armed)
 
 
@@ -120,6 +141,23 @@ def test_recovered_set():
     group, tracks = Odd("Group", tuned=False), [voice("LH", True), voice("Napp")]; group.is_foldable, group.can_be_armed = True, False; [put(tracks[0], NOTES) for put in places.values()]
     song, live = opened("", tracks=[group, *tracks]); [put(tracks[0], SOUND) for put in places.values()]
     assert ask(live, ask="singers")["project"] is None and ask(live, root=9, mode="minor") == {"voices": 2} and ask(live, tempo=130) == {"tempo": 130.0}; song.file_path = "/x/Mine.als"; assert ask(live, tempo=140)["project"] == "Mine" and song.tempo == 130; live.disconnect()
+
+
+def test_versions():
+    """Every version gets the right entry of its own menu, whether Live shows labels, numbers or 0..1. One we don't know is left alone rather than set wrong."""
+    shown = lambda p: p.labels[round(p.value * (len(p.labels) - 1) / p.max)]; at = lambda p: round(p.value * (len(p.labels) - 1), 2)
+    def tuned(root, mode, *devices):
+        lh = voice("LH"); lh.devices = list(devices); song, live = opened("", tracks=[lh]); n = ask(live, root=root, mode=mode)["voices"]; live.disconnect(); return n, [tuple(shown(p) for p in d.parameters) for d in devices]
+    for root, mode in [(None, "chromatic"), *((r, m) for r in range(12) for m in ("major", "minor"))]:
+        all_ways = [tuner(v, *(kind(n, labels, 4) for n, labels in (("Key", script.NAMES), ("Scale", scales)))) for v, scales in VERSIONS.items() for kind in ((Menu, Numbered, Squeezed) if v != "Auto-Tune Artist" else (Squeezed, lambda *a: Squeezed(*a, True)))]  # all in one set
+        all_ways += [tuner(v, Spelled("Key", script.NAMES, 4), Squeezed("Scale", scales, 4)) for v, scales in VERSIONS.items()]
+        n, got = tuned(root, mode, *all_ways); assert n == len(all_ways) == 11 and set(got) == {("E" if root is None else script.NAMES[root], mode.capitalize())}, (root, mode, got)
+        assert root is None or all(abs(at(p) - round(at(p))) < .3 for d in all_ways for p in d.parameters if p.max == 1)  # not on the edge between two entries
+    # Without labels, a name or a menu we don't know: nothing changes, not even the key alone.
+    artist, other = VERSIONS["Auto-Tune Artist"], VERSIONS["AutoTune"]; key = lambda kind=Numbered: kind("Key", script.NAMES, 4)
+    unknown = [tuner("Auto-Tune Pro", key(), Numbered("Scale", artist, 5)), tuner("AutoTune", key(), Numbered("Scale", artist, 5)), tuner("Auto-Tune Pro", key(lambda *a: Squeezed(*a, True)), Squeezed("Scale", artist, 5, True)), tuner("AutoTune Advanced", key(), Menu("Scale", ["Dur", "Moll"], 1))]
+    before = [tuple(shown(p) for p in d.parameters) for d in unknown]; assert tuned(9, "minor", *unknown) == (0, before) and all(p.sets == 0 for d in unknown for p in d.parameters)
+    assert tuned(9, "minor", tuner("Auto-Tune Pro", key(Squeezed), Squeezed("Scale", artist, 5))) == (1, [("A", "Minor")])  # with labels, any version
 
 
 def test_one_that_refuses():

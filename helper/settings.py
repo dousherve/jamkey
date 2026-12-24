@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import unicodedata
 from pathlib import Path
 
 from lang import say, translate
@@ -20,6 +21,7 @@ OPTIONS = {  # the possible values, the default first
     "jamBeats": (True, False),  # save the beats you record over with the jam
     "lyrics": ("fr", "en", "es", "de", "it", "pt", None),  # the language you sing in, None = don't write the lyrics
 }
+TEMPLATES = os.environ.get("JAMKEY_TEMPLATES", "~/Music/Ableton/User Library/Templates")
 # Chrome can't tell an extension where a folder is, so the Mac asks. Floating, or it could open behind Chrome.
 PANEL = """
 ObjC.import("AppKit");
@@ -74,6 +76,17 @@ def option(name):
     return value if allowed(name, value) else OPTIONS[name][0]
 
 
+def templates():
+    """The sets that new projects can start from: {name: path}"""
+    return {unicodedata.normalize("NFC", p.stem): p for p in Path(TEMPLATES).expanduser().glob("[!.]*.als") if "backup" not in p.name.lower()}
+
+
+def template():
+    """The name of the chosen one, even if it's gone. None: the latest."""
+    name = load().get("template")
+    return name if isinstance(name, str) else None
+
+
 def nice(path):
     """A folder the way people write it: ~/Music/jamkey"""
     path, home = Path(path), Path.home()
@@ -85,7 +98,7 @@ def nice(path):
 def view():
     with lock:
         return {**{which: nice(folder(which)) for which in FOLDERS}, **{name: option(name) for name in OPTIONS},
-                "choosing": panel is not None, "problem": problem}
+                "template": template(), "templates": sorted(templates(), key=str.lower), "choosing": panel is not None, "problem": problem}
 
 
 def choose(which, language="en"):
