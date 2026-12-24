@@ -143,7 +143,7 @@ Click the jamkey icon in Chrome's toolbar. Except for the switch and the languag
   - **Highest:** a WAV at 48 kHz, YouTube's usual rate, in 32-bit float. Peaks over 0 dB aren't clipped, which many loud beats have. About 23 MB a minute, so 70 MB for most beats. The difference is hard to hear.
 - **Downloaded beats, Delete:** only for beats downloaded to find their key, never for those you downloaded yourself. When a beat's key isn't written on YouTube, jamkey downloads a small version of the beat, 1 MB or so, to listen to it. It deletes it once the key is found, unless you choose to keep it for 7, 30 or 90 days, or forever: then it keeps an `.m4a` of about 3 MB, whatever the quality above.
 
-jamkey only deletes beats it kept to find their key. Download, rename or move one, and it's yours to keep.
+jamkey only deletes beats it kept to find their key. Download, rename or move one, or use it in Live, and it's yours to keep: jamkey sees the `.asd` file that Live puts beside it.
 
 ## Jams page and Ableton projects
 
@@ -166,6 +166,8 @@ In the project:
 
 Good to know:
 
+- While you record, the project is made but not opened: that would cut AutoTune in the middle of a take.
+- **Open the project** opens the set you saved last in the project's folder, whatever its name.
 - **Save the project in Live to keep your changes.** If you close it without saving, jamkey fills it again the next time you open it. Once saved, jamkey never touches it.
 - While a project is open, playing beats on YouTube doesn't change its key or tempo. That's true of every saved set, not only those jamkey made.
 - The template is the latest set in Live's `User Library > Templates` whose name doesn't contain "backup".
