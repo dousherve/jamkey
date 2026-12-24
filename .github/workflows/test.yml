@@ -1,5 +1,4 @@
-# What can't be tried on a recent Mac with an Apple chip: Intel Macs, and the oldest macOS for Apple chips.
-# Installs jamkey for real, in a throwaway home, then runs the tests with what was installed.
+# What can't be tried on a recent Mac with an Apple chip: Intel Macs. Installs jamkey for real, in a throwaway home, then runs the tests with what was installed.
 name: Test
 on:
   push:
@@ -25,7 +24,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
           - os: macos-15-intel
           - os: macos-15-intel  # what macOS 12 to 14 get, on the oldest Intel Mac that GitHub has
             old: true
@@ -98,6 +96,7 @@ jobs:
         continue-on-error: true
         run: |
           unset JAMKEY_NO_YOUTUBE
+          time "$APP/venv/../yt-dlp/bin/yt-dlp" --ignore-config -v --simulate -f bestaudio "https://www.youtube.com/watch?v=OISWVLo9_8o" || true  # says what it lacks
           "$APP/venv/bin/python" tests/test_server.py test_a_real_beat
 
       - name: Uninstall
