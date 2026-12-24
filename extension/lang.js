@@ -47,6 +47,7 @@ const FRENCH = {
   "Return makes the project, Escape cancels": "Entrée crée le projet, Échap annule",
   "Downloading the beat…": "Téléchargement de la prod…",
   "The beat is in {folder}": "La prod est dans {folder}",
+  "The download was cut short: Ableton closed or opened another set. Try again.": "Téléchargement interrompu : Ableton s'est fermé ou a ouvert un autre set. Réessaie.",
   "The project is in {folder}": "Le projet est dans {folder}",
   "Open it after the jam: the project is in {folder}": "À ouvrir après la jam : le projet est dans {folder}",
   // The settings sheet
@@ -151,6 +152,7 @@ const FRENCH = {
   "Couldn't write the lyrics. Details are in helper.log.": "Impossible d'écrire les paroles. Les détails sont dans helper.log.",
   "No words heard.": "Aucun mot reconnu.",
   "Add a note": "Ajouter une note",
+  "Not saved yet. Open Ableton, and leave this page open until then.": "Pas encore enregistré. Ouvre Ableton, et laisse cette page ouverte en attendant.",
   "Note": "Note",
   "Share": "Partager",
   "Share this part": "Partager ce passage",

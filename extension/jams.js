@@ -31,20 +31,66 @@ $("#message button").addEventListener("click", async () => {
   await chrome.runtime.sendMessage({ path: "/live" });
 });
 
+// What you type or star is sent again until the helper has it: Ableton may be closed, or opening another set.
+const unsaved = new Map(); // the newest of each: { "jam beat what": { jam, id, change, wrong } }
+const cards = new Map(); // { "jam beat": shows there what isn't saved yet, and why }
+let edits = 0, saving = null;
+const withUnsaved = (list) => list.map((jam) => [...unsaved.values()].filter((u) => u.jam === jam.id).reduce((j, { id, change: { name, star, note } }) =>
+  id ? { ...j, beats: j.beats.map((b) => (b.id === id ? { ...b, starred: star ?? b.starred, note: note ?? b.note } : b)) } : { ...j, name }, jam));
+function keep(jam, change, id) {
+  const key = `${jam.id} ${id} ${Object.keys(change)}`;
+  unsaved.delete(key); // so that it goes last: an older one may be on its way
+  unsaved.set(key, { jam: jam.id, id, change });
+  edits++;
+  jams = withUnsaved(jams);
+  save();
+}
+const save = () => (saving ??= (async () => {
+  for (const [key, u] of unsaved) {
+    const answer = await post("/note", { jam: u.jam, id: u.id, ...u.change });
+    if (!answer) {
+      for (const each of unsaved.values()) each.wrong = () => t("Not saved yet. Open Ableton, and leave this page open until then.");
+      break;
+    }
+    if (!answer.id) u.wrong = () => answer.problem ?? t("That didn't work. Details are in helper.log.");
+    else {
+      if (unsaved.get(key) === u) unsaved.delete(key);
+      jams = withUnsaved(jams.map((j) => (j.id === answer.id ? answer : j)));
+    }
+  }
+  saving = null;
+  for (const show of cards.values()) show();
+})());
+function showUnsaved(jam, id, problem) {
+  let told = false;
+  const show = () => {
+    const wrong = [...unsaved.values()].find((u) => u.jam === jam.id && u.id === id && u.wrong)?.wrong;
+    if (wrong || told) problem(wrong);
+    told = !!wrong;
+  };
+  cards.set(`${jam.id} ${id}`, show);
+  show();
+}
+addEventListener("beforeunload", (e) => unsaved.size && e.preventDefault()); // Chrome asks first
+const typing = () => !!document.activeElement?.matches(".name, .note, .project");
+
 async function load() {
-  const answer = await post("/jams");
+  if (unsaved.size) await save(); // before anything is drawn again
+  const known = edits, answer = await post("/jams");
   if (!answer?.jams) {
     const { live } = await chrome.storage.session.get("live");
     const opening = live && !live.failed && Date.now() - live.at < 90000;
     if (jams === null) message(() => (answer ? t("Restart Ableton Live to finish updating jamkey.") : opening ? t("Opening Ableton… Your jams show up here when it's ready.") : t("Open Ableton to see your jams.")), !answer && !opening);
     return;
   }
+  if (jams && (edits !== known || typing())) return; // since we asked. Next time, then
   const before = writes;
   writes = !!answer.canWrite && !!answer.lyrics;
   $(".language").hidden = !answer.canWrite; // an older jamkey still running in Live, or an older macOS
   $(".language select").value = answer.lyrics ?? "";
-  if (writes === before && JSON.stringify(answer.jams) === JSON.stringify(jams)) return;
-  jams = answer.jams;
+  const fresh = withUnsaved(answer.jams);
+  if (writes === before && JSON.stringify(fresh) === JSON.stringify(jams)) return;
+  jams = fresh;
   draw();
 }
 $(".language select").addEventListener("change", async (e) => {
@@ -52,14 +98,15 @@ $(".language select").addEventListener("change", async (e) => {
   load();
 });
 
-// Searching. Accents, capitals and punctuation don't count, and a word can be cut short.
+// Searching. Accents, capitals and punctuation don't count, and a word can be cut short. Notes keep their sign: F# isn't F, B♭ is Bb.
 const folded = new Map();
 function fold(text) {
   if (!folded.has(text)) {
     let out = " ";
     const from = [0]; // where each letter was in the text
     for (let i = 0; i < text.length; i++) {
-      const letter = text[i].normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace("œ", "oe").replace("æ", "ae").replace(/[^\p{L}\p{N}]/gu, " ");
+      let letter = ({ "♯": "#", "♭": "b" }[text[i]] ?? text[i]).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace("œ", "oe").replace("æ", "ae").replace(/[^\p{L}\p{N}#]/gu, " ");
+      if (letter === "#") letter = / ([a-g]|do|re|mi|fa|sol|la|si)$/.test(out) ? "# " : " "; // F#m is F#, then m
       out += letter;
       for (let k = 0; k < letter.length; k++) from.push(i);
     }
@@ -68,8 +115,7 @@ function fold(text) {
   return folded.get(text);
 }
 const has = (text, word) => fold(text).plain.includes(" " + word);
-const typed = (text) => text.replaceAll("♯", "#").replaceAll("♭", "b"); // B♭ and Bb are the same search
-const searched = () => fold(typed($(".search").value)).plain.split(" ").filter(Boolean);
+const searched = () => fold($(".search").value).plain.split(" ").filter(Boolean);
 
 // Text with the searched words marked.
 function write(el, text, words) {
@@ -88,7 +134,7 @@ function write(el, text, words) {
 // The lines of a beat that have these words, or null if neither they nor the beat do.
 function look(jam, beat, words) {
   // "la" and "si" are words before they're notes: a key's French name only counts when you're looking for a key.
-  const wantsKey = /[#♯♭]|(^|\s)(min(eur|or)?|maj(eur|or)?)(\s|$)/i.test($(".search").value), key = beat.key ? typed(`${keyName(beat.key, "en")} ${wantsKey ? keyName(beat.key, "fr") : ""}`) : "";
+  const wantsKey = /[#♯♭]|(^|\s)(min(eur|or)?|maj(eur|or)?)(\s|$)/i.test($(".search").value), key = beat.key ? `${keyName(beat.key, "en")} ${wantsKey ? keyName(beat.key, "fr") : ""}` : "";
   const about = [jam.name, beat.title, beat.author, key, beat.note].join(" ");
   const left = words.filter((w) => !has(about, w)), lines = beat.lyrics ?? [], hits = new Set();
   const all = (text) => left.every((w) => has(text, w)), some = (text) => words.some((w) => has(text, w));
@@ -133,8 +179,8 @@ function draw() {
     return same.el;
   }));
 }
-let typing;
-$(".search").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(() => jams && draw(), 100); });
+let soon;
+$(".search").addEventListener("input", () => { clearTimeout(soon); soon = setTimeout(() => jams && draw(), 100); });
 
 // "Wednesday 23 December", "Mercredi 23 décembre", "Vendredi 1er janvier"
 function day(date) {
@@ -164,20 +210,17 @@ function drawJam(jam, words) {
   fold.hidden = !rest.length;
   say($("summary", el), () => count(rest.length, "{n} beat without singing", "{n} beats without singing"));
   fold.addEventListener("toggle", () => fold.open && fold.children.length === 1 && fold.append(...rest.map((b) => drawBeat(jam, b, words))));
+  const problem = $(".problem", el);
+  showUnsaved(jam, undefined, (words) => { problem.hidden = !words; say(problem, words ?? (() => "")); });
   return el;
 }
-
-const keep = async (jam, change) => {
-  const saved = await post("/note", { jam: jam.id, ...change });
-  if (saved?.id) jams = jams.map((j) => (j.id === saved.id ? saved : j));
-};
 
 function drawBeat(jam, beat, words) {
   const el = $("#beat").content.cloneNode(true).firstElementChild, key = `${jam.id} ${beat.id}`;
   translate(el);
   write($(".title", el), $(".title", el).title = beat.title, words);
   const about = document.createTextNode("");
-  say(about, () => [beat.key ? keyName(beat.key) : t("Chromatic"), beat.bpm && `${beat.bpm} BPM`, beat.sung >= 1 ? t("{who} for {time}", { who: listed(beat.singers.map(plain)) || t("Voice"), time: clock(beat.sung) }) : ""].filter(Boolean).join(" · "), "data");
+  say(about, () => [beat.key ? keyName(beat.key) : t("Chromatic"), beat.bpm && `${bpmText(beat.bpm)} BPM`, beat.sung >= 1 ? t("{who} for {time}", { who: listed(beat.singers.map(plain)) || t("Voice"), time: clock(beat.sung) }) : ""].filter(Boolean).join(" · "), "data");
   const author = document.createElement("span");
   write(author, beat.author ? ` · ${beat.author}` : "", words);
   $(".soft", el).append(about, author);
@@ -187,12 +230,12 @@ function drawBeat(jam, beat, words) {
   star.addEventListener("click", () => {
     beat.starred = !beat.starred;
     star.ariaPressed = String(beat.starred);
-    keep(jam, { id: beat.id, star: beat.starred });
+    keep(jam, { star: beat.starred }, beat.id);
   });
   const note = $(".note", el);
   note.value = beat.note;
   note.classList.toggle("hit", words.some((w) => has(beat.note, w)));
-  note.addEventListener("change", () => { beat.note = note.value.trim(); keep(jam, { id: beat.id, note: beat.note }); });
+  note.addEventListener("change", () => { beat.note = note.value.trim(); keep(jam, { note: beat.note }, beat.id); });
   note.addEventListener("keydown", (e) => e.key === "Enter" && note.blur());
 
   // The waveform: what was heard, with the voice on top in green.
@@ -420,6 +463,7 @@ function drawBeat(jam, beat, words) {
   });
   again.addEventListener("click", () => (beat.suggested ? askName(true) : open(true)));
   choose(null);
+  showUnsaved(jam, beat.id, problem);
   return el;
 }
 audio.addEventListener("pause", () => playing?.show());
@@ -439,4 +483,7 @@ addEventListener("keydown", (e) => {
 });
 languageReady.finally(load);
 // Another jam may have ended, its lyrics be written, or Ableton opened. Not while you're typing or choosing, or a file is being made.
-setInterval(() => document.visibilityState === "visible" && !document.activeElement?.matches(".name, .note, .project") && $(".chosen:not([hidden]), .foot button:disabled") === null && load(), 3000);
+setInterval(() => {
+  if (document.visibilityState === "visible" && !typing() && $(".chosen:not([hidden]), .foot button:disabled") === null) load();
+  else if (unsaved.size) save();
+}, 3000);
