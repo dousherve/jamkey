@@ -61,8 +61,8 @@ def test_first_install():
     m = Mac(FAKE_FOUND="autotune\\n", FAKE_MAKE="1"); assert m.run() == 0 and "couldn't be made" in m.said and "Load unpacked" in m.said, m.said
 
 def test_answers():
-    m = Mac(FAKE_FOUND="autotune\\nadvanced\\nartist\\n"); assert m.talk(["", "3", " LH ,  El Niño "]) == 0 and m.made() == "make|artist|LH|El Niño|" and (m.home / "copied").read_text() == str(m.app / "extension") and "already copied" in m.said, m.said
-    m = Mac(FAKE_FOUND="autotune\\nadvanced\\n"); assert m.talk(["", "9", ""]) == 0 and m.made() == "make|autotune|", m.said
+    m = Mac(FAKE_FOUND="advanced\\nautotune\\nartist\\n"); assert m.talk(["", "3", " Nova ,  El Niño "]) == 0 and m.made() == "make|artist|Nova|El Niño|" and (m.home / "copied").read_text() == str(m.app / "extension") and "already copied" in m.said, m.said
+    m = Mac(FAKE_FOUND="advanced\\nautotune\\n"); assert m.talk(["", "9", ""]) == 0 and m.made() == "make|advanced|", m.said
     m = Mac(FAKE_FOUND="autotune\\n"); assert m.talk(["n"]) == 0 and m.made() is None, m.said
     m = Mac(FAKE_FOUND="autotune\\n"); m.templates(); assert m.talk([""]) == 0 and m.made() is None; m = Mac(FAKE_FOUND="autotune\\n"); m.templates(); assert m.talk(["y", "A, B, C"]) == 0 and m.made() == "make|autotune|A|B|" and "Without: C" in m.said, m.said
     m = Mac(FAKE_FOUND="autotune\\nartist\\n"); assert m.talk([], "--yes") == 0 and m.made() == "make|autotune|", m.said  # said in advance
