@@ -51,7 +51,7 @@ function world(answer) {
     chrome: { i18n: { getUILanguage: () => "en" }, storage: { local: area(stored), session: area(session), onChanged: { addListener: (f) => changes.push(f) } },
       runtime: { sendMessage: ({ path, body }) => request(path, body).catch(() => ({ status: "offline" })), onMessage: { addListener: (f) => { w.message = f; } }, onStartup: { addListener() {} }, getURL: (x) => x },
       action: { setBadgeText: ({ text }) => { w.rec = text; }, setBadgeBackgroundColor() {}, setBadgeTextColor() {}, setIcon() {}, setTitle() {} }, commands: { onCommand: { addListener() {} } },
-      alarms: { get: async (k) => alarms[k], create: (k, v) => { alarms[k] = v; }, clear: (k) => { delete alarms[k]; }, onAlarm: { addListener() {} } }, tabs: { onRemoved: { addListener() {} }, query: async () => [], sendMessage: async () => {} } } });
+      alarms: { get: async (k) => alarms[k], create: (k, v) => { alarms[k] = v; }, clear: (k) => { delete alarms[k]; }, onAlarm: { addListener: (f) => { w.alarm = f; } } }, tabs: { onRemoved: { addListener() {} }, query: async () => [], sendMessage: async () => {} } } });
   context.window = context; w.context = context; return w;
 }
 // The helper, as far as the extension can tell. Live starts another one with every set: again().
@@ -209,7 +209,8 @@ def test_rec_in_the_toolbar():
     node(r"""
       const h = helper({ recording: 1.7e12 }), w = world((path, body) => (path === "/player" ? {} : path === "/make" ? { problem: "Another project is being made." } : path === "/orders" ? (h.up ? { on: false } : Promise.reject()) : h.answer(path, body)));
       const says = async (path) => { w.message({ path, body: { id: A } }, { tab: { id: 1 } }, () => {}); await settle(); return w.rec; }; await w.run("extension/background.js");
-      assert.equal(w.rec, "REC"); assert.equal(await says("/player"), "REC"); assert.equal(await says("/make"), "REC"); assert(w.alarms.recording); h.recording = null; assert.equal(await says("/status"), ""); h.recording = 1; await says("/status"); h.up = false; assert.equal(await says("/status"), "");""")
+      assert.equal(w.rec, "REC"); assert.equal(await says("/player"), "REC"); assert.equal(await says("/make"), "REC"); assert(w.alarms.recording); h.recording = null; assert.equal(await says("/status"), ""); h.recording = 1; await says("/status"); h.up = false; assert.equal(await says("/status"), "");
+      assert(w.alarms.recording); h.again(); h.recording = 1; w.alarm(); await settle(); assert.equal(w.rec, "REC"); h.recording = null; w.alarm(); await settle(); assert.equal(w.rec, ""); assert(!w.alarms.recording); // Live had only opened another set""")
 
 def test_orders_without_a_pause():
     node(r"""

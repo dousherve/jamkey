@@ -19,7 +19,8 @@ const ask = async (path, body = {}) => {
     const { live } = await chrome.storage.session.get("live");
     answer = { status: "offline", opening: !!live && !live.failed && Date.now() - live.at < 90000 };
   }
-  if ("recording" in answer || answer.status === "offline") showRecording(!!answer.recording); // some answers don't say
+  const offline = answer.status === "offline";
+  if ("recording" in answer || offline) showRecording(!!answer.recording, offline); // some answers don't say
   return answer;
 };
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
@@ -100,13 +101,13 @@ const chooseFolder = async (body) => {
   chrome.action.openPopup().catch(() => {}); // still open, or Chrome isn't in front any more
 };
 
-// "REC" on the toolbar icon, wherever you are in Chrome. The alarm notices when Live is closed meanwhile.
-const showRecording = (recording) => {
+// "REC" on the toolbar icon, wherever you are in Chrome. The alarm notices when Live is closed meanwhile, or back with another set: the recording may still be going on.
+const showRecording = (recording, offline) => {
   chrome.action.setBadgeText({ text: recording ? "REC" : "" });
   chrome.action.setBadgeBackgroundColor({ color: "#ff0033" });
   chrome.action.setBadgeTextColor({ color: "#ffffff" });
   if (recording) chrome.alarms.get("recording").then((a) => a || chrome.alarms.create("recording", { periodInMinutes: 0.5 }));
-  else chrome.alarms.clear("recording");
+  else if (!offline) chrome.alarms.clear("recording");
 };
 chrome.alarms.onAlarm.addListener(() => ask("/status"));
 
