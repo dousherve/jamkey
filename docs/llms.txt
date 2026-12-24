@@ -1,0 +1,98 @@
+# jamkey
+
+> jamkey is a free program for Mac, for rappers and singers who jam over type beats on YouTube. It reads or detects a beat's key and sets it on AutoTune in Ableton Live. It also records jams, writes the lyrics, makes Ableton projects from a beat or a jam, and has a page to control it from a phone. It's made of a Chrome extension, a local helper in Python, and a control script in Live. License: AGPL-3.0-only. Source: https://github.com/dousherve/jamkey
+
+This file is for AI agents that help a person install jamkey or find out why something doesn't work. The person is usually a musician, not a developer. The app is in English and French: the names below are the English ones.
+
+### Does this Mac fit?
+
+These commands only read:
+
+- `sysctl -n hw.optional.arm64` prints `1` on an Apple chip. An error or `0` means Intel. `uname -m` can be wrong under Rosetta.
+- `sw_vers -productVersion`: 15 or later on an Apple chip, 13 or later on Intel.
+- `ls -d /Applications/Ableton\ Live*.app`: Ableton Live 12. Made with 12.4.17 Intro; other versions haven't been tried.
+- `ls /Library/Audio/Plug-Ins/Components | grep -i tune`: `AutoTune.component`, `AutoTune Advanced.component` or `Auto-Tune Artist.component`. At least one. Other versions, such as Auto-Tune Pro, haven't been tried.
+- `ls -d "/Applications/Google Chrome.app"`: Google Chrome, 133 or later.
+
+Optional: a sound card or a mic, to record. For the lyrics: macOS 26 or later, an Apple chip, and Apple's command line tools (`xcode-select -p` prints a path when they're there). Without them, everything else works.
+
+jamkey doesn't run on Windows or Linux, and doesn't work with another browser. Homebrew isn't needed. jamkey hasn't been tried on a real Intel Mac yet, and recording hasn't been tried with a real sound card, only with a stand-in.
+
+### Installing
+
+```sh
+curl -fsSL https://jamkey.dousherve.fr/install.sh | bash
+```
+
+- It downloads a script and runs it, so the person should agree first. The script can be read at the same address.
+- It takes a few minutes, downloads about 125 MB, and needs no password and no `sudo`. When it has worked, it prints a line that starts with `Installed in`, then what's left for the person to do.
+- On a first install, it can add a Live template with the person's AutoTune and one or two named singers. In a terminal, it asks. Without one, it takes the defaults: a template only if there are none yet, with tracks called Voice 1 and Voice 2. It never replaces a template.
+- The answers can be given in advance, after `bash -s --`: `--template autotune|advanced|artist|yes|no`, `--singers "A, B"` (one or two names), `--yes`. For instance: `curl -fsSL https://jamkey.dousherve.fr/install.sh | bash -s -- --template yes --singers "Nova, Juno"`. Worth asking the person first: which AutoTune they use if they have several, who sings, and whether they want a template if they already have some.
+- The same command updates jamkey. Then it asks nothing, and refuses to run during a recording.
+- From a clone or a copied folder, `./install.sh` installs that folder.
+
+### What only the person can do
+
+These steps are in Live's and Chrome's own settings. They're for the person to do by hand, not for an agent to click through. Suggested words:
+
+1. "Quit Ableton Live if it's open, saving your work first, then open it again."
+2. "In Live, open Settings > Plug-Ins and turn on Use Audio Units v2."
+3. "In Settings > Tempo & MIDI, choose jamkey in the first free Control Surface menu. Leave Input and Output on None."
+4. "In Settings > Audio, choose your sound card."
+5. "In Live's browser, click Templates, right-click the one called jamkey, with your AutoTune's name after it, and choose Set Default Live Set. Then choose File > New Live Set."
+6. "In Chrome, open chrome://extensions, turn on Developer mode at the top right, and click Load unpacked. Press Cmd+Shift+G, paste ~/Library/Application Support/jamkey/extension and press Return, and click the button to select the folder."
+7. "Reload your YouTube tabs, and play a type beat."
+
+After an update, the installer says which of these are needed: "Quit Live and open it again. In chrome://extensions, click the reload arrow on jamkey. Reload your YouTube tabs."
+
+If the person uses their own template: each singer needs an audio track with an AutoTune that shows Key and Scale in Live's panel, there must be an audio track without AutoTune for the beat, and no audio clips. See the install page.
+
+### Checking that it works
+
+- On YouTube, a type beat has its key on a line under the title, and a pill with a red dot next to the like button. Key and Scale change on AutoTune in Live.
+- While Live is open with jamkey on, `lsof -nP -iTCP:47810 -sTCP:LISTEN` shows a Python process. While Live is closed, nothing listens: that's normal.
+- `grep '"version"' ~/Library/Application\ Support/jamkey/extension/manifest.json` gives the installed version.
+
+### When something is wrong
+
+- `~/Library/Application Support/jamkey/helper.log` is the helper's log. It starts again with every set opened in Live. It says `ready` once it has started.
+- `~/Library/Preferences/Ableton/Live <version>/Log.txt` is Live's log. `jamkey ready` means the control script has started. `jamkey follows YouTube in this new set` means it will set keys. `jamkey changes nothing in the saved set` means a saved project is open.
+- The troubleshooting page lists each message the app shows, with what to do.
+
+The most common causes:
+
+- "jamkey needs Ableton": Live is closed, or jamkey isn't chosen as a Control Surface.
+- "… is open in Ableton: its key stays": that's on purpose. jamkey only changes a new set that was never saved. File > New Live Set starts one. If it's a new set already, the template has an audio clip in it.
+- "No AutoTune with Key and Scale in this set": Live doesn't show these two settings in the plug-in's panel, or the plug-in isn't loaded.
+- Nothing on a video: jamkey didn't take it for a beat. The jamkey icon in Chrome's toolbar, then Use it.
+- "jamkey: reload this page": the extension was updated. Reload the tab.
+- Downloads fail: YouTube sometimes refuses for a moment, or has changed. jamkey then gets a newer yt-dlp by itself, in a few minutes. If it goes on, update jamkey.
+- The lyrics are in the wrong language: at first, it's the Mac's first language if that's English, French, Spanish, German, Italian or Portuguese, and English otherwise. The Lyrics menu on the Jams page changes it.
+
+### What to leave alone
+
+- **The person's music.** `~/Music/jamkey` holds their jams, beats and projects (or other folders, see `settings.json`), and `~/Music/Ableton` their sets and templates. jamkey never deletes a jam, and can't bring one back. Nothing in an installation or a repair needs to delete, move or rewrite any of it.
+- **A recording that's going on.** While `~/Library/Application Support/jamkey/recording.json` exists, a jam is probably being recorded. Installing, updating, quitting Live or restarting jamkey should wait until it's over.
+- **Two installations at once.** One at a time.
+- **An open set.** Quitting Live can lose unsaved work, so that's for the person to do.
+- **`phone.json`.** It holds the secret of the phones' code. Logs and `beats.json` can contain names, folders and the beats someone listens to: worth asking before posting them anywhere.
+
+Uninstalling: the person quits Live first. Then `curl -fsSL https://jamkey.dousherve.fr/install.sh | bash -s -- uninstall`. It also removes jamkey's settings and remembered keys, but no jam, beat, project or template. Last, the person clicks Remove on jamkey in `chrome://extensions`, and chooses None if a Control Surface menu in Live still says jamkey.
+
+## Docs
+
+- [Install](https://jamkey.dousherve.fr/docs/install.md): each step in full, your own template, another Mac, update, uninstall
+- [Use jamkey](https://jamkey.dousherve.fr/docs/using.md): keys, singers, a project from any beat
+- [Record a jam](https://jamkey.dousherve.fr/docs/recording.md): what's recorded, where it goes, which sound cards work
+- [Your jams](https://jamkey.dousherve.fr/docs/jams.md): listen, search, share, open in Ableton
+- [Lyrics](https://jamkey.dousherve.fr/docs/lyrics.md): languages, and how reliable they are
+- [Control it from a phone](https://jamkey.dousherve.fr/docs/phone.md): how to connect, what the page can do, what it means for safety
+- [Settings](https://jamkey.dousherve.fr/docs/settings.md): each setting, and what it's set to at first
+- [If something goes wrong](https://jamkey.dousherve.fr/docs/troubleshooting.md): each message the app shows, with what to do, and the logs
+- [How it works](https://jamkey.dousherve.fr/docs/how-it-works.md): the parts, the ports, the files, what's sent online
+
+## Optional
+
+- [Work on jamkey](https://jamkey.dousherve.fr/docs/contributing.md): the code and the tests
+- [Licenses, names and beats](https://jamkey.dousherve.fr/docs/licenses.md): what jamkey is built with, and what "free" beats allow
+- [Source code](https://github.com/dousherve/jamkey): the repository, and the issues to report a bug
