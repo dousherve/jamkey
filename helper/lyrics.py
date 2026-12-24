@@ -1,6 +1,7 @@
 """Writes down what was sung on each beat once a jam is over, on this Mac (see transcribe.swift)."""
 import json
 import os
+import platform
 import subprocess
 import sys
 import tempfile
@@ -30,8 +31,15 @@ known = {}  # lyrics.json files already read
 tried = {}  # (jam, language): whether it worked
 
 
+def lack():
+    """What this Mac lacks to write lyrics: "mac", a newer one (Apple's transcriber takes macOS 26 and an Apple chip), "tools", those that compile ours, or None."""
+    if TOOL.exists():
+        return None
+    return "tools" if platform.machine() == "arm64" and int(platform.mac_ver()[0].split(".")[0]) >= 26 else "mac"
+
+
 def wanted():
-    """The language to write in, or None: turned off, or this macOS is too old."""
+    """The language to write in, or None: turned off, or this Mac can't."""
     return settings.option("lyrics") if TOOL.exists() else None
 
 

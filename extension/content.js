@@ -357,7 +357,7 @@ setInterval(async () => {
     return hearRecording(b); // it knows whether this tab's beat is the one to play again
   }
   // It's also silent for a moment when Live opens another set. Longer, and Live is closed: the badge says so, until it's back.
-  if (++missed > 1 && shown && !underWay.length) render({ status: "offline", opening: b.opening || Date.now() - opening < 90000, was: shown.was ?? shown });
+  if (++missed > 1 && shown && !underWay.length) render({ status: "offline", opening: b.opening || Date.now() - opening < 180000, was: shown.was ?? shown });
 }, 2000);
 
 // The beat's Ableton project, or the beat alone: it goes on if you change beats meanwhile.
@@ -448,7 +448,7 @@ async function ask(path, extra = {}) {
   let b;
   try { b = await chrome.runtime.sendMessage({ path, body: { id, ...extra } }); } catch { b = { status: "error" }; }
   if (here()?.id !== id || !b || !on) return; // moved on to another beat, or turned off
-  if (b.status === "offline" && Date.now() - opening < 90000) b.opening = true;
+  if (b.status === "offline" && Date.now() - opening < 180000) b.opening = true;
   if (working(b.making)) opening = Date.now();
   if (beat) render(b); // the small player has no badge
   if (b.status === "listening") timer = setTimeout(() => ask("/beat"), 700);

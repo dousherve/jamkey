@@ -86,16 +86,28 @@ def node(code, rig=True):
 JAMS = r"""
   // The helper's jams on disk. The page must show, and the disk must get, the newest of what was typed.
   const beat = (id, more) => ({ id, title: `${id[0]} type beat`, author: "Me", key: null, bpm: 142.5, singers: [], sung: 5, stars: [], length: 60, lyrics: [], starred: false, note: "", suggested: "x", project: false, ...more });
-  let up = true, full = false, slow = null; const jam = { id: "jam1", start: 0, length: 60, name: "", lyricsState: null, beats: [beat(A), beat(B)] }, copy = (x) => JSON.parse(JSON.stringify(x));
+  let up = true, full = false, slow = null, answer = {}; const jam = { id: "jam1", start: 0, length: 60, name: "", lyricsState: null, beats: [beat(A), beat(B)] }, copy = (x) => JSON.parse(JSON.stringify(x));
   const w = world(async (path, body) => {
     const then = copy(jam); if (slow) await slow(path, body); if (!up) throw Error("closed");
     if (path === "/note") { if (full) return { error: "[Errno 28] No space left on device" }; const b = jam.beats.find((b) => b.id === body.id); if (b) { b.note = body.note ?? b.note; b.starred = body.star ?? b.starred; } else jam.name = body.name; return copy(jam); }
-    return path === "/jams" ? { jams: [then], lyrics: "fr", canWrite: true } : {};
+    return path === "/jams" ? { jams: [then], lyrics: "fr", canWrite: true, ...answer } : {};
   });
   const card = () => w.document.querySelector("main").children[0], beats = () => card().querySelector(".beats").children, on = (id) => beats().find((x) => x.querySelector(".title").title[0] === id[0]), note = (id) => on(id).querySelector(".note"), wrong = (el) => { const p = el.querySelector(".problem"); return p.hidden ? "" : p.children.join("") || p.textContent; };
   const type = async (el, text) => { el.value = text; el.fire("change"); await settle(); }, saves = () => w.of("/note").map(({ note, name, star }) => note ?? name ?? star);
   await w.run("extension/lang.js", "extension/shared.js", "extension/jams.js"); await w.wait(100); assert.equal(beats().length, 2);
 """
+
+def test_no_lyrics_here():
+    """A Mac that can't write lyrics says why, in place of the menu. The ones brought from another Mac still show."""
+    node(JAMS + r"""
+      const line = () => (w.document.querySelector("#lack").hidden ? "" : w.document.querySelector("#lack").textContent), menu = () => !w.document.querySelector(".language").hidden;
+      assert.equal(line(), ""); assert(menu());
+      jam.beats[0].lyrics = [{ at: 1, end: 2, text: "Une ligne", singer: null }];
+      for (const [lack, words] of [["mac", /macOS 26.*Everything else works/], ["tools", /command line tools.*xcode-select/], [undefined, /^$/]]) {
+        answer = { canWrite: false, lack }; await w.wait(6000); assert.match(line(), words); assert(!menu());
+        assert(!on(A).querySelector(".lyrics").hidden); assert.equal(on(B).querySelector(".tools p").textContent, "");
+      }
+    """)
 
 def test_notes_are_never_lost():
     node(JAMS + r"""
