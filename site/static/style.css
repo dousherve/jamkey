@@ -11,14 +11,12 @@
 * { box-sizing: border-box }
 html { scroll-padding-top: 16px; -webkit-text-size-adjust: 100% }
 body { margin: 0; background: var(--page); color: var(--text); font: 17px/26px system-ui, sans-serif }
-[hidden] { display: none !important }
 h1, h2 { margin: 0; font-family: Headline, "Arial Narrow", system-ui, sans-serif; font-weight: 800; letter-spacing: -.01em; text-wrap: balance }
 h3 { margin: 0; font-size: 19px; line-height: 26px }
 p { margin: 0 }
 a { color: var(--link); text-underline-offset: 3px }
 a:hover { text-decoration-thickness: 2px }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: 4px }
-mark { white-space: nowrap; background: none; color: inherit; border-bottom: 3px solid currentColor }
 button { font: inherit; cursor: pointer }
 .skip { position: absolute; left: 20px; top: -60px; z-index: 2; padding: 8px 14px; background: var(--ink); color: #fff }
 .skip:focus { top: 8px }
@@ -39,41 +37,23 @@ pre code { font: inherit }
 .code button:hover { background: #6fe6c4 }
 .code button:focus-visible, pre:focus-visible { outline-color: #fff; outline-offset: -4px }
 
-/* The first screen */
-.hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px 64px; padding: 28px var(--side) 0; background: var(--hero); color: var(--on-hero) }
-.hero h1 { grid-column: 1 / -1; font-size: clamp(52px, 10.2vw, 132px); line-height: .92 }
-:lang(fr) .hero h1 { font-size: clamp(52px, 9.1vw, 118px) } /* the longer line fits too */
+/* The top: shorter than the window, also in a low one, so that what comes next shows */
+.hero { --title: clamp(46px, min(10.2vw, 18.2svh), 132px); --gap: clamp(16px, 5svh, 36px);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--gap) 56px; padding: 28px var(--side) var(--gap); background: var(--hero); color: var(--on-hero) }
+.hero h1 { grid-column: 1 / -1; font-size: var(--title); line-height: calc(var(--title) * .92) }
+:lang(fr) .hero h1 { font-size: calc(var(--title) * .89) } /* the longer line fits too, and the top is as tall as in English */
 .hero a { color: inherit }
-.get > p:first-child { max-width: 34em; font-size: 20px; line-height: 29px }
+.lead { font-size: 22px; line-height: 31px; text-wrap: pretty }
+.get .code { margin: 4px 0 12px }
 .get pre { padding-right: 0; font-size: 14px }
+.get p { color: var(--hero-soft); font-size: 15px; line-height: 22px }
 .home pre { white-space: pre-wrap; overflow-wrap: anywhere }
-.small { color: var(--hero-soft); font-size: 15px; line-height: 22px }
-.beat { align-self: end; padding-bottom: 28px }
-.beat .title { min-height: 56px; font-size: 20px; line-height: 28px; font-weight: 600; text-wrap: pretty }
-.beat .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 48px; margin: 10px 0 14px }
-.pill { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 20px; border-radius: 24px; background: light-dark(#0d1f1a, #35d0a5); color: light-dark(#fff, #0d1f1a); white-space: nowrap }
-.pill b { font-size: 20px; font-weight: 650 }
-.pill span:empty { display: none }
-.pill span { opacity: .8; font-variant-numeric: tabular-nums }
-.from { color: var(--hero-soft); font-size: 15px }
-.next { height: 40px; padding: 0 16px; border: 2px solid currentColor; border-radius: 20px; background: none; color: inherit; font-size: 16px; font-weight: 600 }
-.next:hover { background: light-dark(#0d1f1a1f, #ffffff1f) }
-
-/* The keyboard, from one edge of the screen to the other */
-.keys { --key: calc(100% / 14); grid-column: 1 / -1; display: flex; height: clamp(150px, 24vh, 230px); margin: 0 calc(-1 * var(--side)); background: var(--off-line); overflow: hidden;
-  --off: light-dark(#27b48c, #1c4c3f); --off-black: light-dark(#1b8a6b, #0f2f26); --off-line: light-dark(#1b9875, #0d2a22); --in: light-dark(#fff, #35d0a5) }
-.keys button { display: flex; align-items: end; justify-content: center; padding: 0 0 14px; border: 0; font-size: 17px; font-weight: 650; transition: background-color .25s; touch-action: manipulation; -webkit-tap-highlight-color: transparent }
-.white { flex: 1 1 0; min-width: 0; background: var(--off); color: #0d1f1a; box-shadow: inset 1px 0 var(--off-line) }
-.black { position: relative; z-index: 1; flex: none; width: calc(var(--key) * .62); height: 60%; margin: 0 calc(var(--key) * -.31); border-radius: 0 0 6px 6px; background: var(--off-black); color: #fff }
-.white.in { background: var(--in) }
-.black.in { background: light-dark(#0d1f1a, #eafff8); color: light-dark(#fff, #0d1f1a) }
-.keys .root { text-decoration: underline 3px; text-underline-offset: 5px }
-.keys .sung, .keys .sung.in { background: var(--star); color: #0d1f1a; transition: none }
-.hint { padding: 16px var(--side) 0; color: var(--soft); font-size: 15px; line-height: 22px }
+.below { justify-self: start; font-weight: 650 }
 
 /* What it does: one lane each, like tracks */
-.lanes { padding: 72px var(--side) 40px }
+.lanes { padding: 40px var(--side) }
 .lanes > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 8px 64px; padding: 36px 0; border-top: 2px solid var(--line) }
+.lanes > div:first-child { padding-top: 0; border-top: 0 }
 .lanes h2 { font-size: clamp(34px, 4.6vw, 56px); line-height: 1 }
 .lanes p { max-width: 36em }
 .lanes > div > p { margin-top: 6px }
@@ -95,7 +75,7 @@ pre code { font: inherit }
 .found .voice { stroke: light-dark(#12a07a, #35d0a5) }
 .found p { margin-top: 10px }
 .found p span { margin-right: 8px; color: var(--soft); font-variant-numeric: tabular-nums }
-.found mark { border: 0; border-radius: 4px; padding: 1px 3px; background: light-dark(#ffe08a, #6b5312) }
+.found mark { color: inherit; border-radius: 4px; padding: 1px 3px; background: light-dark(#ffe08a, #6b5312) }
 .phone { display: flex; align-items: center; justify-self: start; gap: 10px }
 .phone > * { height: 72px; border-radius: 22px }
 .start { display: flex; align-items: center; padding: 0 44px; background: #d0002a; color: #fff; font-size: 21px; font-weight: 700 }
@@ -162,10 +142,10 @@ td:nth-child(2) { min-width: 220px }
 
 @media (max-width: 860px) {
   .hero, .lanes > div, .install { grid-template-columns: minmax(0, 1fr) }
-  .hero { gap: 24px; padding-top: 12px }
-  .get > p:first-child { font-size: 18px; line-height: 26px }
-  .beat { padding-bottom: 0 }
-  .lanes { padding-top: 40px }
+  .hero { --gap: 16px; padding-top: 8px }
+  .lead { font-size: 18px; line-height: 26px }
+  .lanes { padding-top: 28px }
+  .lanes > div { padding-block: 32px }
   .clip { grid-area: auto; margin-top: 14px }
   .install { padding-block: 48px }
   .after { grid-column: 1; padding-left: 0 }
@@ -178,12 +158,15 @@ td:nth-child(2) { min-width: 220px }
   body { font-size: 16px; line-height: 24px }
   header nav { gap: 16px; font-size: 15px }
   .docs header a[href*="github"] { display: none } /* no room: it's at the bottom of the page too */
-  .keys { --key: calc(100% / 7) }
-  .second { display: none !important }
-  .black { padding-bottom: 10px !important; font-size: 13px !important }
   pre { padding-left: 14px; font-size: 13px }
+  :lang(fr) .hero h1 { font-size: 9.8vw; line-height: 1 } /* three lines, as in English */
+  .lead { font-size: 17px; line-height: 24px }
+  /* The command in two lines, with the button at the end of the second */
+  .get p { font-size: 14.5px }
+  .get .code { position: relative }
+  .get pre { padding: 12px 14px; font-size: min(13px, 3.4vw); line-height: 24px }
+  .get .code button { position: absolute; right: 0; bottom: 0; height: 32px; margin: 6px }
   .install ol > li { padding-left: 40px }
   .install ol > li::before { font-size: 36px }
 }
 @media (max-width: 350px) { header { gap: 8px } header nav { gap: 10px; font-size: 14px } }
-@media (prefers-reduced-motion: reduce) { .keys button { transition: none } }
