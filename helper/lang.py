@@ -33,6 +33,11 @@ FRENCH = {
     "This beat isn't in that jam": "Cette prod n'est pas dans cette jam",
     "This file isn't there any more": "Ce fichier n'est plus là",
     "There's nothing to hear there": "Il n'y a rien à écouter à cet endroit",
+    "This jam is being recorded. Stop it first.": "Cette jam est en cours d'enregistrement. Arrête-la d'abord.",
+    "Nothing was deleted: it couldn't go to the Trash. Some disks don't have one.": "Rien n'a été supprimé : impossible de mettre à la corbeille. Certains disques n'en ont pas.",
+    "Nothing was deleted: the disk is too full for the copy that goes to the Trash.": "Rien n'a été supprimé : le disque est trop plein pour la copie qui va dans la corbeille.",
+    "Nothing was deleted: the copy for the Trash couldn't be made. Details are in helper.log.": "Rien n'a été supprimé : impossible de faire la copie pour la corbeille. Les détails sont dans helper.log.",
+    "Only a part of it was deleted. Try again to finish.": "Une partie seulement a été supprimée. Réessaie pour finir.",
     # Ableton projects
     "There's no template in Ableton's User Library > Templates": "Il n'y a pas de template dans User Library > Templates, dans Ableton",
     "The template “{name}” is gone. Choose another one in jamkey's settings.": "Le template « {name} » n'est plus là. Choisis-en un autre dans les réglages de jamkey.",

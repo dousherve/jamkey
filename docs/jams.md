@@ -14,6 +14,18 @@ Click the last button in the recording pill, or the jamkey icon in Chrome's tool
 - **Star, name, note:** star the beats you like, click a jam's date to give it a name, and add a note under any beat. **Starred** at the top shows only those.
 - **Show in Finder:** opens the jam's folder. See [what's in it](recording.md#where-it-goes).
 
+## Delete
+
+Click the small bin, then **Delete** to confirm. Live needs to be open.
+
+- **A jam:** the bin by its name. Its whole folder goes to the Mac's Trash. To get it back, drag it from the Trash into the jams folder, `~/Music/jamkey` at first.
+- **A beat in a jam:** the bin on its card. What was recorded each time it played is erased from the jam's `voice.wav` and `heard.wav`, and it's gone from the lyrics and `prods.txt`, with its star, its note, and its file in the jam's `Prods` folder. The other beats don't change. First, a copy goes to the Trash: a folder with the beat's name and the jam's, with the sound, the beat, and the note and lyrics in `Beat.txt`. You can listen to it, but not put it back in the jam.
+- **The last beat of a jam:** the whole jam goes to the Trash. Beats folded under "without singing" count too.
+
+It takes no room on the disk any more once you empty the Trash. Your Ableton projects, the files in `Shared` and the beats in your own `Prods` folder always stay. But if you dragged a jam's own files into a set yourself, that set needs them: in Live, use **File > Collect All and Save** first.
+
+The jam that's being recorded can't be deleted: stop it first.
+
 ## Share
 
 **Share** makes a small `.m4a` of what you heard, beat and voices, and opens the Mac's share menu to send it. To share only one passage, drag over it in the waveform first.

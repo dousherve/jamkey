@@ -47,7 +47,7 @@ There's nothing to build, except the small Swift tool for the lyrics, which the 
 | `cards.py` | finds the right sound card and its inputs |
 | `jamlog.py` | reads and writes a jam's log |
 | `jambeats.py` | saves the beats of a jam |
-| `library.py` | lists the jams for the page |
+| `library.py` | lists the jams for the page, and deletes what you ask it to |
 | `sound.py` | finds the voice, and lines it up with the beat |
 | `project.py` | makes the Ableton project, from a jam or from a beat alone |
 | `share.py` | makes the files to send |
@@ -84,6 +84,7 @@ for test in tests/test_*.py; do "$PYTHON" "$test" || echo "FAILED: $test"; done
 | `test_server.py` | finding a key, with the real YouTube |
 | `test_jam.py`, `test_cards.py` | recording |
 | `test_library.py`, `test_project.py` | the Jams page, projects and downloads |
+| `test_delete.py` | deleting a jam or a beat of a jam, with a pretend Trash |
 | `test_lyrics.py` | the lyrics: with a pretend transcriber, then the real one on a spoken line |
 | `test_phone.py` | the phone page |
 | `test_settings.py` | the settings and folders |
@@ -96,6 +97,6 @@ for test in tests/test_*.py; do "$PYTHON" "$test" || echo "FAILED: $test"; done
 - Every text exists in English and in French. In French, jamkey says "tu", a beat is a "prod", and notes are Do Ré Mi.
 - Plain words and short sentences, in the app and in these pages.
 - As few dependencies as possible.
-- jamkey never deletes a jam, and never changes a saved set. Keep it that way.
+- jamkey never deletes a jam, or a part of one, by itself: only when you ask on the Jams page, and it goes to the Trash. It never changes a saved set. Keep it that way.
 - If you change what the app does or says, change its page in `docs/` too.
 - The install and troubleshooting pages are also in French, in `docs/fr/`. If you change one of these pages, change both languages.

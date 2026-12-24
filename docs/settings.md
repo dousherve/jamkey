@@ -23,7 +23,7 @@ A change made during a recording is for the next one.
 
 - **Browse your jams:** opens the [Jams page](jams.md).
 - **Save in:** where new jams go, `~/Music/jamkey` at first. Jams you already have stay where they are, and the Jams page only shows those in this folder.
-- **Save the beats too:** on at first. Every beat that plays for 10 seconds or more while you record is saved in the jam's folder. jamkey never deletes these.
+- **Save the beats too:** on at first. Every beat that plays for 10 seconds or more while you record is saved in the jam's folder. jamkey never deletes these by itself.
 - **Ableton projects in:** where **Open in Ableton** makes its projects, from a jam or from YouTube, `~/Music/jamkey/Projects` at first.
 - **Template:** the set that new projects start from, also when you make them on the Jams page or a phone. At first, it's the latest one in Live's `User Library > Templates`. With several, choose one here. Sets with "backup" in their name aren't listed. With only one, there's nothing to choose, so the setting is hidden.
 

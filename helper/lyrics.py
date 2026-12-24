@@ -199,7 +199,22 @@ def write(folder, language):
     return True
 
 
-def save(folder, language, found):
+def left(folder, found, without=None):
+    """These lines, but for those of the deleted beats. without: a beat that's being deleted."""
+    beats, gone = jamlog.beats(folder), jamlog.beats(folder, deleted=True)
+    gone += [b for b in beats if b["id"] == without]
+    on = lambda some, at: any(s["start"] <= at <= s["end"] for b in some for s in b["spans"])
+    # Where one beat follows the other, a line that begins right then is the next one's.
+    begins = lambda at: any(s["start"] <= at < s["end"] for b in beats if b["id"] != without for s in b["spans"])
+    return [x for x in found if not on(gone, x[0]) or begins(x[0])]
+
+
+def save(folder, language, found, without=None):
+    with jamlog.changing:  # a beat may have been deleted while its lyrics were being written
+        put(folder, language, left(folder, found, without))
+
+
+def put(folder, language, found):
     tmp = folder / "lyrics.tmp"
     tmp.write_text(json.dumps({"language": language, "lines": found}, ensure_ascii=False, indent=0))
     # lyrics.txt, for people.
@@ -207,19 +222,22 @@ def save(folder, language, found):
     for b in jamlog.beats(folder):
         mine = [x for x in sung if any(s["start"] <= x["at"] < s["end"] for s in b["spans"])]
         if b["title"] and mine:
-            text += [b["title"], f"https://youtu.be/{b['id']}", ""]
-            who = None
-            for x in mine:
-                if x["singer"] != who:
-                    who = x["singer"]
-                    text.append(f"{who or say('Mic off').translated(settings.mac_language())}:")
-                text.append(f"{jamlog.clock(x['at'])}  {x['text']}")
-            text.append("")
+            text += [b["title"], f"https://youtu.be/{b['id']}", "", *readable(mine), ""]
     if text:
         (folder / "lyrics.txt").write_text("\n".join(text))
     else:
         (folder / "lyrics.txt").unlink(missing_ok=True)
     tmp.replace(folder / "lyrics.json")
+
+
+def readable(lines):
+    out, who = [], None
+    for x in lines:
+        if x["singer"] != who:
+            who = x["singer"]
+            out.append(f"{who or say('Mic off').translated(settings.mac_language())}:")
+        out.append(f"{jamlog.clock(x['at'])}  {x['text']}")
+    return out
 
 
 def with_singers(found, turns):

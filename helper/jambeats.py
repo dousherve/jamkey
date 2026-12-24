@@ -50,15 +50,22 @@ def save(folder, video, title):
         if not path:
             print("jam beats: couldn't download", video, file=sys.stderr, flush=True)
             return  # tried again the next time Live opens
-        to = folder / "Prods" / beatfiles.file_name(title, video, Path(path).suffix)
-        to.parent.mkdir(exist_ok=True)
-        half = to.with_name(f".{video}.part")
-        try:
-            (shutil.copyfile if kept else shutil.move)(path, half)
-            half.replace(to)
-        finally:
-            half.unlink(missing_ok=True)
-        jamlog.add(folder, "audio", id=video, file=f"Prods/{to.name}")
+        with jamlog.changing:
+            if not folder.exists() or any(e["event"] == "deleted" and e["id"] == video for e in jamlog.read(folder)):
+                return  # deleted meanwhile
+            put(folder, video, title, path, shutil.copyfile if kept else shutil.move)
+
+
+def put(folder, video, title, path, move):
+    to = folder / "Prods" / beatfiles.file_name(title, video, Path(path).suffix)
+    to.parent.mkdir(exist_ok=True)
+    half = to.with_name(f".{video}.part")
+    try:
+        move(path, half)
+        half.replace(to)
+    finally:
+        half.unlink(missing_ok=True)
+    jamlog.add(folder, "audio", id=video, file=f"Prods/{to.name}")
 
 
 def watch():

@@ -450,7 +450,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/star":
                 jam.log("star")
                 return self.reply(200, status())
-            if self.path in ("/jams", "/wave", "/audio", "/note", "/project", "/show", "/share", "/shared"):
+            if self.path in ("/jams", "/wave", "/audio", "/note", "/project", "/show", "/share", "/shared", "/delete"):
                 return self.browse(body)
             if self.path == "/card":  # the settings sheet
                 return self.reply(200, cards.settle(body))
@@ -536,9 +536,12 @@ class Handler(BaseHTTPRequestHandler):
     def browse(self, body):
         """The Jams page."""
         if self.path == "/jams":
-            return self.reply(200, {"jams": library.jams(), "lyrics": settings.option("lyrics"), "canWrite": lyrics.TOOL.exists(), "lack": lyrics.lack(), **status()})
+            return self.reply(200, {"jams": library.jams(), "lyrics": settings.option("lyrics"), "canWrite": lyrics.TOOL.exists(), "lack": lyrics.lack(), "canDelete": True, **status()})
         if self.path == "/shared":
             return self.send("audio/mp4", share.find(str(body["name"])).read_bytes())
+        if self.path == "/delete":  # the whole jam if the id is null
+            library.delete(str(body["jam"]), None if body["id"] is None else str(body["id"]))
+            return self.reply(200, {"deleted": True})
         folder = library.find(str(body["jam"]))
         if self.path == "/show":
             settings.show(folder)

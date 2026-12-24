@@ -22,7 +22,7 @@ class El {
   attachShadow() { return Object.assign(new El(), { host: this }); }
   getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
   matches(s) { return this.is === s || s.split(", ").includes(this.tagName); }
-  closest() { return null; } before() {} remove() {} focus() {} select() {} blur() {} showModal() { this.open = true; } close() { this.open = false; } getContext() { return {}; } play() { this.paused = false; return Promise.resolve(); } pause() { this.paused = true; }
+  closest() { return null; } before() {} remove() {} focus() {} select() {} blur() {} showModal() { this.open = true; } close() { this.open = false; } load() {} removeAttribute(k) { delete this[k]; } getContext() { return {}; } play() { this.paused = false; return Promise.resolve(); } pause() { this.paused = true; }
 }
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(setImmediate); };
 // One world: a page or the service worker. answer(path, body) is the helper; it throws when it's closed.
@@ -86,11 +86,13 @@ def node(code, rig=True):
 JAMS = r"""
   // The helper's jams on disk. The page must show, and the disk must get, the newest of what was typed.
   const beat = (id, more) => ({ id, title: `${id[0]} type beat`, author: "Me", key: null, bpm: 142.5, singers: [], sung: 5, stars: [], length: 60, lyrics: [], starred: false, note: "", suggested: "x", project: false, ...more });
-  let up = true, full = false, slow = null, answer = {}; const jam = { id: "jam1", start: 0, length: 60, name: "", lyricsState: null, beats: [beat(A), beat(B)] }, copy = (x) => JSON.parse(JSON.stringify(x));
+  let up = true, full = false, slow = null, gone = false, answer = {}; const jam = { id: "jam1", start: 0, length: 60, name: "", lyricsState: null, beats: [beat(A), beat(B)] }, copy = (x) => JSON.parse(JSON.stringify(x));
   const w = world(async (path, body) => {
-    const then = copy(jam); if (slow) await slow(path, body); if (!up) throw Error("closed");
+    const then = gone ? [] : [copy(jam)]; if (slow) await slow(path, body); if (!up) throw Error("closed");
     if (path === "/note") { if (full) return { error: "[Errno 28] No space left on device" }; const b = jam.beats.find((b) => b.id === body.id); if (b) { b.note = body.note ?? b.note; b.starred = body.star ?? b.starred; } else jam.name = body.name; return copy(jam); }
-    return path === "/jams" ? { jams: [then], lyrics: "fr", canWrite: true, ...answer } : {};
+    if (path === "/delete") { if (answer.problem) return { problem: answer.problem }; gone = !body.id || jam.beats.length < 2; jam.beats = jam.beats.filter((b) => b.id !== body.id); return { deleted: true }; }
+    if (path === "/audio") return new Blob(["sound"], { type: "audio/wav" });
+    return path === "/jams" ? { jams: then, lyrics: "fr", canWrite: true, canDelete: true, ...answer } : {};
   });
   const card = () => w.document.querySelector("main").children[0], beats = () => card().querySelector(".beats").children, on = (id) => beats().find((x) => x.querySelector(".title").title[0] === id[0]), note = (id) => on(id).querySelector(".note"), wrong = (el) => { const p = el.querySelector(".problem"); return p.hidden ? "" : p.children.join("") || p.textContent; };
   const type = async (el, text) => { el.value = text; el.fire("change"); await settle(); }, saves = () => w.of("/note").map(({ note, name, star }) => note ?? name ?? star);
@@ -141,6 +143,43 @@ def test_notes_and_a_full_disk():
       slow = (path) => { if (path === "/note") throw Error("closed just then"); }; await type(note(A), "kept"); assert.match(wrong(on(A)), /^Not saved yet/); slow = null; await w.wait(3100); assert.equal(jam.beats[0].note, "kept"); assert.equal(wrong(on(A)), "");""")
     node(JAMS + r"""
       full = true; await type(note(A), "kept"); await type(note(B), "too"); assert.match(wrong(on(A)), /helper\.log/); assert.match(wrong(on(B)), /helper\.log/); w.eval("draw()"); assert.equal(note(A).value, "kept"); full = false; await w.wait(3100); assert.deepEqual(jam.beats.map((b) => b.note), ["kept", "too"]); assert.equal(wrong(on(A)), "");""")
+
+DELETING = JAMS + r"""
+  const box = w.document.querySelector("#delete"), press = async (s) => { box.querySelector(s).fire("click"); await settle(); }, bin = async (el) => { el.querySelector(".bin").fire("click"); await settle(); }, says = (s) => box.querySelector(s).textContent, all = () => w.document.querySelector("main").children;
+"""
+
+def test_deleting():
+    node(DELETING + r"""
+      // Nothing without a yes, and it says what goes.
+      await bin(on(A)); assert(box.open); assert.equal(says("h2"), "Delete “a type beat”?"); assert.match(says(".what"), /over this beat \(1:00 in all\).*copy goes to the Trash first/); await press(".cancel"); assert(!box.open); assert.equal(w.of("/delete").length, 0);
+      await bin(card()); assert.match(says(".what"), /^The whole jam goes to the Trash/); await press(".cancel");
+      // A beat that plays, with a note that isn't saved: both go, and nothing brings them back.
+      on(A).querySelector(".play").fire("click"); await settle(); assert(w.eval("!audio.paused && !!audio.src")); up = false; await type(note(A), "lost with it"); await type(note(B), "stays"); up = true;
+      await bin(on(A)); await press(".danger"); assert.deepEqual(w.of("/delete").map(({ jam, id }) => [jam, id]), [["jam1", A]]); assert(!box.open); assert.deepEqual([beats().length, on(A)], [1, undefined]); assert(w.eval("audio.paused && !audio.src && !playing"));
+      await w.wait(7000); assert.deepEqual(saves().slice(-1), ["stays"]); assert.equal(jam.beats[0].note, "stays"); assert(!saves().slice(2).includes("lost with it"));
+      // The last one: the whole jam.
+      await bin(on(B)); assert.match(says(".what"), /^It's the last beat of this jam, so the whole jam goes/); await press(".danger"); assert.equal(all().length, 0); await w.wait(4000); assert.equal(all().length, 0); assert.match(w.document.querySelector("#message p").textContent, /^No jams yet/);""")
+    node(DELETING + r"""
+      // A search shows one of its two beats: it isn't the last one. And the whole jam goes in one click too.
+      w.document.querySelector(".search").value = "a type"; w.eval("draw()"); assert.equal(beats().length, 1); await bin(on(A)); assert.match(says(".what"), /^Everything recorded over this beat/); await press(".cancel");
+      await bin(card()); await press(".danger"); assert.equal(w.of("/delete")[0].id, null); assert.equal(all().length, 0);""")
+
+def test_deleting_and_older_answers():
+    node(DELETING + r"""
+      // The list was asked for before, and answers after. So does a note.
+      let go; slow = (path) => path === "/jams" && new Promise((done) => { go = done; }); jam.beats[1].sung = 7; await w.wait(3100); slow = null; await bin(on(A)); await press(".danger"); assert.equal(beats().length, 1); go(); await settle(); assert.equal(beats().length, 1); await w.wait(3100); assert.equal(beats().length, 1);""")
+    node(DELETING + r"""
+      // A star that's on its way is let through first, and what the helper says of it doesn't bring the beat back.
+      let go; slow = (path) => path === "/note" && new Promise((done) => { go = done; }); on(A).querySelector(".star").fire("click"); await settle(); await bin(on(A)); await press(".danger"); assert.equal(w.of("/delete").length, 0); assert.equal(says(".danger"), "Deleting…"); assert(box.querySelector(".cancel").disabled);
+      slow = null; go(); await settle(); assert.equal(w.of("/delete").length, 1); assert.equal(says(".danger"), "Delete"); assert.deepEqual([beats().length, box.open], [1, false]);""")
+
+def test_deleting_that_fails():
+    node(DELETING + r"""
+      const wrongs = async (words) => { await press(".danger"); assert.match(says(".problem"), words); assert(!box.querySelector(".problem").hidden && box.open && !box.querySelector(".danger").disabled); assert.equal(beats().length, 2); };
+      await bin(on(A)); answer = { problem: "This jam is being recorded. Stop it first." }; await wrongs(/^This jam is being recorded/); up = false; await wrongs(/^Open Ableton first/); up = true; answer = {};
+      await press(".cancel"); await bin(on(B)); assert(box.querySelector(".problem").hidden); await press(".cancel");
+      // An older helper is still running in Live: nothing is asked of it.
+      w.forget(); answer = { canDelete: undefined }; await w.wait(3100); await bin(on(A)); await wrongs(/^Restart Ableton Live/); assert.equal(w.of("/delete").length, 0);""")
 
 def test_searching_notes():
     node(JAMS + r"""

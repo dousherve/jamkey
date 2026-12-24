@@ -40,7 +40,7 @@ After about three hours at 48 kHz, the recording goes on in `heard 2.wav` and `v
 
 **Room on the disk.** It takes about 1.5 GB per hour at 48 kHz (0.5 without a loopback), plus about 30 MB for each beat (70 in the highest quality). jamkey needs 5 GB free to start, and stops when less than 2 GB is left.
 
-**jamkey never deletes a jam.** Remove the folders you don't want yourself. You can rename them too.
+**jamkey never deletes a jam by itself**, only when you ask: on the [Jams page](jams.md#delete), a jam or one of its beats can go to the Trash. You can also remove or rename the folders yourself.
 
 **The beats** are saved in the background, about 10 seconds each. If you close Live before it's done, jamkey finishes when you open Live again within a day.
 

@@ -66,6 +66,10 @@ Pour Live, le nom français vient en premier, et le nom anglais entre parenthès
 | Pas de menu **Paroles** sur la page Jams | Une ligne à cet endroit dit ce qui manque. Si ce sont les outils de ligne de commande, lance `xcode-select --install` dans le Terminal, puis réinstalle jamkey et redémarre Live. |
 | « Impossible d'écrire les paroles… » | La première fois, macOS peut avoir besoin d'Internet pour télécharger la langue. Choisis **Désactivées** dans le menu **Paroles**, puis à nouveau ta langue. La raison est dans `helper.log`. |
 | « Aucun mot reconnu. » | Quelqu'un a chanté, mais aucun mot n'a été compris. Vérifie la langue dans le menu **Paroles**. |
+| « Cette jam est en cours d'enregistrement. Arrête-la d'abord. » | Clique sur le point rouge pour l'arrêter, puis supprime-la. |
+| « Rien n'a été supprimé : impossible de mettre à la corbeille… » | jamkey ne supprime jamais rien définitivement. Certains disques, comme ceux du réseau, n'ont pas de corbeille : enlève toi-même le dossier de la jam dans le Finder. |
+| « Rien n'a été supprimé : le disque est trop plein… », « … impossible de faire la copie pour la corbeille… » | Une copie de la prod va dans la corbeille avant qu'elle soit effacée. Fais de la place et réessaie. Sinon, la raison est dans `helper.log`. |
+| « Une partie seulement a été supprimée… » | Supprime-la encore pour finir. Le disque est peut-être plein ou débranché : la raison est dans `helper.log`. |
 
 ## Le téléphone
 
