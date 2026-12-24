@@ -6,7 +6,7 @@ import numpy as np
 import fake_card, jamlog
 ORIGIN = [l for l in (ROOT / "helper/server.py").read_text().splitlines() if l.startswith("ORIGIN")][0].split('"')[1]
 A, B = "a" * 11, "b" * 11
-armed = ["LH"]
+armed = ["Nova"]
 
 
 class Rig:
@@ -23,7 +23,7 @@ class Rig:
         while True:
             d, a = self.live.recvfrom(1024)
             d = json.loads(d); self.got.append(d)
-            self.live.sendto(json.dumps({"singers": [{"name": n, "armed": n in armed} for n in ("LH", "Napp")], "project": None} if "ask" in d or "arm" in d else d if "tempo" in d else {"voices": 2}).encode(), a)
+            self.live.sendto(json.dumps({"singers": [{"name": n, "armed": n in armed} for n in ("Nova", "Juno")], "project": None} if "ask" in d or "arm" in d else d if "tempo" in d else {"voices": 2}).encode(), a)
 
     def helper(self):
         self.p = subprocess.Popen([sys.executable, str(ROOT / "helper/server.py")], env=self.env, stdout=subprocess.PIPE); self.p.stdout.readline(); return self
@@ -52,7 +52,7 @@ def test_a_jam():
     s = r.post("/record", on=True); assert abs(s["recording"] / 1000 - time.time()) < 3, s
     assert r.post("/record", on=True)["recording"] == s["recording"] and len(r.jams()) == 1  # twice changes nothing
     t0 = time.time(); r.pos(A, 60.0); time.sleep(3); r.pos(A, 60 + time.time() - t0); r.pos(B, 5, False)  # another tab, paused
-    jump = time.time(); r.pos(A, 10.0); time.sleep(2); armed = ["Napp"]
+    jump = time.time(); r.pos(A, 10.0); time.sleep(2); armed = ["Juno"]
     r.post("/play", id=B, title="Sad type beat", description="90 / Am"); t1 = time.time(); r.pos(B, 0.0); time.sleep(3)
     r.post("/choose", id=B, root=4, mode="minor"); time.sleep(1); r.pos(B, time.time() - t1, False); paused = time.time(); time.sleep(1)
     # Live opens another set: the helper restarts, the recording goes on.
@@ -63,7 +63,7 @@ def test_a_jam():
     assert abs(len(voice) / 48000 - (time.time() - s["recording"] / 1000)) < 1.5
     b = jamlog.beats(jam); assert [x["id"] for x in b] == [A, B], b
     assert b[0]["key"] == {"root": 5, "mode": "minor"} and b[0]["bpm"] == 138 and b[1]["key"] == {"root": 4, "mode": "minor"} and b[1]["bpm"] == 90
-    assert b[0]["armed"][0] == "LH" and "Napp" in b[1]["armed"], b
+    assert b[0]["armed"][0] == "Nova" and "Juno" in b[1]["armed"], b
     (s1, s2), (s3,) = b[0]["spans"], b[1]["spans"]
     assert abs(s1["position"] - 60) < .02 and abs(s2["position"] - 10) < .02 and abs(s3["position"]) < .02, b
     assert abs(s3["end"] - s3["start"] - (paused - t1)) < .05
@@ -72,7 +72,7 @@ def test_a_jam():
         i = round(span["start"] * 48000); want = round(wall * 48000) % fake_card.PERIOD
         found = next(k for k in range(-2400, 2400) if np.array_equal(heard[i:i + 64, 0], fake_card.NOISE[(want + k + np.arange(64)) % fake_card.PERIOD]))
         assert abs(found) < 480, (found, "samples off")
-    text = (jam / "prods.txt").read_text(); assert "F Minor, 138 BPM, LH" in text and f"youtu.be/{B}" in text and "E Minor" in text, text
+    text = (jam / "prods.txt").read_text(); assert "F Minor, 138 BPM, Nova" in text and f"youtu.be/{B}" in text and "E Minor" in text, text
     r.p.terminate(); print(text)
 
 def test_problems():

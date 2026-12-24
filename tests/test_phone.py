@@ -80,7 +80,7 @@ def test_buttons():
     seen = p.ask("/state")["seen"]; t = time.time(); assert p.ask("/next", lang="fr")["problem"] == "Ouvre d'abord YouTube dans Chrome sur le Mac" and p.ask("/state", lang="fr", seen=seen)["seen"] != seen and time.time() - t < 2  # each phone has its own language
     tab = lambda n, video, **k: r.post("/player", tab=n, id=video, title=f"Beat {video[:1] if video else ''}", author="Me", **k)
     r.post("/play", id=A, title="Dark type beat", description="Key: F minor\n138 BPM"); tab(1, A, playing=True, next={"id": B, "title": "Next one"}); tab(2, B, playing=False); tab(3, None)
-    s = p.ask("/state"); assert s["beat"]["key"] == {"root": 5, "mode": "minor"} and s["beat"]["playing"] and s["next"] == {"id": B, "title": "Next one"} and not s["lined"] and [x["name"] for x in s["singers"]] == ["LH", "Napp"], s
+    s = p.ask("/state"); assert s["beat"]["key"] == {"root": 5, "mode": "minor"} and s["beat"]["playing"] and s["next"] == {"id": B, "title": "Next one"} and not s["lined"] and [x["name"] for x in s["singers"]] == ["Nova", "Juno"], s
     t = time.time(); run = r.post("/orders")["run"]; assert time.time() - t < 1  # a helper the extension doesn't know answers at once
     orders = lambda: r.post("/orders", run=run)["orders"]
     def does(path, /, **body): o = later(orders); time.sleep(.2); assert "problem" not in (a := p.ask(path, **body)), a; return o()
@@ -105,8 +105,8 @@ def test_buttons():
     tab(1, T, playing=True, next={"id": B, "title": "x"}); s = p.ask("/state"); assert not s["lined"] and s["next"]["id"] == B and s["beat"]["status"] == "notbeat", s
     r.post("/play", id=B, title="Second type beat", description="Key: A minor"); r.post("/play", id=A, title="Dark type beat", description="Key: F minor"); assert [b["id"] for b in p.ask("/last")["beats"]] == [A, B]
     print("ok   search, Play next, last played")
-    assert p.ask("/singer", name="LH")["singers"]; assert r.got[-1] == {"arm": "LH"} or {"arm": "LH"} in r.got; assert p.ask("/star") ["starred"] is False
-    assert not any("arm" in g for g in r.got if g != {"arm": "LH"}); n = sum("arm" in g for g in r.got); assert p.ask("/record", on=True)["recording"] and sum("arm" in g for g in r.got) == n  # recording arms nobody
+    assert p.ask("/singer", name="Nova")["singers"]; assert r.got[-1] == {"arm": "Nova"} or {"arm": "Nova"} in r.got; assert p.ask("/star") ["starred"] is False
+    assert not any("arm" in g for g in r.got if g != {"arm": "Nova"}); n = sum("arm" in g for g in r.got); assert p.ask("/record", on=True)["recording"] and sum("arm" in g for g in r.got) == n  # recording arms nobody
     assert p.ask("/star")["starred"] and p.ask("/record", on=False)["recording"] is None and len(r.jams()) == 1 and '"star"' in (r.jams()[0] / "log.jsonl").read_text()
     tab(1, A, playing=True); assert {"tab": 1, "order": "look"} in does("/download", id=A)  # YouTube shows it too, and goes on by itself
     r.post("/player", tab=1, gone=True); r.post("/player", tab=2, gone=True); r.post("/player", tab=3, gone=True); assert p.ask("/state")["youtube"] is False and p.ask("/player", do="play")["problem"] == no
@@ -182,7 +182,7 @@ def test_page():
     page = (ROOT / "helper/phone.html").read_text(); script = page.split("<script>")[1].split("</script>")[0]
     node("const script = " + json.dumps(script).replace("</", "<\\/") + r""";
       const beat = (id) => ({ id, title: "x", author: "", playing: true, blocked: false, position: null, status: "ready", key: null, bpm: 142.5, voices: 2 }), job = (id, more) => ({ id, name: "Beat " + id[0], download: null, project: null, ...more });
-      let state = { recording: null, recordProblem: null, singers: [{ name: "LH", armed: true }], project: null, beat: beat(A), next: null, lined: false, youtube: true, volume: null, jobs: job(A), other: null }, seen = 0;
+      let state = { recording: null, recordProblem: null, singers: [{ name: "Nova", armed: true }], project: null, beat: beat(A), next: null, lined: false, youtube: true, volume: null, jobs: job(A), other: null }, seen = 0;
       const w = world((path, body) => path === "/state" ? (body.seen === seen ? new Promise((done) => { waiting = () => done({ ...state, seen, now: 0 }); }) : { ...state, seen, now: 0 }) : path === "/record" ? { ...(state = { ...state, recording: body.on ? 1.7e12 : null }), now: 0 } : { ...state, now: 0 }); let waiting;
       const news = async (more) => { state = { ...state, ...more }; seen++; waiting?.(); await settle(); }; w.context.fetch = ((real) => (path, o) => real(path, o))(w.context.fetch);
       const buttons = ["download", "project"].map((k) => Object.assign(new El("button"), { dataset: { get: k } })); w.document.querySelectorAll = (s) => (s === "#files button" ? buttons : s === ".note" ? [w.document.querySelector(".note")] : []); new vm.Script(script).runInContext(w.context); await settle();

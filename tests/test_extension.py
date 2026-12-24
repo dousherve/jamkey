@@ -59,7 +59,7 @@ function helper(more = {}) {
   let runs = 1;
   const h = { up: true, run: "run1", current: null, voices: 2, project: null, open: null, recording: null, beats: {}, ...more,
     again: () => { Object.assign(h, { up: true, run: `run${++runs}`, current: null, beats: {}, project: null, open: null, voices: 2 }); },
-    status: () => ({ recording: h.recording, recordProblem: null, singers: [{ name: "LH", armed: false }], project: h.project, open: h.open, run: h.run, current: h.current }),
+    status: () => ({ recording: h.recording, recordProblem: null, singers: [{ name: "Nova", armed: false }], project: h.project, open: h.open, run: h.run, current: h.current }),
     answer: (path, body) => { if (!h.up) throw Error("closed"); if (path === "/play") { h.current = body.id; h.beats[body.id] = { status: "ready", key: { root: 5, mode: "minor" }, bpm: 142.5, source: "description", voices: h.voices }; }
       return body.id && path !== "/position" ? { status: "unknown", ...h.beats[body.id], id: body.id, making: null, download: null, ...h.more?.(path, body), ...h.status() } : h.status(); } };
   return h;

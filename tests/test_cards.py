@@ -5,7 +5,7 @@ from test_jam import Rig, read, ROOT
 import numpy as np
 import cards, fake_card, jamlog, settings
 card = lambda name, inputs, card=True, **more: {"name": name, "inputs": inputs, "card": card, **more}
-SCARLETT, VOLT, SMALL, MAC, PHONE = fake_card.SCARLETT, card("Volt 476", 6, loopback=5), card("UMC22", 2), card("MacBook Pro Microphone", 1, False), card("LH Microphone", 1, False)
+SCARLETT, VOLT, SMALL, MAC, PHONE = fake_card.SCARLETT, card("Volt 476", 6, loopback=5), card("UMC22", 2), card("MacBook Pro Microphone", 1, False), card("iPhone Microphone", 1, False)
 
 def with_cards(port, *found, **env):
     r = Rig(port, **env); r.cards = r.tmp / "cards.json"; r.env["JAMKEY_FAKE_CARDS"] = str(r.cards); r.plug = lambda *found: r.cards.write_text(json.dumps(found)); r.plug(*found); return r.helper()
@@ -22,7 +22,7 @@ def plays(path, rate, by=1):
 def test_the_right_card():
     pick = lambda *found: (c := cards.pick(found)) and c["name"]
     assert pick(MAC, SMALL, SCARLETT, VOLT) == SCARLETT["name"] and pick(MAC, SMALL, VOLT, PHONE) == "Volt 476" and pick(SMALL) == "UMC22" and pick(MAC, PHONE) is pick() is None and "Plug in" in cards.missing()
-    settings.save(card="LH Microphone"); assert pick(SCARLETT, PHONE) == "LH Microphone" and pick(SCARLETT, MAC) is None and cards.missing().startswith("Connect LH Microphone to record"); settings.save(card=None)
+    settings.save(card="iPhone Microphone"); assert pick(SCARLETT, PHONE) == "iPhone Microphone" and pick(SCARLETT, MAC) is None and cards.missing().startswith("Connect iPhone Microphone to record"); settings.save(card=None)
 
 def test_the_inputs():
     """What Focusrite's guides say, and what the user says about the others."""

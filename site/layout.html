@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{url}}">
+<!--home--><link rel="alternate" hreflang="en" href="https://jamkey.dousherve.fr/en/">
+<link rel="alternate" hreflang="fr" href="https://jamkey.dousherve.fr/fr/">
+<link rel="alternate" hreflang="x-default" href="https://jamkey.dousherve.fr/"><!--/home-->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="jamkey">
+<meta property="og:url" content="{{url}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:image" content="https://jamkey.dousherve.fr/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#35d0a5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#123a2f" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/headline.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/site.js" defer></script>
+<body class="{{kind}}">
+<a class="skip" href="#main">[[Skip to the text||Aller au texte]]</a>
+<header>
+  <a class="logo" href="/"><img src="/icon.svg" alt="" width="32" height="32">jamkey</a>
+  <nav aria-label="[[Site||Site]]">
+    <!--docs--><a class="more" href="#pages">Pages</a><!--/docs-->
+    <a href="/docs/">[[Docs||Docs]]</a>
+    <a href="https://github.com/dousherve/jamkey">GitHub</a>
+    <!--home-->[[<a href="/fr/" hreflang="fr" lang="fr">Français</a>||<a href="/en/" hreflang="en" lang="en">English</a>]]<!--/home-->
+  </nav>
+</header>
+<main id="main">
+{{main}}
+</main>
+<footer>
+  <p>[[jamkey isn’t affiliated with Ableton, Antares or Google. Ableton Live, Auto-Tune, YouTube and Chrome are trademarks of their owners.||jamkey n’a aucun lien avec Ableton, Antares ou Google. Ableton Live, Auto-Tune, YouTube et Chrome sont des marques de leurs propriétaires.]]</p>
+  <p>[[Beats belong to their producers. Buy the license before you release a song.||Les prods appartiennent à leurs beatmakers. Achète la licence avant de sortir un morceau.]]</p>
+  <p>[[Free software, under the||Logiciel libre, sous licence]] <a href="https://github.com/dousherve/jamkey/blob/main/LICENSE">AGPL-3.0</a>[[ license||]]. <a href="https://github.com/dousherve/jamkey">[[Source code||Code source]]</a>, <a href="/install.sh">install.sh</a>, <a href="/llms.txt">llms.txt</a>.</p>
+</footer>

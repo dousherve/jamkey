@@ -337,8 +337,8 @@ const FR = {
   "The Mac didn't answer. Try again.": "Le Mac n'a pas répondu. Réessaie.",
   "Connecting…": "Connexion…",
   "Not connected": "Pas connecté",
-  "On the Mac, click the jamkey icon in Chrome and scan the code there.": "Sur le Mac, clique sur l'icône jamkey dans Chrome et scanne le code.",
-  "On the Mac, click the jamkey icon in Chrome and scan the code there. Then add the new page to your Home Screen, and remove this icon.": "Sur le Mac, clique sur l'icône jamkey dans Chrome et scanne le code. Ajoute ensuite la nouvelle page à l'écran d'accueil, et supprime cette icône.",
+  "On the Mac, click the jamkey icon in Chrome, then Control from a phone, and scan the code.": "Sur le Mac, clique sur l'icône jamkey dans Chrome, puis sur « Contrôle par téléphone », et scanne le code.",
+  "On the Mac, click the jamkey icon in Chrome, then Control from a phone, and scan the code. Then add the new page to your Home Screen, and remove this icon.": "Sur le Mac, clique sur l'icône jamkey dans Chrome, puis sur « Contrôle par téléphone », et scanne le code. Ajoute ensuite la nouvelle page à l'écran d'accueil, et supprime cette icône.",
   "To keep jamkey on your Home Screen: in Safari, tap Share, then Add to Home Screen.": "Pour garder jamkey sur l'écran d'accueil : dans Safari, touche Partager, puis « Sur l'écran d'accueil ».",
   "Waiting for Ableton": "En attente d'Ableton",
   "Leave this page open. It comes back by itself. If Ableton is open, check that this phone is on the same Wi-Fi.": "Laisse cette page ouverte, elle revient toute seule. Si Ableton est ouvert, vérifie que ce téléphone est sur le même Wi-Fi.",
@@ -453,7 +453,7 @@ function showAway() {
   const connecting = !gone && secret && !now && !(lost && Date.now() - lost > 2500);
   const project = !gone && Date.now() < opening;
   $("#away b").textContent = gone || !secret ? t("Not connected") : connecting ? t("Connecting…") : project ? t("Opening the project…") : t("Waiting for Ableton");
-  $("#away p").textContent = gone || !secret ? navigator.standalone ? t("On the Mac, click the jamkey icon in Chrome and scan the code there. Then add the new page to your Home Screen, and remove this icon.") : t("On the Mac, click the jamkey icon in Chrome and scan the code there.") : connecting ? "" :
+  $("#away p").textContent = gone || !secret ? navigator.standalone ? t("On the Mac, click the jamkey icon in Chrome, then Control from a phone, and scan the code. Then add the new page to your Home Screen, and remove this icon.") : t("On the Mac, click the jamkey icon in Chrome, then Control from a phone, and scan the code.") : connecting ? "" :
     project ? t("It takes a few seconds. This page comes back by itself.") :
     t("Leave this page open. It comes back by itself. If Ableton is open, check that this phone is on the same Wi-Fi.");
 }
@@ -549,7 +549,7 @@ function render() {
   if (mic.children.length !== now.singers.length) mic.replaceChildren(...now.singers.map(() => { const s = document.createElement("button"); s.innerHTML = MIC; return s; }));
   now.singers.forEach(({ name, armed }, i) => {
     const s = mic.children[i];
-    const who = name.replace(/^\d+\s+/, ""); // Live shows "2 LH" for the second track
+    const who = name.replace(/^\d+\s+/, ""); // Live shows "2 Nova" for the second track
     write(s.firstChild, who);
     s.ariaLabel = `${who}, ${armed ? t("Mic on") : t("Mic off")}`;
     s.ariaPressed = String(armed);

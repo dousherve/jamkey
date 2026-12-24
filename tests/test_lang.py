@@ -109,11 +109,11 @@ def test_live():
     class Tuner:
         class_name = "PluginDevice"; class_display_name = "AutoTune"; can_have_chains = False
         def __init__(self): self.parameters = [Menu("Key", live.NAMES), Menu("Scale", ["Chromatic", "Major", "Minor"])]
-    folder = pathlib.Path(tempfile.mkdtemp()); (folder / "x.als").write_bytes(b"set"); voice = Track("LH", True)
+    folder = pathlib.Path(tempfile.mkdtemp()); (folder / "x.als").write_bytes(b"set"); voice = Track("Nova", True)
     song = Thing(tracks=[Track("Beat", False), voice], return_tracks=[], file_path=str(folder / "x.als")); s = live.jamkey.__new__(live.jamkey); Surface.__init__(s, song)
     s._set_key(8, "minor", "fr"); assert [p.str_for_value(p.value) for p in voice.devices[0].parameters] == ["G#", "Minor"] and (song.root_note, song.scale_name) == (8, "Minor")  # Live's own values don't change
     s._set_key(None, "chromatic", "fr"); s._set_key(8, "major"); assert shown == ["jamkey\u00a0: Sol♯ mineur sur 1 voix", "jamkey\u00a0: Chromatique sur 1 voix", "jamkey: G♯ Major on 1 voice"], shown
-    plan = {"set": "x.als", "size": 3, "title": "Dark", "key": {"root": 5, "mode": "minor"}, "bpm": 90, "beat": "b.wav", "beatSeconds": 60, "clips": [{"file": "a.wav", "singer": "LH", "take": n, "at": 0} for n in (1, 2)], "lang": "fr"}
+    plan = {"set": "x.als", "size": 3, "title": "Dark", "key": {"root": 5, "mode": "minor"}, "bpm": 90, "beat": "b.wav", "beatSeconds": 60, "clips": [{"file": "a.wav", "singer": "Nova", "take": n, "at": 0} for n in (1, 2)], "lang": "fr"}
     def fill(language, mac="en"): (folder / "jamkey.json").write_text(json.dumps({**plan, "lang": language})); live.mac_language = lambda: mac; shown.clear(); list(s._fill()); return shown
     assert fill("fr") == ["jamkey ajoute la prod et les voix…", "jamkey\u00a0: Fa mineur sur 1 voix", "jamkey\u00a0: Dark, 3 clips. Enregistre le set pour le garder."] and [t.name for t in voice.lanes] == ["Prise 1", "Prise 2"], shown
     jam, plan["clips"] = plan["clips"], []; assert fill("fr")[::2] == ["jamkey ajoute la prod…", "jamkey\u00a0: Dark. Enregistre le set pour le garder."], shown; plan["clips"] = jam  # a beat alone
