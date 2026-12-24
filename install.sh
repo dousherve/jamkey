@@ -7,6 +7,17 @@ set -euo pipefail
 # Everything it says is written twice: say ENGLISH FRENCH. French if it's the Mac's first language, English everywhere else.
 say() { if [ "$FRENCH" ]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi; }
 fail() { { echo; say "$@"; } >&2; exit 1; }
+get() { curl -fsSL --connect-timeout 20 --speed-limit 1000 --speed-time 30 -o "$1" "$2"; }  # get FILE URL
+
+# limit SECONDS COMMAND: stops it when it takes longer than that, rather than wait forever.
+limit() {
+  local status=0
+  # shellcheck disable=SC2016  # these are Perl's
+  perl -e '$t = shift; $p = fork; if (!$p) { exec @ARGV; exit 127 } $SIG{ALRM} = sub { kill 9, $p; $late = 1 }; alarm $t; waitpid $p, 0; exit($late ? 124 : $? ? 1 : 0)' "$@" || status=$?
+  [ $status != 124 ] || say "No answer after $1 seconds." "Pas de réponse après $1 secondes." >&2
+  return $status
+}
+
 language() { case $1 in fr*) FRENCH=yes ;; *) FRENCH='' ;; esac; }
 
 usage() {
@@ -97,7 +108,7 @@ unstage() { rm -rf "${APP:?}"/{venv,helper,extension,templates,transcribe}.new "
 download() {
   TMP=$(mktemp -d)
   say "Downloading jamkey." "Téléchargement de jamkey."
-  curl -fsSL -o "$TMP/jamkey.tar.gz" "$SOURCE" ||
+  get "$TMP/jamkey.tar.gz" "$SOURCE" ||
     fail "jamkey couldn't be downloaded from $SOURCE
 Check that this Mac is online, then run the same command again. Nothing was changed." \
       "Impossible de télécharger jamkey depuis $SOURCE
@@ -170,17 +181,18 @@ Branche son disque, ou choisis un autre dossier dans les réglages de Live, sous
     MAKING=$env
     rm -rf "${env:?}"
     mkdir "$env"
-    curl -fsSL -o "$env/python.tar.gz" "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/$build-apple-darwin-install_only_stripped.tar.gz" ||
+    get "$env/python.tar.gz" "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/$build-apple-darwin-install_only_stripped.tar.gz" ||
       fail "Python couldn't be downloaded from github.com. $online" "Impossible de télécharger Python depuis github.com. $en_ligne"
     echo "$sum  $env/python.tar.gz" | shasum -a 256 -c - >/dev/null 2>&1 || fail "The download of Python is damaged. Run this again." "Le téléchargement de Python est abîmé. Relance."
     tar -xzf "$env/python.tar.gz" -C "$env"
     rm "$env/python.tar.gz"
-    "$env/python/bin/python3" -m venv "$env/venv"
-    "$env/venv/bin/python" -m pip --isolated install -q --disable-pip-version-check --no-cache-dir --no-deps --only-binary :all: "${packages[@]}" ||
+    limit 120 "$env/python/bin/python3" -m venv "$env/venv" ||
+      fail "The Python that jamkey downloaded doesn't work on this Mac (macOS $MACOS)." "Le Python que jamkey a téléchargé ne marche pas sur ce Mac (macOS $MACOS)."
+    limit 900 "$env/venv/bin/python" -m pip --isolated install -q --timeout 20 --retries 2 --disable-pip-version-check --no-cache-dir --no-deps --only-binary :all: "${packages[@]}" ||
       fail "Some packages couldn't be downloaded from pypi.org. $online" "Impossible de télécharger certains paquets depuis pypi.org. $en_ligne"
   fi
   # Better to know now than in the middle of a jam.
-  if ! "$env/venv/bin/python" helper/analyze.py /System/Library/Sounds/Submarine.aiff >/dev/null || ! "$env/venv/bin/python" -c "import sounddevice"; then
+  if ! limit 90 "$env/venv/bin/python" helper/analyze.py /System/Library/Sounds/Submarine.aiff >/dev/null || ! limit 90 "$env/venv/bin/python" -c "import sounddevice"; then
     fail "What finds the key of a beat doesn't work on this Mac (macOS $MACOS)." "Ce qui trouve la tonalité d'une prod ne marche pas sur ce Mac (macOS $MACOS)."
   fi
   touch "$env/ready"
@@ -247,7 +259,7 @@ lyrics() {
   elif ! xcode-select -p >/dev/null 2>&1; then  # ask first: without the tools, macOS would open a window to install them
     say "No lyrics for now: they need Apple's command line tools. Run xcode-select --install, then this again. Everything else works." \
       "Pas de paroles pour l'instant : il manque les outils de ligne de commande d'Apple. Lance xcode-select --install, puis relance ceci. Tout le reste marche."
-  elif ! xcrun swiftc -parse-as-library -O helper/transcribe.swift -o "$APP/transcribe.new" 2>/dev/null; then
+  elif ! limit 300 xcrun swiftc -parse-as-library -O helper/transcribe.swift -o "$APP/transcribe.new" 2>/dev/null; then
     rm -f "$APP/transcribe.new"
     say "No lyrics for now: Apple's command line tools on this Mac couldn't build what writes them. Update them in System Settings > General > Software Update, then run this again. Everything else works." \
       "Pas de paroles pour l'instant : les outils de ligne de commande d'Apple de ce Mac n'ont pas réussi à construire ce qui les écrit. Mets-les à jour dans Réglages Système > Général > Mise à jour de logiciels, puis relance ceci. Tout le reste marche."

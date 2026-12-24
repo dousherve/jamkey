@@ -31,8 +31,8 @@ os.environ["PATH"] = f"{OWN}/bin:{Path(sys.executable).parent}:{BREW}:" + os.env
 refused = threading.Event()  # YouTube refused a beat
 
 
-def run(*cmd):
-    return subprocess.run([str(c) for c in cmd], capture_output=True, text=True, check=True, timeout=900).stdout.strip()
+def run(*cmd, patience=60):
+    return subprocess.run([str(c) for c in cmd], capture_output=True, text=True, check=True, timeout=patience).stdout.strip()
 
 
 def version():
@@ -66,8 +66,9 @@ def get():
     with alone():
         new, link = Path(tempfile.mkdtemp(prefix="yt-dlp-", dir=ENV)), ENV / "new-link"
         try:
-            run(sys.executable, "-m", "venv", "--without-pip", new)
-            run(sys.executable, "-m", "pip", "--isolated", "--python", new / "bin/python", "install", "-q", "--disable-pip-version-check", "--no-cache-dir", "--only-binary", ":all:", *PACKAGES)
+            run(sys.executable, "-m", "venv", "--without-pip", new, patience=120)
+            run(sys.executable, "-m", "pip", "--isolated", "--python", new / "bin/python", "install", "-q", "--timeout", "20", "--retries", "2",
+                "--disable-pip-version-check", "--no-cache-dir", "--only-binary", ":all:", *PACKAGES, patience=900)
             (new / "bin/ffmpeg").symlink_to(next(new.glob("lib/python*/site-packages/imageio_ffmpeg/binaries/ffmpeg-*")))
             for tool, how in (("yt-dlp", "--version"), ("deno", "--version"), ("ffmpeg", "-version")):
                 run(new / "bin" / tool, how)

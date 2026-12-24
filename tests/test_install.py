@@ -10,13 +10,15 @@ pack()
 
 def stub(name, text): (STUBS / name).write_text("#!/bin/sh\n" + text); (STUBS / name).chmod(0o755)
 stub("python", '''case "$*" in
+  *"${FAKE_STUCK:-nothing}"*) exec sleep 50 ;;
   "-m venv "*) mkdir -p "$3/bin"; cp "$0" "$3/bin/python" ;;
   *" pip "*) echo pip >> "$HOME/calls"; exit ${FAKE_PIP:-0} ;;
   *ytdlp.py) exit ${FAKE_YT:-0} ;;
   *"newtemplate.py found") printf "$FAKE_FOUND" ;;
   *"newtemplate.py make"*) shift; printf "%s|" "$@" > "$HOME/made"; echo "/Templates/jamkey.als"; exit ${FAKE_MAKE:-0} ;;
 esac''')
-stub("curl", f'''for a; do case "$a" in *python-build-standalone*) [ ! "$FAKE_OFFLINE" ] || exit 6; mkdir -p "$HOME/p/python/bin"; cp "{STUBS}/python" "$HOME/p/python/bin/python3"; /usr/bin/tar -czf "$3" -C "$HOME/p" python; rm -r "$HOME/p"; exit;; esac; done; exec /usr/bin/curl "$@"''')
+stub("curl", f'''was=; for a; do [ "$was" != -o ] || out=$a; was=$a; done; for a; do case "$a" in *python-build-standalone*) [ ! "$FAKE_OFFLINE" ] || exit 6; mkdir -p "$HOME/p/python/bin"; cp "{STUBS}/python" "$HOME/p/python/bin/python3"; /usr/bin/tar -czf "$out" -C "$HOME/p" python; rm -r "$HOME/p"; exit;; esac; done; exec /usr/bin/curl "$@"''')
+stub("perl", 'e=$1 code=$2; shift 3; exec /usr/bin/perl "$e" "$code" ${FAKE_PATIENCE:-50} "$@"')  # what install.sh limits, sooner
 stub("shasum", 'case "$*" in *-c*) exit ${FAKE_SUM:-0};; esac; exec /usr/bin/shasum "$@"')
 stub("defaults", 'printf "$FAKE_LANGUAGES"'); stub("pbcopy", 'cat > "$HOME/copied"'); stub("xcode-select", "exit 2"); stub("xcrun", 'touch "$HOME/window"; exit 1')
 
@@ -116,6 +118,13 @@ def test_failures():
         m = Mac(); assert m.run(**env) == 1 and "again" in m.said and not (m.app / "helper").exists() and m.clean(), (env, m.said)  # the first time
         m.run(); shutil.rmtree(next(m.app.glob("env-*")) / "venv"); next(m.app.glob("env-*/ready")).unlink(); (m.app / "venv").unlink(); (m.app / "venv").mkdir(); (m.app / "venv/old").touch(); (m.app / "helper/old").touch(); (m.live / "Remote Scripts/jamkey/old").touch()
         assert m.run(**env) == 1 and (m.app / "venv/old").exists() and (m.app / "helper/old").exists() and (m.live / "Remote Scripts/jamkey/old").exists() and m.clean(), (env, m.said)  # and an update: all of the old one is there
+
+def test_what_never_answers():
+    for stuck in ("analyze.py", "import sounddevice", "-m venv", " pip "):
+        m = Mac(FAKE_STUCK=stuck, FAKE_PATIENCE="1"); start = time.time(); assert m.run() == 1 and time.time() - start < 20 and "No answer after" in m.said and "jamkey wasn't installed" in m.said and not (m.app / "helper").exists() and m.clean() and not list(m.app.glob("env-*")), (stuck, m.said)
+        assert ("What finds the key of a beat doesn't work on this Mac" in m.said) == (stuck in ("analyze.py", "import sounddevice")) and "Alarm" not in m.said and "Killed" not in m.said, m.said
+        assert not subprocess.run(["/usr/bin/pgrep", "-f", str(m.home)], capture_output=True).stdout, stuck  # it's stopped, not left behind
+    m = Mac(FAKE_STUCK="analyze.py", FAKE_PATIENCE="1", JAMKEY_LANGUAGE="fr"); assert m.run() == 1 and "Pas de réponse après" in m.said and "ne marche pas sur ce Mac" in m.said, m.said
 
 def test_during_a_jam():
     m = Mac(); m.run(); (m.app / "helper/old").touch(); jam = process(m, "record.py")

@@ -29,7 +29,7 @@ jobs:
     if: github.event.repository.private == false
     name: ${{ matrix.os }}${{ matrix.brew && ', with Homebrew''s tools' || '' }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -47,6 +47,7 @@ jobs:
           persist-credentials: false
 
       - name: This Mac
+        timeout-minutes: 2
         run: |
           sw_vers
           sysctl -n machdep.cpu.brand_string
@@ -56,15 +57,18 @@ jobs:
           git archive --prefix=jamkey-main/ -o "$RUNNER_TEMP/jamkey.tar.gz" HEAD
 
       - name: Get yt-dlp, deno and ffmpeg from Homebrew
+        timeout-minutes: 10
         if: matrix.brew
         run: brew install --quiet yt-dlp deno ffmpeg
 
       - name: Install, as the command does
+        timeout-minutes: 5
         run: |
           time HOME="$RUNNER_TEMP/home" JAMKEY_SOURCE="file://$RUNNER_TEMP/jamkey.tar.gz" /bin/bash < install.sh
           du -sh "$APP"
 
       - name: What was installed
+        timeout-minutes: 2
         run: |
           own=$(cd -P "$APP/venv/.." && pwd)/yt-dlp
           file -L "$APP/venv/bin/python"
@@ -73,9 +77,11 @@ jobs:
           time "$APP/venv/bin/python" "$APP/helper/analyze.py" /System/Library/Sounds/Submarine.aiff
 
       - name: Update
+        timeout-minutes: 5
         run: time HOME="$RUNNER_TEMP/home" JAMKEY_SOURCE="file://$RUNNER_TEMP/jamkey.tar.gz" /bin/bash < install.sh
 
       - name: Tests
+        timeout-minutes: 15
         run: |
           failed=0
           printf '| Test | Result | Seconds | Skipped |\n|---|---|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
@@ -93,6 +99,7 @@ jobs:
 
       # YouTube often refuses GitHub's servers: this one may fail, but when it works it proves yt-dlp, deno and ffmpeg.
       - name: A real beat from YouTube, if it lets us
+        timeout-minutes: 5
         if: always()
         continue-on-error: true
         run: |
@@ -100,6 +107,7 @@ jobs:
           "$APP/venv/bin/python" tests/test_server.py test_a_real_beat
 
       - name: Uninstall
+        timeout-minutes: 2
         if: always()
         run: |
           HOME="$RUNNER_TEMP/home" /bin/bash -s -- uninstall < install.sh
