@@ -5,6 +5,8 @@ const duration = (s) => { // clock is for a moment, this for how long: "1 h 5 mi
   const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
   return [h && `${h}\u00a0h`, m && `${m}\u00a0min`, !h && (s % 60 >= 1 || !m) && `${Math.floor(s % 60)}\u00a0s`].filter(Boolean).join("\u00a0");
 };
+// Whether somebody sang on a beat. Its card, its place on the page and its lyrics all go by this.
+const sang = (beat) => beat.sung >= 1 || beat.lyrics?.length > 0;
 const plain = (track) => track.replace(/^\d+\s+/, ""); // Live shows "2 Nova" for the second track
 speak(document);
 
@@ -117,7 +119,14 @@ async function load() {
   const fresh = withUnsaved(answer.jams);
   if (writes === before && JSON.stringify(fresh) === JSON.stringify(jams)) return;
   jams = fresh;
-  draw();
+  still(draw);
+}
+// What you're looking at stays where it is on the screen, even when a beat comes out above it.
+function still(change) {
+  const seen = scrollY > 0 && [...document.querySelectorAll("[data-key]")].map((el) => [el.dataset.key, el.getBoundingClientRect()]).find(([, box]) => box.height && box.bottom > 0);
+  change();
+  const now = seen && [...document.querySelectorAll("[data-key]")].find((el) => el.dataset.key === seen[0])?.getBoundingClientRect();
+  if (now?.height) scrollBy(0, now.top - seen[1].top);
 }
 $(".language select").addEventListener("change", async (e) => {
   await post("/settings", { lyrics: e.target.value || null });
@@ -269,6 +278,7 @@ const hour = (date) => date.toLocaleTimeString(lang === "fr" ? "fr-FR" : "en-GB"
 
 function drawJam(jam, words) {
   const el = $("#jam").content.cloneNode(true).firstElementChild;
+  $("header", el).dataset.key = jam.id;
   translate(el);
   const date = new Date(jam.start);
   const name = $(".name", el);
@@ -298,8 +308,8 @@ function drawJam(jam, words) {
     scrollBy(0, arrow.getBoundingClientRect().top - at); // the arrow stays under the mouse
   });
   $(".bin", el).addEventListener("click", () => askDelete(jam));
-  // Starred first, then the ones you sang on most. The others are folded away.
-  const good = (b) => b.starred || b.sung >= 3 || words.length;
+  // Starred first, then the ones you sang on most. Those with nothing to come back to are folded away.
+  const good = (b) => b.starred || b.note || sang(b) || words.length;
   const sorted = [...jam.beats].sort((a, b) => b.starred - a.starred || b.sung - a.sung);
   $(".beats", el).replaceChildren(...sorted.filter(good).map((b) => drawBeat(jam, b, words)));
   const rest = jam.beats.filter((b) => !good(b)), others = $("details", el);
@@ -317,11 +327,11 @@ function drawJam(jam, words) {
 }
 
 function drawBeat(jam, beat, words) {
-  const el = $("#beat").content.cloneNode(true).firstElementChild, key = `${jam.id} ${beat.id}`;
+  const el = $("#beat").content.cloneNode(true).firstElementChild, key = el.dataset.key = `${jam.id} ${beat.id}`;
   translate(el);
   write($(".title", el), $(".title", el).title = beat.title, words);
   const about = document.createTextNode("");
-  say(about, () => [beat.key ? keyName(beat.key) : t("Chromatic"), beat.bpm && `${bpmText(beat.bpm)} BPM`, beat.sung >= 1 ? t("{who} for {time}", { who: listed(beat.singers.map(plain)) || t("Voice"), time: duration(beat.sung) }) : ""].filter(Boolean).join(" · "), "data");
+  say(about, () => [beat.key ? keyName(beat.key) : t("Chromatic"), beat.bpm && `${bpmText(beat.bpm)} BPM`, beat.sung >= 1 ? t("{who} for {time}", { who: listed(beat.singers.map(plain)) || t("Voice"), time: duration(beat.sung) }) : sang(beat) && listed(beat.singers.map(plain))].filter(Boolean).join(" · "), "data");
   const author = document.createElement("span");
   write(author, beat.author ? ` · ${beat.author}` : "", words);
   $(".soft", el).append(about, author);
@@ -453,8 +463,8 @@ function drawBeat(jam, beat, words) {
   });
   let copied = null; // for a moment: whether it worked
   const sayCopy = say(copy, () => (copied === null ? t("Copy") : copied ? t("Copied") : t("Couldn't copy")));
-  const sings = beat.sung >= 1 && writes, state = $(".tools p", el);
-  say(state, () => !sings ? "" : jam.lyricsState === "writing" ? t("Writing the lyrics…") : jam.lyricsState === "failed" ? t("Couldn't write the lyrics. Details are in helper.log.") : !lines.length && beat.sung >= 3 ? t("No words heard.") : "");
+  const sings = sang(beat) && writes, state = $(".tools p", el);
+  say(state, () => !sings ? "" : jam.lyricsState === "writing" ? t("Writing the lyrics…") : jam.lyricsState === "failed" ? t("Couldn't write the lyrics. Details are in helper.log.") : !lines.length ? t("No words heard.") : "");
   $(".lyrics", el).hidden = !lines.length && !state.textContent;
   $(".lyrics", el).classList.toggle("several", several);
   $(".lyrics", el).style.setProperty("--who", `${Math.min(12, Math.max(...lines.map((l) => whose(l).length)) + 1)}ch`);
