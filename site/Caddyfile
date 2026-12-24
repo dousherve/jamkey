@@ -1,0 +1,47 @@
+# jamkey's website. The Caddy on the server imports this file, and sees its folder as /sites/jamkey.
+(jamkey_headers) {
+	header {
+		# Browsers ask each time whether it changed, so an update is seen at once.
+		?Cache-Control "no-cache"
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+}
+
+jamkey.dousherve.fr {
+	root * /sites/jamkey/pages
+	encode zstd gzip
+
+	import jamkey_headers
+	header /headline.woff2 Cache-Control "public, max-age=2592000"
+
+	# Shown by the browser, not downloaded.
+	@text path /install.sh /llms.txt /docs/*.md
+	header @text Content-Type "text/plain; charset=utf-8"
+
+	# The home page, in the browser's language.
+	@french {
+		path /
+		header_regexp Accept-Language (?i)^fr
+	}
+	@english {
+		path /
+		not header_regexp Accept-Language (?i)^fr
+	}
+	header / Vary "Accept-Language"
+	rewrite @french /fr/
+	rewrite @english /en/
+
+	try_files {path} {path}.html
+	file_server
+
+	handle_errors {
+		import jamkey_headers
+		rewrite * /404.html
+		file_server
+	}
+}
