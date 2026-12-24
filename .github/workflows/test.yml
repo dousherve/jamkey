@@ -69,13 +69,14 @@ jobs:
 
       - name: Tests
         timeout-minutes: 15
-        run: |  # three at a time
+        run: |  # three at a time. One that's stuck is stopped after seven minutes, and says where it was
           export PYTHON="$APP/venv/bin/python" OUT="$RUNNER_TEMP/out"
           mkdir "$OUT"
           printf '%s\n' tests/test_*.py | xargs -P 3 -n 1 bash -c '
             f=$OUT/$(basename "$1") start=$SECONDS result=ok
-            "$PYTHON" "$1" > "$f" 2>&1 || result=FAILED
-            echo "$result $((SECONDS - start))" > "$f.result"' test
+            perl -e "\$p = fork || exec @ARGV; \$SIG{ALRM} = sub { kill ABRT => \$p }; alarm 420; waitpid \$p, 0; exit(\$? ? 1 : 0)" "$PYTHON" -X faulthandler "$1" > "$f" 2>&1 || result=FAILED
+            echo "$result $((SECONDS - start))" > "$f.result"
+            echo "$(basename "$1"): $result after $((SECONDS - start)) s"' test
           failed=0
           printf '| Test | Result | Seconds | Skipped |\n|---|---|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
           for f in "$OUT"/*.py; do
