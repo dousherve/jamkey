@@ -13,7 +13,7 @@ Clique sur le dernier bouton du badge, ou sur l'icône de jamkey dans la barre d
 
 - **Ce que tu vois :** tes jams, la dernière en premier, avec les prods sur lesquelles tu as chanté. Les favorites passent devant, et celles où personne n'a chanté sont repliées. La voix est en vert dans la forme d'onde.
 - **Écouter :** clique sur le bouton de lecture, ou n'importe où dans la forme d'onde. Tu entends ce que tu entendais en direct, si ta carte son a un [loopback](recording.md#quelle-carte-son).
-- **Paroles :** ce qui a été chanté est écrit sous chaque prod, avec le nom de qui chante si vous étiez plusieurs dans la jam, ou **Micro coupé** si aucun micro n'était allumé. Clique sur une ligne pour écouter à partir de là. Voir [Les paroles](lyrics.md).
+- **Paroles :** ce qui a été chanté est écrit sous chaque prod, avec le nom de qui chante si vous étiez plusieurs dans la jam. Un trait vertical sous un nom veut dire que c'est toujours la même personne qui chante. Clique sur une ligne pour écouter à partir de là. Voir [Les paroles](lyrics.md).
 - **Chercher :** dans les paroles, les titres, les noms et les notes. Les accents et les majuscules ne comptent pas, et le début d'un mot suffit. Si rien ne contient tous tes mots, tu as les lignes les plus proches.
 - **Étoile, nom, note :** mets une étoile aux prods qui te plaisent, clique sur la date d'une jam pour lui donner un nom, et ajoute une note sous n'importe quelle prod. **Favorites**, en haut, ne montre que celles avec une étoile.
 - **Replier :** la flèche à côté du nom d'une jam cache ses prods, et ça reste comme ça la fois d'après. Clique dessus en gardant Option appuyée pour replier ou déplier toutes les jams. La recherche et **Favorites** montrent toujours ce qu'elles trouvent.
