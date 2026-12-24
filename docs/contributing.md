@@ -98,3 +98,4 @@ for test in tests/test_*.py; do "$PYTHON" "$test" || echo "FAILED: $test"; done
 - As few dependencies as possible.
 - jamkey never deletes a jam, and never changes a saved set. Keep it that way.
 - If you change what the app does or says, change its page in `docs/` too.
+- The install and troubleshooting pages are also in French, in `docs/fr/`. If you change one of these pages, change both languages.

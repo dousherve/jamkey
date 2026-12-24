@@ -1,5 +1,7 @@
 # Install jamkey
 
+[Français](fr/install.md)
+
 About ten minutes, most of them waiting. You do this once.
 
 - [What you need](#what-you-need)
@@ -35,10 +37,10 @@ curl -fsSL https://jamkey.dousherve.fr/install.sh | bash
 
 This downloads a script and runs it. You can [read it first](https://github.com/dousherve/jamkey/blob/main/install.sh).
 
-It downloads what jamkey needs, about 125 MB, which takes a few minutes. It needs no password. The first time, it also offers a **template**, the set your jams start from:
+It downloads what jamkey needs, about 125 MB, which takes a few minutes. It needs no password, and speaks French if that's your Mac's first language, English otherwise. The first time, it also offers a **template**, the set your jams start from:
 
 - If you already have templates in Live, it asks before it adds one, and adds nothing unless you say yes. It never replaces one of yours.
-- It finds which AutoTune you have. If you have several, it asks which one you use.
+- It finds which AutoTune you have. If you have several, it asks which one you use. If AutoTune is only there as a VST3, it can't add a template, which needs the Audio Unit. Then use [your own](#use-your-own-template), where the VST3 works too. Or open AutoTune's installer again, choose the Audio Unit (AU), and run the command with [`--template yes`](#answer-in-advance).
 - It asks who sings: one or two names. Their tracks get these names, and jamkey names the takes after them. If you just press Return, they're called Voice 1 and Voice 2.
 
 The template is called `jamkey (AutoTune)`, `jamkey (AutoTune Advanced)` or `jamkey (Auto-Tune Artist)`. It has a track for the beat and one for each voice, with AutoTune and only Live's own effects.
@@ -55,6 +57,7 @@ curl -fsSL https://jamkey.dousherve.fr/install.sh | bash -s -- --template advanc
 
 - `--template` followed by `autotune`, `advanced`, `artist`, `yes` (the best one for this Mac) or `no`. This also works later, to add a template after an update or once AutoTune is installed.
 - `--singers` followed by one or two names, in quotes, with a comma between them.
+- `--lang` followed by `en` or `fr`: the language to speak, instead of the Mac's.
 - `--yes` asks nothing and takes the usual answers: a template if you have none, with the best AutoTune for this Mac.
 
 ## 2. Set up Live
@@ -62,9 +65,9 @@ curl -fsSL https://jamkey.dousherve.fr/install.sh | bash -s -- --template advanc
 Quit Live if it's open, then open it again: it only looks for new control scripts when it starts. Open its settings with Cmd+comma.
 
 1. **Settings > Plug-Ins:** turn on **Use Audio Units v2**. The installer's template needs it. If Live has never seen your AutoTune, it looks for it now, which can take a while.
-2. **Settings > Tempo & MIDI:** in the first free **Control Surface** menu, choose **jamkey**. Leave Input and Output on None.
+2. **Settings > Tempo & MIDI** (**Link, Tempo & MIDI** in some versions): in the first free **Control Surface** menu, choose **jamkey**. Leave Input and Output on None.
 3. **Settings > Audio:** choose your sound card for the input and the output.
-4. In Live's browser, click **Templates**, right-click the one called **jamkey**, with your AutoTune's name after it, and choose **Set Default Live Set**. Every new set now starts from it.
+4. In Live's browser, click **Templates**, right-click the one called **jamkey**, with your AutoTune's name after it, and choose **Set Default Live Set**. Every new set now starts from it. If you'd rather keep your own template, see [what it needs](#use-your-own-template) instead.
 5. Choose **File > New Live Set**.
 
 Live remembers all this.

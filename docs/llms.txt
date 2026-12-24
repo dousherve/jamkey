@@ -2,7 +2,7 @@
 
 > jamkey is a free program for Mac, for rappers and singers who jam over type beats on YouTube. It reads or detects a beat's key and sets it on AutoTune in Ableton Live. It also records jams, writes the lyrics, makes Ableton projects from a beat or a jam, and has a page to control it from a phone. It's made of a Chrome extension, a local helper in Python, and a control script in Live. License: AGPL-3.0-only. Source: https://github.com/dousherve/jamkey
 
-This file is for AI agents that help a person install jamkey or find out why something doesn't work. The person is usually a musician, not a developer. The app is in English and French: the names below are the English ones.
+This file is for AI agents that help a person install jamkey or find out why something doesn't work. The person is usually a musician, not a developer. The app is in English and French: the names below are the English ones. The install and troubleshooting pages are in both languages too: give the person the ones in their language, and use its words for the steps.
 
 ### Does this Mac fit?
 
@@ -25,9 +25,9 @@ curl -fsSL https://jamkey.dousherve.fr/install.sh | bash
 ```
 
 - It downloads a script and runs it, so the person should agree first. The script can be read at the same address.
-- It takes a few minutes, downloads about 125 MB (55 MB if Homebrew already has the latest yt-dlp, with deno and ffmpeg), and needs no password and no `sudo`. When it has worked, it prints a line that starts with `Installed in`, then what's left for the person to do.
-- On a first install, it can add a Live template with the person's AutoTune and one or two named singers. In a terminal, it asks. Without one, it takes the defaults: a template only if there are none yet, with tracks called Voice 1 and Voice 2. It never replaces a template.
-- The answers can be given in advance, after `bash -s --`: `--template autotune|advanced|artist|yes|no`, `--singers "A, B"` (one or two names), `--yes`. For instance: `curl -fsSL https://jamkey.dousherve.fr/install.sh | bash -s -- --template yes --singers "Nova, Juno"`. Worth asking the person first: which AutoTune they use if they have several, who sings, and whether they want a template if they already have some.
+- It takes a few minutes, downloads about 125 MB (55 MB if Homebrew already has the latest yt-dlp, with deno and ffmpeg), and needs no password and no `sudo`. When it has worked, it prints a line that starts with `Installed in`, or `Installé dans` in French, then what's left for the person to do. It speaks French if that's the Mac's first language, English otherwise; `--lang en` or `--lang fr` chooses.
+- On a first install, it can add a Live template with the person's AutoTune and one or two named singers. In a terminal, it asks. Without one, it takes the defaults: a template only if there are none yet, with tracks called Voice 1 and Voice 2. It never replaces a template. If AutoTune is only there as a VST3, it adds none: the template needs the Audio Unit. The person's own template can use the VST3.
+- The answers can be given in advance, after `bash -s --`: `--template autotune|advanced|artist|yes|no`, `--singers "A, B"` (one or two names), `--lang en|fr`, `--yes`. For instance: `curl -fsSL https://jamkey.dousherve.fr/install.sh | bash -s -- --template yes --singers "Nova, Juno"`. Worth asking the person first: which AutoTune they use if they have several, who sings, and whether they want a template if they already have some.
 - The same command updates jamkey. Then it asks nothing, and refuses to run during a recording.
 - From a clone or a copied folder, `./install.sh` installs that folder.
 
@@ -90,6 +90,8 @@ Uninstalling: the person quits Live first. Then `curl -fsSL https://jamkey.doush
 - [Settings](https://jamkey.dousherve.fr/docs/settings.md): each setting, and what it's set to at first
 - [If something goes wrong](https://jamkey.dousherve.fr/docs/troubleshooting.md): each message the app shows, with what to do, and the logs
 - [How it works](https://jamkey.dousherve.fr/docs/how-it-works.md): the parts, the ports, the files, what's sent online
+- [Installer jamkey](https://jamkey.dousherve.fr/docs/fr/install.md): chaque étape en détail, ton propre template, un autre Mac, mettre à jour, désinstaller
+- [Si ça ne marche pas](https://jamkey.dousherve.fr/docs/fr/troubleshooting.md): chaque message de jamkey, quoi faire, et les journaux
 
 ## Optional
 

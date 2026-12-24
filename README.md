@@ -68,6 +68,7 @@ jamkey only changes new sets. As soon as you save one, it's your project, and ja
 - [If something goes wrong](docs/troubleshooting.md)
 - [How it works](docs/how-it-works.md), and what it sends online
 - [Work on jamkey](docs/contributing.md)
+- In French: [Installer jamkey](docs/fr/install.md), [Si ça ne marche pas](docs/fr/troubleshooting.md)
 
 ## Before you release a song
 
