@@ -14,8 +14,12 @@ from _Framework.ControlSurface import ControlSurface
 
 PORT = 47811
 HOME = os.path.expanduser("~/Library/Application Support/jamkey")
-# Order of the first entries in the Scale menu of AutoTune and AutoTune Advanced.
-SCALES = {"chromatic": 0, "major": 1, "minor": 2}
+# The Scale menus we know, by plug-in: how they start, and their last position.
+SCALES = {
+    "AutoTune": (["chromatic", "major", "minor"], 14),
+    "AutoTune Advanced": (["chromatic", "major", "minor"], 39),
+    "Auto-Tune Artist": (["major", "minor", "chromatic"], 28),
+}
 NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 # What Live shows. The language comes with each request, and with each project. Live's log stays in English.
 FRENCH = {
@@ -66,21 +70,21 @@ def all_devices(devices):
                 yield from all_devices(chain.devices)
 
 
-def menu_value(param, label, position):
-    """The value of a plug-in menu parameter for the entry showing this label. None while it can't be told.
+def menu_value(param, wanted, position, last):
+    """The value of a plug-in menu parameter for the entry showing one of the wanted labels. None while it can't be told.
 
-    Until a plug-in's window has been opened, Live may show "2" instead of "Minor". In that case use the
-    entry's known position in AutoTune's menu.
+    Until a plug-in's window has been opened, Live may show "2" or "0.07" instead of "Minor". In that case use the
+    entry's position, but only in a menu we know (last isn't None): another version may have it somewhere else.
     """
     if param.max > 1:
         values = [float(v) for v in range(int(param.min), int(param.max) + 1)]
     else:  # plug-ins that squeeze the menu into 0..1
         values = [v / 200.0 for v in range(201)]
-    labels = [param.str_for_value(v).strip().lower() for v in values]
-    if label.lower() in labels:
-        return values[labels.index(label.lower())]
-    if param.max > 1 and all(l.replace(".", "", 1).isdigit() for l in labels):
-        return float(position)
+    labels = [param.str_for_value(v).strip() for v in values]
+    if found := [v for v, shown in zip(values, labels) if shown in wanted]:
+        return found[len(found) // 2]  # squeezed, an entry has several values: the middle one is far from its neighbours
+    if last and param.max in (1, last) and all(l.replace(".", "", 1).isdigit() for l in labels):
+        return position * param.max / last
 
 
 def is_autotune(device):
@@ -90,7 +94,12 @@ def is_autotune(device):
 def menus(device, root, mode):
     """What to change in this AutoTune: [(parameter, value)]"""
     params = {p.name: p for p in device.parameters}
-    return [(params["Scale"], menu_value(params["Scale"], mode, SCALES[mode]))] + ([(params["Key"], menu_value(params["Key"], NAMES[root], root))] if root is not None else [])
+    scales, last = SCALES.get(device.class_display_name, ([mode], None))
+    found = [(params["Scale"], menu_value(params["Scale"], [mode.capitalize()], scales.index(mode), last))]
+    if root is not None:
+        note = [NAMES[root], NAMES[(root + 1) % 12] + "b"]  # the same menu says D# or Eb, depending on the scale
+        found.append((params["Key"], menu_value(params["Key"], note, root, last and 11)))
+    return found
 
 
 class jamkey(ControlSurface):
@@ -301,10 +310,11 @@ class jamkey(ControlSurface):
         for device in devices:
             try:
                 found = menus(device, root, mode)
+                if any(value is None for _, value in found):
+                    continue  # a new key in the old scale would be a wrong one
                 for param, value in found:
-                    if value is not None:
-                        param.value = value
-                voices += all(value is not None for _, value in found)
+                    param.value = value
+                voices += 1
             except Exception as e:  # Live refuses, for instance when a macro controls it: the others still follow
                 self.log_message("jamkey couldn't set an AutoTune: %r" % e)
         return voices

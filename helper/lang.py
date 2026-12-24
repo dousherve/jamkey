@@ -35,6 +35,7 @@ FRENCH = {
     "There's nothing to hear there": "Il n'y a rien à écouter à cet endroit",
     # Ableton projects
     "There's no template in Ableton's User Library > Templates": "Il n'y a pas de template dans User Library > Templates, dans Ableton",
+    "The template “{name}” is gone. Choose another one in jamkey's settings.": "Le template « {name} » n'est plus là. Choisis-en un autre dans les réglages de jamkey.",
     "The beat couldn't be downloaded from YouTube. Try again in a moment.": "Impossible de télécharger la prod depuis YouTube. Réessaie dans un instant.",
     "Ableton couldn't open the project. It's in {folder}": "Ableton n'a pas pu ouvrir le projet. Il est dans {folder}",
     "Open it after the jam: the project is in {folder}": "À ouvrir après la jam : le projet est dans {folder}",

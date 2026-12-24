@@ -33,6 +33,7 @@
   select { appearance: none; padding: 0 30px 0 12px }
   .combo { position: relative }
   #card select { max-width: 164px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+  #template { max-width: 190px; text-overflow: ellipsis }
   .combo::after { content: ""; position: absolute; right: 13px; top: 10px; width: 6px; height: 6px; border: solid; border-width: 0 1.5px 1.5px 0; rotate: 45deg; pointer-events: none }
   button:disabled { opacity: .45; cursor: default }
   :is(button, select):enabled:hover { background: color-mix(in srgb, var(--press), currentColor 8%) }
@@ -105,6 +106,7 @@
     <div class="row" data-folder="jams"><div>Save in<a class="path" href="#" title="Open in the Finder"></a></div><button class="change">Change</button></div>
     <div class="row"><label for="jamBeats">Save the beats too<div class="sub">In the jam's folder, after 10 seconds</div></label><input type="checkbox" role="switch" class="switch" id="jamBeats"></div>
     <div class="row" data-folder="projects"><div>Ableton projects in<a class="path" href="#" title="Open in the Finder"></a></div><button class="change">Change</button></div>
+    <div class="row" id="templateRow" hidden><label for="template">Template<div class="sub"></div></label><span class="combo"><select id="template"></select></span></div>
   </div>
   <h2>Downloaded beats</h2>
   <div class="card">

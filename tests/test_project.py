@@ -90,6 +90,20 @@ def test_problems():
     assert s["problem"] == f"Can't write in {t}/beats" and r.files("projects") == ["Dark"] and r.asked() == [A]; time.sleep(.3); assert r.opened(); r.post("/download", id=A, lang="fr")
     r.until(A, "download", "failed"); assert r.post("/beat", id=A, lang="fr")["download"]["problem"] == f"Impossible d'écrire dans {t}/beats" and r.files("beats") == []; r.stop()
 
+def test_template():
+    """The latest one, until you choose. If yours is gone, no other one is taken without a word."""
+    r = Studio(48940); t = r.tmp / "templates"; (t / "Mine.als").write_bytes(b"mine"); (t / "Mine backup.als").write_bytes(b"old"); one = r.post("/settings"); assert one["templates"] == ["Mine"] and one["template"] is None
+    accent = "E\u0301te\u0301 (Artist)"; (t / f"{accent}.als").write_bytes(b"artist"); os.utime(t / "Mine.als", (1, 1)); (t / "._x.als").write_bytes(b"x"); s = r.post("/settings"); assert s["templates"] == ["Mine", "Été (Artist)"], s
+    r.post("/play", id=A, **DARK); r.post("/record", on=True)  # so that nothing opens
+    def make(**body): r.post("/make", id=A, again=True, **body); m = r.until(A, "making", "made", "failed"); return next(pathlib.Path(m["folder"]).glob("*.als")).read_bytes() if m["state"] == "made" else m["problem"]
+    assert make() == b"artist" and r.post("/settings", template="Mine")["template"] == "Mine" and make() == b"mine" and r.post("/settings", template="Été (Artist)")["template"] == "Été (Artist)" and make() == b"artist"
+    for bad in ("Mine backup", "../Mine", "", 1, ["Mine"], False):
+        try: r.post("/settings", template=bad); assert False, bad
+        except urllib.error.HTTPError as e: assert e.code == 400
+    (t / f"{accent}.als").unlink(); s = r.post("/settings"); assert s["template"] == "Été (Artist)" and s["templates"] == ["Mine"]
+    n = len(r.files("projects")); assert make() == "The template “Été (Artist)” is gone. Choose another one in jamkey's settings." and len(r.files("projects")) == n and "n'est plus là" in r.post("/beat", id=A, lang="fr")["making"]["problem"]
+    assert r.post("/settings", template=None)["template"] is None and make() == b"mine"; r.post("/record", on=False); r.stop()
+
 def wav(r):
     """The format of the beat in the user's folder: (1 for integers or 3 for floats, channels, rate, bits)"""
     return tuple(int.from_bytes((r.tmp / "beats" / r.files("beats")[0]).read_bytes()[a:b], "little") for a, b in ((20, 22), (22, 24), (24, 28), (34, 36)))
@@ -133,7 +147,7 @@ def test_the_tools():
     try: sounds.convert("/bin/sleep", "10"); assert False
     except OSError as e: assert "no answer" in str(e) and time.time() - t < 3; sounds.PATIENCE = 900
     beats = settings.folder("beats"); beats.mkdir(exist_ok=True); (beats / f"._x [{'d' * 11}].wav").write_text("what macOS adds on some disks"); assert beatfiles.find("d" * 11) is None
-    t = TMP / "templates"; t.mkdir(); (t / "Mine.als").write_text("x"); (t / "._Mine.als").write_text("x"); os.utime(t / "Mine.als", (1, 1)); was, project.TEMPLATES = project.TEMPLATES, str(t); assert project.template().name == "Mine.als"; project.TEMPLATES = was
+    t = TMP / "templates"; t.mkdir(); (t / "Mine.als").write_text("x"); (t / "._Mine.als").write_text("x"); os.utime(t / "Mine.als", (1, 1)); was, settings.TEMPLATES = settings.TEMPLATES, str(t); assert project.template().name == "Mine.als"; settings.TEMPLATES = was
 
 def test_never_deleted():
     """What the user asked for stays, whatever the setting says, even if it was only kept for its key until then."""

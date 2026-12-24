@@ -26,7 +26,6 @@ import sound
 from lang import say, translate
 
 PLAN = "jamkey.json"
-TEMPLATES = os.environ.get("JAMKEY_TEMPLATES", "~/Music/Ableton/User Library/Templates")
 getting = defaultdict(threading.Lock)  # a beat is only downloaded once, even for its project and for itself at the same time
 
 
@@ -40,12 +39,13 @@ def plain(track):
 
 
 def template():
-    """The latest set in the user's Templates folder."""
-    folder = Path(TEMPLATES).expanduser()
-    sets = [p for p in folder.glob("[!.]*.als") if "backup" not in p.name.lower()]
+    """The set chosen in the settings, or else the latest in the user's Templates folder."""
+    sets, chosen = settings.templates(), settings.template()
     if not sets:
         raise Problem(say("There's no template in Ableton's User Library > Templates"))
-    return max(sets, key=lambda p: p.stat().st_mtime)
+    if chosen and chosen not in sets:
+        raise Problem(say("The template “{name}” is gone. Choose another one in jamkey's settings.", name=chosen))
+    return sets[chosen] if chosen else max(sets.values(), key=lambda p: p.stat().st_mtime)
 
 
 def beat_file(jam, video, tmp):

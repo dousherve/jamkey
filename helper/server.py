@@ -462,6 +462,10 @@ class Handler(BaseHTTPRequestHandler):
                 changes = {k: v for k, v in body.items() if k in settings.OPTIONS}
                 if not all(settings.allowed(k, v) for k, v in changes.items()):
                     raise ValueError("bad setting")
+                if "template" in body:
+                    if body["template"] not in (None, *settings.templates()):
+                        raise ValueError("bad template")
+                    changes["template"] = body["template"]
                 if changes:
                     settings.save(**changes)
                 if "tempo" in changes:
