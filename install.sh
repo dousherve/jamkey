@@ -230,7 +230,11 @@ Branche son disque, ou choisis un autre dossier dans les réglages de Live, sous
   lyrics
   not_during_a_jam
   { same helper "$APP/helper" && same live/jamkey "$SCRIPTS/jamkey" && [ "$(readlink "$APP/venv")" = "${env##*/}/venv" ]; } || new_script=yes
-  same extension "$APP/extension" || new_page=yes
+  if ! same extension "$APP/extension"; then
+    new_page=yes
+    # It starts again when its version changes (background.js). One that can't do it yet takes a click.
+    if grep -qs runtime.reload "$APP/extension/background.js" && [ "$(version extension)" != "$(version "$APP/extension")" ]; then new_page=itself; fi
+  fi
   trap '' INT TERM HUP
   for f in venv helper extension templates transcribe; do swap "$APP/$f"; done
   swap "$SCRIPTS/jamkey"
@@ -370,8 +374,7 @@ line() { printf '   %s\n' "$(say "$@")"; }
 
 # Live's menus are in its own language, which may not be the Mac's: in French, both names.
 after_install() {
-  local copied='' mine
-  if [ -t 1 ] && printf %s "$APP/extension" | pbcopy 2>/dev/null; then copied=yes; fi
+  local mine
   echo
   say "Now, what only you can do. With more details: https://jamkey.dousherve.fr/docs/install" \
     "Voici ce qu'il te reste à faire. Avec plus de détails : https://jamkey.dousherve.fr/docs/fr/install"
@@ -380,16 +383,7 @@ after_install() {
   line "Open Settings > Tempo & MIDI. In a free Control Surface menu, choose jamkey. Leave Input and Output on None." \
     "Ouvre Réglages > Tempo & MIDI (Settings en anglais). Dans un menu Surface de contrôle (Control Surface) libre, choisis jamkey. Ne touche pas à l'entrée ni à la sortie à côté."
   if [ "$MADE" ]; then use_template; fi
-  step "In Google Chrome" "Dans Google Chrome"
-  line "Open chrome://extensions and turn on Developer mode, at the top right." "Ouvre chrome://extensions et active le Mode développeur, en haut à droite."
-  line "Click Load unpacked, then press Cmd+Shift+G." "Clique sur Charger l'extension non empaquetée, puis appuie sur Cmd+Maj+G."
-  if [ "$copied" ]; then
-    line "Press Cmd+V: this path is already copied." "Appuie sur Cmd+V : ce chemin est déjà copié."
-  else
-    line "Paste this path:" "Colle ce chemin :"
-  fi
-  line "$APP/extension" "$APP/extension"
-  line "Press Return, then click the button to select the folder." "Appuie sur Entrée, puis clique sur le bouton pour sélectionner le dossier."
+  add_extension
   if [ ! "$MADE" ]; then
     mine=$(latest_template)
     if [ "$mine" ]; then
@@ -410,6 +404,47 @@ after_install() {
   line "Its key shows under the title, and AutoTune follows." "Sa tonalité s'affiche sous le titre, et AutoTune suit."
 }
 
+# Chrome only takes an extension from someone's hand. With somebody there, show them the two things it takes.
+add_extension() {
+  local chrome='' f
+  for f in "${JAMKEY_APPS:-/Applications}" "$HOME/Applications"; do
+    if [ -d "$f/Google Chrome.app" ]; then chrome="$f/Google Chrome.app"; break; fi
+  done
+  step "In Google Chrome" "Dans Google Chrome"
+  if [ ! "$chrome" ]; then
+    line "It isn't on this Mac, and jamkey needs it. Get it from https://www.google.com/chrome, then run this again." \
+      "Il n'est pas sur ce Mac, et jamkey en a besoin. Prends-le sur https://www.google.com/chrome, puis relance ceci."
+    return 0
+  fi
+  if can_ask; then
+    line "Its extensions page and jamkey's folder will open together. If one hides the other, move it aside." \
+      "Sa page des extensions et le dossier de jamkey vont s'ouvrir ensemble. Si l'un cache l'autre, déplace-le."
+    line "On the page, turn on Developer mode, at the top right." "Sur la page, active le Mode développeur, en haut à droite."
+    line "Then drag the folder named extension onto the page. That folder itself, not a copy: Chrome reads it from there each time." \
+      "Puis fais glisser le dossier nommé extension sur la page. Ce dossier-là, pas une copie : Chrome le lit à cet endroit à chaque fois."
+  else
+    line "Open chrome://extensions and turn on Developer mode, at the top right." "Ouvre chrome://extensions et active le Mode développeur, en haut à droite."
+    line "Then drag this folder onto the page. The folder itself, not a copy: Chrome reads it from there each time." \
+      "Puis fais glisser ce dossier sur la page. Ce dossier-là, pas une copie : Chrome le lit à cet endroit à chaque fois."
+    line "$APP/extension" "$APP/extension"
+    line "To see it in Finder: open -R \"$APP/extension\"" "Pour le voir dans le Finder : open -R \"$APP/extension\""
+  fi
+  line "If dragging doesn't work, click Load unpacked, drag the folder into the window that opens, and click the button to select it." \
+    "Si ça ne marche pas, clique sur Charger l'extension non empaquetée, fais glisser le dossier dans la fenêtre qui s'ouvre, et clique sur le bouton pour le sélectionner."
+  can_ask || return 0
+  line "Then come back here for the rest." "Puis reviens ici pour la suite."
+  ask "   To open them, press Return:" "   Pour les ouvrir, appuie sur Entrée :" ""
+  open -a "$chrome" chrome://extensions 2>/dev/null || true
+  sleep 1  # Finder last: the folder must be in front
+  open -R "$APP/extension" 2>/dev/null || true
+  # Nothing says whether Chrome really showed its page.
+  if printf %s chrome://extensions | pbcopy 2>/dev/null; then
+    line "If the page didn't open, paste its address in Chrome: chrome://extensions is already copied." "Si la page ne s'est pas ouverte, colle son adresse dans Chrome : chrome://extensions est déjà copié."
+  else
+    line "If the page didn't open, go to chrome://extensions in Chrome." "Si la page ne s'est pas ouverte, va sur chrome://extensions dans Chrome."
+  fi
+}
+
 use_template() {
   local name=${MADE##*/}
   name=${name%.als}
@@ -418,16 +453,21 @@ use_template() {
     "Dans le navigateur de Live, clique sur Modèles (Templates), fais un clic droit sur \"$name\" et choisis de le mettre comme Set par défaut (Set Default Live Set)."
 }
 
+version() { sed -n 's/.*"version": "\(.*\)".*/\1/p' "$1/manifest.json" 2>/dev/null || true; }
+
 after_update() { # after_update NEW_SCRIPT NEW_EXTENSION
   local version
-  version=$(sed -n 's/.*"version": "\(.*\)".*/\1/p' "$APP/extension/manifest.json")
+  version=$(version "$APP/extension")
   echo
   say "This is jamkey $version. Your settings are as they were." "Voici jamkey $version. Tes réglages n'ont pas changé."
   if [ "$1" ] && live_is_open; then
     step "Quit Ableton Live and open it again" "Quitte Ableton Live et rouvre-le"
     line "It's still running the version before." "Il utilise encore la version d'avant."
   fi
-  if [ "$2" ]; then
+  if [ "$2" = itself ]; then
+    step "In Chrome, reload your YouTube tabs" "Dans Chrome, recharge tes onglets YouTube"
+    line "jamkey's extension starts again by itself, as soon as Live is open." "L'extension de jamkey redémarre toute seule, dès que Live est ouvert."
+  elif [ "$2" ]; then
     step "In Chrome, open chrome://extensions and press the reload arrow on jamkey" "Dans Chrome, ouvre chrome://extensions et clique sur la flèche qui recharge jamkey"
     line "Then reload your YouTube tabs." "Puis recharge tes onglets YouTube."
   fi

@@ -22,12 +22,12 @@ stub("perl", 'e=$1 code=$2; shift 3; exec /usr/bin/perl "$e" "$code" ${FAKE_PATI
 stub("shasum", 'case "$*" in *-c*) exit ${FAKE_SUM:-0};; esac; exec /usr/bin/shasum "$@"')
 stub("sw_vers", 'echo ${FAKE_MACOS:-$(/usr/bin/sw_vers -productVersion)}'); stub("sysctl", '[ ! "$FAKE_INTEL" ] || exit 1; exec /usr/sbin/sysctl "$@"')
 with zipfile.ZipFile(TMP / "sdl.zip", "w") as z: z.writestr("sdl2dll/dll/SDL2.framework/Versions/A/SDL2", "SDL2")
-stub("defaults", 'printf "$FAKE_LANGUAGES"'); stub("pbcopy", 'cat > "$HOME/copied"'); stub("xcode-select", "exit 2"); stub("xcrun", 'touch "$HOME/window"; exit 1')
+stub("defaults", 'printf "$FAKE_LANGUAGES"'); stub("open", 'echo "$@" >> "$HOME/opened"; exit ${FAKE_OPEN:-0}'); (TMP / "apps/Google Chrome.app").mkdir(parents=True); stub("pbcopy", 'cat > "$HOME/copied"'); stub("xcode-select", "exit 2"); stub("xcrun", 'touch "$HOME/window"; exit 1')
 
 class Mac:
     def __init__(self, **env):
         self.home = pathlib.Path(tempfile.mkdtemp(dir=TMP)); self.app = self.home / "Library/Application Support/jamkey"; self.live = self.home / "Music/Ableton/User Library"
-        self.env = {"HOME": str(self.home), "TMPDIR": str(self.home), "PATH": f"{STUBS}:/usr/bin:/bin:/usr/sbin:/sbin", "JAMKEY_SOURCE": f"file://{TAR}", "JAMKEY_LANGUAGE": "en", "JAMKEY_VST3": str(TMP / "nothing"), **env}
+        self.env = {"HOME": str(self.home), "TMPDIR": str(self.home), "PATH": f"{STUBS}:/usr/bin:/bin:/usr/sbin:/sbin", "JAMKEY_SOURCE": f"file://{TAR}", "JAMKEY_LANGUAGE": "en", "JAMKEY_VST3": str(TMP / "nothing"), "JAMKEY_APPS": str(TMP / "apps"), **env}
     def run(self, *args, script=SCRIPT, **env):
         """Piped, with nobody to answer."""
         p = subprocess.run(["/bin/bash", "-s", "--", *args], input=script, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**self.env, **env}, start_new_session=True, timeout=60); self.said = p.stdout.decode(); return p.returncode
@@ -40,7 +40,8 @@ class Mac:
             if select.select([fd], [], [], .1)[0]:
                 if not (more := os.read(fd, 9999)): break
                 self.said += more.decode()
-            if left and re.search(r"(\]|Return:|Entrée :) $", self.said): os.write(fd, left.pop(0).encode() + b"\n"); self.said += "\n"
+            if re.search(r"(To open them|Pour les ouvrir)[^\n]*: $", self.said): assert not (self.home / "opened").exists(); os.write(fd, b"\n"); self.said += "\n"
+            elif left and re.search(r"(\]|Return:|Entrée :) $", self.said): os.write(fd, left.pop(0).encode() + b"\n"); self.said += "\n"
         os.close(fd); assert not left, (left, self.said); return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
     def files(self): return sorted(str(p.relative_to(self.home)) for p in self.home.rglob("*"))
     def templates(self): (self.live / "Templates").mkdir(parents=True); (self.live / "Templates/Mine.als").write_text("x")
@@ -64,8 +65,16 @@ def test_first_install():
     m = Mac(); assert m.run() == 0 and "no AutoTune" in m.said and m.made() is None, m.said
     m = Mac(FAKE_FOUND="autotune\\n", FAKE_MAKE="1"); assert m.run() == 0 and "couldn't be made" in m.said and "Load unpacked" in m.said, m.said
 
+def test_the_extension():
+    opened = lambda m: (m.home / "opened").read_text() if (m.home / "opened").exists() else None; both = lambda m: f"-a {TMP}/apps/Google Chrome.app chrome://extensions\n-R {m.app}/extension\n"
+    for env in ({}, {"FAKE_OPEN": "1"}): m = Mac(**env); assert m.talk([]) == 0 and opened(m) == both(m) and (m.home / "copied").read_text() == "chrome://extensions" and "already copied" in m.said and m.said.index("not a copy") < m.said.index("To open them") < m.said.index("Play a type beat"), m.said
+    for go in (lambda m: m.run(), lambda m: m.talk([], "--yes")): m = Mac(); assert go(m) == 0 and opened(m) is None and not (m.home / "copied").exists() and "To open them" not in m.said and f'open -R "{m.app}/extension"' in m.said and "Load unpacked" in m.said, m.said  # nobody there
+    m = Mac(JAMKEY_APPS=str(TMP / "nothing")); assert m.talk([]) == 0 and opened(m) is None and "google.com/chrome" in m.said and "Developer mode" not in m.said and "Play a type beat" in m.said, m.said
+    own = m.home / "Applications/Google Chrome.app"; own.mkdir(parents=True); assert m.talk([]) == 0 and opened(m).startswith(f"-a {own} chrome"), m.said
+    m = Mac(JAMKEY_LANGUAGE="fr"); assert m.talk([]) == 0 and opened(m) == both(m) and "Mode développeur" in m.said and "pas une copie" in m.said, m.said; m = Mac(JAMKEY_LANGUAGE="fr", JAMKEY_APPS=str(TMP / "nothing")); assert m.talk([]) == 0 and "Prends-le" in m.said, m.said
+
 def test_answers():
-    m = Mac(FAKE_FOUND="advanced\\nautotune\\nartist\\n"); assert m.talk(["", "3", " Nova ,  El Niño "]) == 0 and m.made() == "make|artist|Nova|El Niño|" and (m.home / "copied").read_text() == str(m.app / "extension") and "already copied" in m.said, m.said
+    m = Mac(FAKE_FOUND="advanced\\nautotune\\nartist\\n"); assert m.talk(["", "3", " Nova ,  El Niño "]) == 0 and m.made() == "make|artist|Nova|El Niño|", m.said
     m = Mac(FAKE_FOUND="advanced\\nautotune\\n"); assert m.talk(["", "9", ""]) == 0 and m.made() == "make|advanced|", m.said
     m = Mac(FAKE_FOUND="autotune\\n"); assert m.talk(["n"]) == 0 and m.made() is None, m.said
     m = Mac(FAKE_FOUND="autotune\\n"); m.templates(); assert m.talk([""]) == 0 and m.made() is None; m = Mac(FAKE_FOUND="autotune\\n"); m.templates(); assert m.talk(["y", "A, B, C"]) == 0 and m.made() == "make|autotune|A|B|" and "Without: C" in m.said, m.said
@@ -103,6 +112,12 @@ def test_updates():
     for f, text in mine.items(): (m.app / f).write_text(text)
     jam = m.home / "Music/jamkey/Prods/x.wav"; jam.parent.mkdir(parents=True); jam.write_text("x"); kept = lambda: all((m.app / f).read_text() == text for f, text in mine.items()) and jam.exists()
     assert m.talk([]) == 0 and "nothing else to do" in m.said and m.made() is None and (m.home / "calls").read_text() == calls and kept(), m.said  # asks nothing, downloads nothing again
+    manifest = SOURCE / "extension/manifest.json"; now = manifest.read_text(); newer = re.sub(r'("version": ").*?"', r'\g<1>99.0"', now); assert newer != now
+    try:
+        manifest.write_text(newer); pack(); assert m.run() == 0 and "This is jamkey 99.0" in m.said and "starts again by itself" in m.said and "reload your YouTube tabs" in m.said and "reload arrow" not in m.said, m.said
+        assert m.run() == 0 and "nothing else to do" in m.said; manifest.write_text(now); (m.app / "extension/background.js").write_text("// an older one"); pack(); assert m.run() == 0 and "reload arrow" in m.said and "by itself" not in m.said, m.said  # that one can't yet
+        manifest.write_text(newer); pack(); assert m.run("--lang", "fr") == 0 and "redémarre toute seule" in m.said, m.said
+    finally: manifest.write_text(now); pack(); m.run()
     live = process(m, str(m.app / "helper/server.py")); time.sleep(.3); page = SOURCE / "extension/popup.js"; script = SOURCE / "live/jamkey/__init__.py"; was = page.read_text(), script.read_text()
     try:
         page.write_text(was[0] + "\n//"); pack(); assert m.run() == 0 and "reload arrow" in m.said and "Quit Ableton" not in m.said, m.said
