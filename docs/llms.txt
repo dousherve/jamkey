@@ -43,7 +43,7 @@ These steps are in Live's and Chrome's own settings. They're for the person to d
 6. "In Chrome, open chrome://extensions and turn on Developer mode at the top right. Then drag the folder named extension from Finder onto the page." An agent can show the folder with `open -R "$HOME/Library/Application Support/jamkey/extension"`, but the person has to drag it. It must be that folder, not a copy. If dragging doesn't work: "Click Load unpacked, drag the folder into the window that opens, and click the button to select it."
 7. "Reload your YouTube tabs, and play a type beat."
 
-After an update, the installer says which of these are needed: "Quit Live and open it again. Reload your YouTube tabs." The extension starts again by itself. Only from 0.21.0 or older, the person first clicks the reload arrow on jamkey in `chrome://extensions`.
+After an update, the installer says which of these are needed: "Quit Live and open it again. Come back to Chrome, then reload your YouTube tabs." The extension starts again by itself, once Live is open. Only from 0.23.2 or older, the person first clicks the reload arrow on jamkey in `chrome://extensions`.
 
 If the person uses their own template: each singer needs an audio track with an AutoTune that shows Key and Scale in Live's panel, there must be an audio track without AutoTune for the beat, and no audio clips. See the install page.
 

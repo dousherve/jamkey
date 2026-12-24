@@ -37,7 +37,7 @@ function world(answer) {
   const document = Object.assign(new El(), { nodeType: 9, visibilityState: "visible", activeElement: null, documentElement: new El("html"), body: new El("body"), hasFocus: () => true, createElement: (t) => new El(t), createTextNode: () => new El("text"), createTreeWalker: (root) => ({ currentNode: root, nextNode: () => false }) });
   class Clock extends Date { constructor(...a) { a.length ? super(...a) : super(now); } static now() { return now; } }
   class Watcher { constructor(f) { this.f = f; } observe() {} disconnect() {} }
-  const w = { sent, stored, session, events, document, alarms, messages: heard, writes: 0, rec: "",
+  const w = { sent, stored, session, events, document, alarms, messages: heard, writes: 0, tabs: {}, manifest: async () => ({ json: async () => ({ version: "1.0" }) }), file: async () => ({}), rec: "",
     run: (...files) => { for (const f of files) vm.runInContext(fs.readFileSync(f, "utf8"), context, { filename: f }); return settle(); }, eval: (code) => vm.runInContext(code, context),
     of: (...paths) => sent.filter((x) => paths.includes(x.path)), forget: () => { sent.length = 0; },
     // The clock moves by itself between two timers; what they started ends first.
@@ -47,11 +47,12 @@ function world(answer) {
     setTimeout: (f, ms) => later(f, ms), setInterval: (f, ms) => later(f, ms, ms), clearTimeout: drop, clearInterval: drop, requestAnimationFrame: (f) => later(f, 16), matchMedia: () => new El(), getComputedStyle: () => ({}), innerHeight: 900, devicePixelRatio: 1, screen: {}, localStorage: {},
     location: { pathname: "/", search: "", hash: "#secret", origin: "https://www.youtube.com", href: "https://www.youtube.com/" }, navigator: { language: "en" }, CustomEvent: class {},
     addEventListener: (t, f) => events.addEventListener(t, f), postMessage: (data) => { heard.push(data); events.fire("message", { source: vm.runInContext("globalThis", context), data }); }, importScripts: (f) => vm.runInContext(fs.readFileSync("extension/" + f, "utf8"), context),
-    fetch: (url, o) => url === "manifest.json" ? w.manifest() : request(new URL(url, "http://mac").pathname, JSON.parse(o.body)).then(reply),
+    fetch: (url, o) => url === "manifest.json" ? w.manifest() : !o ? w.file(url) : request(new URL(url, "http://mac").pathname, JSON.parse(o.body)).then(reply),
     chrome: { i18n: { getUILanguage: () => "en" }, storage: { local: area(stored), session: area(session), onChanged: { addListener: (f) => changes.push(f) } },
-      runtime: { sendMessage: ({ path, body }) => request(path, body).catch(() => ({ status: "offline" })), onMessage: { addListener: (f) => { w.message = f; } }, onStartup: { addListener() {} }, getURL: (x) => x },
+      runtime: { sendMessage: ({ path, body }) => request(path, body).catch(() => ({ status: "offline" })), onMessage: { addListener: (f) => { w.message = f; } }, onStartup: { addListener() {} }, onConnect: { addListener: (f) => { w.connects = f; } }, connect: () => ({ onDisconnect: { addListener() {} } }), getURL: (x) => x, getManifest: () => ({ version: "1.0" }), getContexts: async () => [] },
+      windows: { WINDOW_ID_NONE: -1, onFocusChanged: { addListener: (f) => { w.focus = f; } } },
       action: { setBadgeText: ({ text }) => { w.rec = text; }, setBadgeBackgroundColor() {}, setBadgeTextColor() {}, setIcon() {}, setTitle() {} }, commands: { onCommand: { addListener() {} } },
-      alarms: { get: async (k) => alarms[k], create: (k, v) => { alarms[k] = v; }, clear: (k) => { delete alarms[k]; }, onAlarm: { addListener: (f) => { w.alarm = f; } } }, tabs: { onRemoved: { addListener() {} }, query: async () => [], sendMessage: async () => {} } } });
+      alarms: { get: async (k) => alarms[k], create: (k, v) => { alarms[k] = v; }, clear: (k) => { delete alarms[k]; }, onAlarm: { addListener: (f) => { w.alarm = f; } } }, tabs: { ...Object.fromEntries(["onActivated", "onCreated", "onRemoved"].map((on) => [on, { addListener: (f) => (w.tabs[on] ??= []).push(f) }])), query: async () => [], sendMessage: async () => {} } } });
   context.window = context; w.context = context; return w;
 }
 // The helper, as far as the extension can tell. Live starts another one with every set: again().
@@ -266,17 +267,53 @@ def test_rec_in_the_toolbar():
       assert.equal(w.rec, "REC"); assert.equal(await says("/player"), "REC"); assert.equal(await says("/make"), "REC"); assert(w.alarms.recording); h.recording = null; assert.equal(await says("/status"), ""); h.recording = 1; await says("/status"); h.up = false; assert.equal(await says("/status"), "");
       assert(w.alarms.recording); h.again(); h.recording = 1; w.alarm(); await settle(); assert.equal(w.rec, "REC"); h.recording = null; w.alarm(); await settle(); assert.equal(w.rec, ""); assert(!w.alarms.recording); // Live had only opened another set""")
 
+UPDATE = r"""
+  // Chrome runs 1.0, and disk is what the installer has put there. pages: what each open Jams page answers, by its tab.
+  const h = helper(), w = world(h.answer), { runtime, tabs } = w.context.chrome; let disk = "1.0", missing = null, popup = [], pages = {}, starts = 0, went = []; const JAMS = "jams.html", shows = { search: "é", y: 40 };
+  w.manifest = async () => { if (!disk) throw Error("being replaced"); return { json: async () => ({ version: disk, background: { service_worker: "background.js" }, action: { default_popup: "popup.html" }, content_scripts: [{ js: ["content.js"] }] }) }; };
+  w.file = async (path) => { if (path === missing) throw Error("not there"); };
+  Object.assign(runtime, { reload: () => { starts++; }, getContexts: async ({ contextTypes: [type] }) => (type === "POPUP" ? popup : Object.keys(pages).map((tab) => ({ tabId: +tab }))) });
+  tabs.sendMessage = async (tab, { order }) => { assert.equal(order, "leave"); if (!(tab in pages)) throw Error("gone"); return typeof pages[tab] === "function" ? pages[tab]() : pages[tab]; };
+  tabs.update = async (tab, { url }) => { went.push([tab, url]); if (url === "chrome://newtab/") delete pages[tab]; else pages[tab] = shows; };
+  const happens = (on) => { for (const f of w.tabs[on]) f(1); }, started = async (ms = 11000) => { await w.wait(ms); const n = starts; starts = 0; return n; };
+  await w.run("extension/background.js"); await w.wait(11000); w.forget();
+"""
+
 def test_starts_again_after_an_update():
-    """Chrome runs the files from before until the extension starts again. Never during a jam, nor under an open page."""
-    node(r"""
-      const h = helper(), w = world(h.answer), runtime = w.context.chrome.runtime; let disk = "1.0", pages = [], again = 0;
-      w.manifest = async () => { if (!disk) throw Error("being replaced"); return { json: async () => ({ version: disk }) }; };
-      Object.assign(runtime, { getManifest: () => ({ version: "1.0" }), getContexts: async () => pages, reload: () => { again++; } });
-      const later = async () => { await w.wait(11000); w.message({ path: "/status" }, {}, () => {}); await settle(); return again; };
-      await w.run("extension/background.js"); assert.equal(await later(), 0);
-      disk = null; assert.equal(await later(), 0); disk = "1.1"; h.recording = { seconds: 3 }; assert.equal(await later(), 0);
-      h.recording = null; pages = [{}]; assert.equal(await later(), 0); pages = []; h.up = false; assert.equal(await later(), 0); h.up = true; assert.equal(await later(), 1);
-    """)
+    """Chrome runs the files from before until the extension starts again. Never during a jam, nor when we can't know, nor under the popup."""
+    node(UPDATE + r"""
+      happens("onActivated"); w.focus(3); assert.equal(await started(), 0); assert.equal(w.sent.length, 0); // nothing new: the helper isn't asked
+      disk = "1.1"; assert.equal(await started(60000), 0); assert.equal(w.sent.length, 0); w.focus(-1); assert.equal(await started(), 0); // and nothing looks by itself
+      const again = async () => { delete w.stored.tried; await w.wait(11000); };
+      for (const on of ["onActivated", "onCreated", "onRemoved"]) { happens(on); assert.equal(await started(), 1, on); await again(); }
+      w.focus(3); assert.equal(await started(), 1); await again(); w.message({ path: "/status" }, {}, () => {}); assert.equal(await started(), 1); await again();
+      const stays = async (why) => { happens("onActivated"); assert.equal(await started(), 0, why); assert.equal(w.stored.tried, undefined, why); };
+      h.recording = 1.7e12; await stays("recording"); h.recording = null; h.up = false; await stays("closed, or another set: it may be recording"); h.up = true; disk = null; await stays("being replaced"); disk = "1.1"; missing = "content.js"; await stays("half there"); missing = null;
+      let closes; popup = [{}]; w.connects({ onDisconnect: { addListener: (f) => { closes = f; } } }); await stays("the popup"); closes(); await w.wait(400); popup = []; assert.equal(await started(), 1); await again(); // it still counted when it closed
+      happens("onActivated"); assert.equal(await started(500), 1); happens("onActivated"); assert.equal(await started(), 0); happens("onActivated"); assert.equal(await started(), 0); // Chrome kept the old one: not again and again
+      disk = "1.2"; happens("onActivated"); assert.equal(await started(), 1);""")
+
+def test_the_jams_page_comes_back():
+    node(UPDATE + r"""
+      disk = "1.1"; const all = { 7: shows, 9: shows }, blank = (tab) => [tab, "chrome://newtab/"], back = (tab) => [tab, `${JAMS}#${encodeURIComponent(JSON.stringify(shows))}`];
+      pages = { ...all }; happens("onActivated"); assert.equal(await started(), 1); assert.deepEqual(went, [blank(7), blank(9)]); assert.equal(w.stored.parked.pages.length, 2);
+      went = []; await w.eval("comeBack()"); assert.deepEqual(went, [back(7), back(9)]); assert.equal(w.stored.parked, undefined); // what the new version does first
+      went = []; w.stored.parked = { at: w.eval("Date.now()") - 61000, pages: [{ tab: 7, shows }] }; delete pages[7]; await w.eval("comeBack()"); assert.deepEqual(went, []); assert.equal(w.stored.parked, undefined); // too late: that tab may be another one
+      delete w.stored.tried; pages = { 7: shows, 9: null }; happens("onActivated"); assert.equal(await started(), 0); assert.deepEqual(went, []); // one is busy: none moves
+      w.forget(); happens("onActivated"); await w.wait(120000); assert(w.of("/status").length <= 3, "it goes on"); // nor does it go on asking
+      pages[9] = shows; w.message({ path: "/look" }, {}, () => {}); assert.equal(await started(), 1); // it says when it's done
+      delete w.stored.tried; went = []; let n = 0; pages = { 7: shows, 9: () => (++n === 1 ? shows : null) }; happens("onActivated"); assert.equal(await started(3000), 0); assert.deepEqual(went, [blank(7), back(7)]); assert.equal(w.stored.tried, undefined); // busy at the last moment
+      went = []; pages = { 7: () => { h.recording = 1; return shows; } }; happens("onActivated"); assert.equal(await started(), 0); assert.deepEqual(went, [blank(7), back(7)]); // a recording began just then""")
+    node(JAMS + r"""
+      const leave = () => { let a; w.message({ order: "leave" }, {}, (x) => { a = x; }); return a; }, calls = () => w.of("/look").length, search = w.document.querySelector(".search"), audio = w.eval("audio"); w.context.scrollY = 300;
+      const stays = async (why, over) => { w.forget(); assert.equal(leave(), null, why); assert.equal(leave(), null, why); await w.wait(4000); assert.equal(calls(), 0, why); await over(); await w.wait(9000); assert.equal(calls(), 1, why); assert(leave(), why); };
+      search.value = "a type"; assert.deepEqual(copy(leave()), { search: "a type", starred: false, unfolded: [], open: [], y: 300 });
+      w.events.fire("input"); assert.equal(leave(), null); await w.wait(5100); assert(leave());
+      w.document.activeElement = { matches: (s) => s.includes(".note"), blur() {} }; await stays("typing", () => { w.document.activeElement = null; });
+      // Left with the cursor in a note: it's saved first.
+      w.document.hasFocus = () => false; w.document.activeElement = Object.assign(note(A), { matches: () => true, blur() { this.value = "mine"; this.fire("change"); w.document.activeElement = null; } }); w.forget(); assert.equal(leave(), null); await w.wait(2000); assert.deepEqual(saves(), ["mine"]); assert.equal(calls(), 1); assert(leave()); w.document.hasFocus = () => true;
+      full = true; await type(note(A), "unsaved"); await stays("not saved", () => { full = false; }); assert.equal(jam.beats[0].note, "unsaved");
+      w.eval("playing = { jam: 'jam1', id: '" + A + "', show() {} }"); audio.paused = false; await stays("listening", () => { audio.paused = true; });""")
 
 def test_orders_without_a_pause():
     node(r"""

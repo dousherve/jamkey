@@ -487,7 +487,35 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
   audio.paused ? audio.play().then(playing.show) : audio.pause();
 });
-languageReady.finally(load);
+
+// After an update, the extension starts again (background.js), and this page with it: it says what it shows, and comes back to it. Not while you're using it.
+let typed = 0, waiting = null;
+addEventListener("input", () => { typed = Date.now(); }, true);
+const busy = () => unsaved.size > 0 || Date.now() - typed < 5000 || (typing() && document.hasFocus()) || (playing && (playing.loading || !audio.paused)) ||
+  $(".project:not([hidden]), .chosen:not([hidden]), .foot button:disabled, .wave:active, dialog[open]") !== null;
+chrome.runtime.onMessage.addListener(({ order }, sender, respond) => {
+  if (order !== "leave") return;
+  if (!document.hasFocus() && document.activeElement?.matches(".name, .note")) document.activeElement.blur(); // saves what you typed before going elsewhere
+  if (!busy()) return respond({ search: $(".search").value, starred: onlyStarred, unfolded: [...unfolded], open: [...drawn].filter(([, { el }]) => $("details", el).open).map(([id]) => id), y: scrollY });
+  waiting ??= setInterval(() => {
+    if (busy()) return;
+    waiting = clearInterval(waiting);
+    chrome.runtime.sendMessage({ path: "/look" }).catch(() => {});
+  }, 1000);
+  respond(null);
+});
+let shown = null;
+try { shown = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch {} // opened by hand
+if (shown) {
+  history.replaceState(null, "", location.pathname);
+  $(".search").value = shown.search;
+  if (shown.starred) $("#starred").click();
+  for (const key of shown.unfolded) unfolded.add(key);
+}
+languageReady.finally(load).then(() => {
+  for (const id of shown?.open ?? []) if (drawn.has(id)) $("details", drawn.get(id).el).open = true;
+  if (shown) setTimeout(() => scrollTo(0, shown.y), 100); // once what's unfolded is there
+});
 // Another jam may have ended, its lyrics be written, or Ableton opened. Not while you're typing or choosing, or a file is being made.
 setInterval(() => {
   if (document.visibilityState === "visible" && !typing() && $(".chosen:not([hidden]), .foot button:disabled") === null) load();

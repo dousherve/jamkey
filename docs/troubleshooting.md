@@ -24,6 +24,7 @@ Look for the message you see. If nothing here helps, look at the [logs](#the-log
 | "“…” is open in Ableton: its key stays", with your project's name | Open a new set in Live to jam again. If it's already a new set, there's an audio clip in your template: remove it and save the template again. |
 | "Couldn't find the key, pick it here" | YouTube sometimes refuses the download. Click **Try again**, or pick the key yourself. If it keeps happening, wait a few minutes: jamkey gets a newer version of the tool it downloads with. Then [update jamkey](install.md#update). |
 | "jamkey: reload this page" | The extension was updated or reloaded. Reload the YouTube tab. |
+| Chrome still has the previous version after an update | With Live open and no recording, close jamkey's settings and the Jams page, then switch to another tab: the extension starts again within about 10 seconds. If it doesn't, click the reload arrow on jamkey in `chrome://extensions`. |
 | "Restart Ableton Live to finish updating jamkey." | Quit Live and open it again: it's still running the previous version. |
 | "No mic in Ableton. Is the sound card connected?" | Live can't arm a track without a sound card. Connect it, and choose it in Live's **Settings > Audio**. |
 

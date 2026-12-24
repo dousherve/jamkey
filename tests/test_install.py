@@ -114,8 +114,8 @@ def test_updates():
     assert m.talk([]) == 0 and "nothing else to do" in m.said and m.made() is None and (m.home / "calls").read_text() == calls and kept(), m.said  # asks nothing, downloads nothing again
     manifest = SOURCE / "extension/manifest.json"; now = manifest.read_text(); newer = re.sub(r'("version": ").*?"', r'\g<1>99.0"', now); assert newer != now
     try:
-        manifest.write_text(newer); pack(); assert m.run() == 0 and "This is jamkey 99.0" in m.said and "starts again by itself" in m.said and "reload your YouTube tabs" in m.said and "reload arrow" not in m.said, m.said
-        assert m.run() == 0 and "nothing else to do" in m.said; manifest.write_text(now); (m.app / "extension/background.js").write_text("// an older one"); pack(); assert m.run() == 0 and "reload arrow" in m.said and "by itself" not in m.said, m.said  # that one can't yet
+        manifest.write_text(newer); pack(); assert m.run() == 0 and "This is jamkey 99.0" in m.said and "starts again by itself" in m.said and "reload this page" in m.said and "reload your YouTube tabs" in m.said and "reload arrow" not in m.said, m.said
+        assert m.run() == 0 and "nothing else to do" in m.said; manifest.write_text(now); (m.app / "extension/background.js").write_text("// an older one: chrome.runtime.reload()"); pack(); assert m.run() == 0 and "reload arrow" in m.said and "by itself" not in m.said, m.said  # that one can't yet
         manifest.write_text(newer); pack(); assert m.run("--lang", "fr") == 0 and "redémarre toute seule" in m.said, m.said
     finally: manifest.write_text(now); pack(); m.run()
     live = process(m, str(m.app / "helper/server.py")); time.sleep(.3); page = SOURCE / "extension/popup.js"; script = SOURCE / "live/jamkey/__init__.py"; was = page.read_text(), script.read_text()
