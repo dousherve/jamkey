@@ -16,6 +16,7 @@ import jam
 import jamlog
 import settings
 import sound
+from lang import say
 
 TOOL = Path(os.environ.get("JAMKEY_TRANSCRIBE", Path(__file__).resolve().parent.parent / "transcribe"))
 LANGUAGES = {"fr": "fr-FR", "en": "en-US", "es": "es-ES", "de": "de-DE", "it": "it-IT", "pt": "pt-PT"}
@@ -211,7 +212,7 @@ def save(folder, language, found):
             for x in mine:
                 if x["singer"] != who:
                     who = x["singer"]
-                    text.append(f"{who}:")
+                    text.append(f"{who or say('Mic off').translated(settings.mac_language())}:")
                 text.append(f"{jamlog.clock(x['at'])}  {x['text']}")
             text.append("")
     if text:

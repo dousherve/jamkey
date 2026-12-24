@@ -195,15 +195,18 @@ def adopt():
 
 def watch(armed):
     """While recording, tell the recorder we're here and note who is armed. armed() returns track names, or None."""
-    last = None
+    last = before = None
     while True:
         with lock:
             recording = since
             if folder:
                 STATE.touch()
+        asked = time.time()
         if not recording:
-            last = None
-        elif (tracks := armed()) is not None and tracks != last:
-            last = tracks
-            log("armed", tracks=tracks)
-        time.sleep(2)
+            last = before = None
+        elif (tracks := armed()) is not None:
+            if tracks != last:
+                last = tracks
+                log("armed", tracks=tracks, **({"since": round(before, 4)} if before else {}))  # turned on in Live, at some time since then
+            before = asked
+        time.sleep(0.5)

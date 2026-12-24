@@ -31,7 +31,8 @@ def key(v):
 NEEDS = {"start": {"rate": lambda v: number(v, 1)}, "files": {"frame": number, "voice": text}, "clock": {"frame": number}, "beat": {"id": text}, "stop": {"frame": number, "reason": text},
          "pos": {"id": text, "t": number, "rate": lambda v: number(v, 0), "playing": lambda v: isinstance(v, bool)}, "audio": {"id": text, "file": text}, "error": {"message": text},
          "armed": {"tracks": lambda v: isinstance(v, list) and all(map(text, v))}}
-MAY = {"files": {"heard": text}, "beat": {"title": text, "author": text, "key": key, "bpm": number}}
+MAY = {"files": {"heard": text}, "beat": {"title": text, "author": text, "key": key, "bpm": number}, "armed": {"since": number}}
+EDGE = 0.2  # seconds kept around a turn at the mic: nobody turns it on and off right on time
 
 
 def readable(e):
@@ -171,15 +172,21 @@ def armed(folder):
 def singers(folder):
     """Who was at the mic: [(start, end, track)] in seconds, for the whole jam. One mic: the first armed track.
 
-    When nobody was armed, it's whoever sang before, or else after.
+    "" when every mic was off: that's recorded too, but it's nobody's take. None if they were off during the
+    whole jam: then nobody turns them on here, and it may all be singing.
     """
     events = read(folder)
     seconds = timeline(events)
     turns = []
     for e in events:
-        if e["event"] == "armed" and e["tracks"] and (not turns or turns[-1][1] != e["tracks"][0]):
-            turns.append((seconds(e["wall"]), e["tracks"][0]))
-    if not turns:
+        if e["event"] != "armed" or turns and turns[-1][1] == "".join(e["tracks"][:1]):
+            continue
+        who = "".join(e["tracks"][:1])
+        at = seconds(who and e.get("since") or e["wall"])
+        if not who or not turns or not turns[-1][1]:  # from one singer to the other, nothing is lost
+            at += -EDGE if who else EDGE
+        turns.append((max(at, turns[-1][0] if turns else 0.0), who))
+    if not any(who for _, who in turns):
         return [(0.0, float("inf"), None)]
     starts = [0.0] + [at for at, _ in turns[1:]] + [float("inf")]
     return [(starts[i], starts[i + 1], name) for i, (_, name) in enumerate(turns)]

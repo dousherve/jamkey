@@ -17,6 +17,7 @@ You can start while the key is still being found. No track is recorded in Live i
 
 - To hear and record the beat, the Mac's sound output must be the sound card.
 - jamkey records **one mic**, whoever is singing. The names in the pill say whose turn it is. With two mics plugged in, only the one you chose in the settings is recorded.
+- Your voice is recorded for the whole jam, even when every mic is off in Live, so you can hear it all again. [Projects](jams.md#open-in-ableton) only get what was sung with a mic on.
 - Opening another set in Live doesn't interrupt the recording. Closing Live stops it within about a minute, and jamkey says so once Live is open again, if you left the YouTube page open. Putting the Mac to sleep doesn't count as closing Live. Turning jamkey off in Chrome stops it at once.
 - On a video that isn't a beat, there's no pill. To stop recording from there, click the jamkey icon, then **Stop**.
 - If the sound card is unplugged or something crashes, what was recorded until then is saved. If the recorder is stuck when you stop, jamkey ends it after about 10 seconds and keeps the jam.

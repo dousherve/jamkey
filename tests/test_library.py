@@ -4,7 +4,7 @@ TMP = pathlib.Path(tempfile.mkdtemp())
 os.environ.update(JAMKEY_SETTINGS=str(TMP / "settings.json"), JAMKEY_JAMS=str(TMP / "jams"), JAMKEY_PROJECTS=str(TMP / "projects"), JAMKEY_BEATS=str(TMP / "beats"))
 from test_jam import Rig, A, B, ORIGIN, read
 import numpy as np
-import jamlog, library, project, record, settings, share, sound
+import jamlog, library, lyrics, project, record, settings, share, sound
 RATE, LATE = 48000, 0.047  # the beat was really this much further than Chrome said
 rng = np.random.default_rng(3)
 
@@ -125,6 +125,15 @@ def test_share():
     assert r.post("/share", jam="five", id=A)["name"] == "Dark type beat (five).m4a" and r.post("/share", jam="five", id=A, start=31, end=40) == made and len(list(folder.iterdir())) == 2
     for bad in ("../three/log.jsonl", "nope.m4a"): assert b"problem" in q(name=bad).read()
     assert "problem" in r.post("/share", jam="five", id=A, start=500, end=600) and len(r.post("/jams")["jams"]) == len(list((TMP / "jams").glob("*/log.jsonl"))); r.p.terminate()
+
+def test_every_mic_off():
+    """It's all recorded, but what's heard with every mic off is nobody's: no take, no singer."""
+    jam = fake_jam("off"); log = jam / "log.jsonl"; events = [e for e in map(json.loads, log.read_text().splitlines()) if e["event"] != "armed"]; t0 = events[0]["wall"]
+    turn = lambda at, *tracks, **more: events.append({"event": "armed", "wall": t0 + at, "tracks": list(tracks), **more})
+    turn(.1); turn(13, "2 Nova", since=t0 + 12.5); turn(14); turn(14.1); turn(47.5, "2 Nova"); turn(47.9, "2 Nova", since=t0 + 47); turn(60); log.write_text("".join(json.dumps(e) + "\n" for e in events))  # the first one was turned on in Live, seen half a second later
+    got = [(t["singer"], t["take"], round(t["start"], 1), round(t["end"], 1)) for t in project.takes(jam, A)]; assert got == [("2 Nova", 1, 12.3, 14.2), ("2 Nova", 2, 47.3, 50.5)], got  # not what was sung at 70 s
+    a = library.describe(jam)["beats"][0]; assert a["singers"] == ["2 Nova"] and abs(a["sung"] - 5.1) < .2, a
+    whose = [x["singer"] for x in lyrics.with_singers([(12.5, 13.5, "x"), (30, 31, "x"), (48, 49, "x"), (70, 71, "x")], jamlog.singers(jam))]; assert whose == ["2 Nova", "", "2 Nova", ""], whose
 
 def test_nobody_armed():
     jam = fake_jam("four", ()); assert library.describe(jam)["beats"][0]["singers"] == [] and {t["singer"] for t in project.takes(jam, A)} == {None}

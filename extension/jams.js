@@ -311,8 +311,9 @@ function drawBeat(jam, beat, words) {
     playing?.show();
   };
 
-  // The lyrics: a few lines, which follow what you hear, or all of them.
-  const lines = beat.lyrics ?? [], several = new Set(jam.beats.flatMap((b) => b.singers)).size > 1, more = $(".more", el), copy = $(".copy", el);
+  // The lyrics: a few lines, which follow what you hear, or all of them. "": said while every mic was off.
+  const whose = (l) => (l.singer === "" ? t("Mic off") : plain(l.singer ?? ""));
+  const lines = beat.lyrics ?? [], several = new Set(jam.beats.flatMap((b) => b.singers)).size > 1 || lines.some((l) => l.singer === ""), more = $(".more", el), copy = $(".copy", el);
   const rows = lines.map((l) => {
     const row = document.createElement("button"), [at, name, text] = ["soft", "who", "words"].map((c) => { const s = document.createElement("span"); s.className = c; return s; });
     row.className = "line";
@@ -335,7 +336,7 @@ function drawBeat(jam, beat, words) {
       row.ariaCurrent = i === current ? "true" : null;
       row.hidden = !(all || (hits.size ? hits.has(i) : i >= first && i < first + FEW));
       if (row.hidden) return;
-      if (several) $(".who", row).textContent = lines[i].singer === before ? "" : plain(lines[i].singer ?? "");
+      if (several) $(".who", row).textContent = lines[i].singer === before ? "" : whose(lines[i]);
       before = lines[i].singer;
     });
     more.hidden = few;
@@ -343,7 +344,7 @@ function drawBeat(jam, beat, words) {
   };
   more.addEventListener("click", () => { unfolded.delete(key) || unfolded.add(key); show(); });
   copy.addEventListener("click", async () => {
-    const text = lines.map((l, i) => (several && l.singer !== lines[i - 1]?.singer ? `${i ? "\n" : ""}${plain(l.singer ?? "")}:\n` : "") + l.text).join("\n");
+    const text = lines.map((l, i) => (several && l.singer !== lines[i - 1]?.singer ? `${i ? "\n" : ""}${whose(l)}:\n` : "") + l.text).join("\n");
     copied = await navigator.clipboard.writeText(text).then(() => true, () => false);
     sayCopy();
     setTimeout(() => { copied = null; sayCopy(); }, 1500);
@@ -354,7 +355,7 @@ function drawBeat(jam, beat, words) {
   say(state, () => !sings ? "" : jam.lyricsState === "writing" ? t("Writing the lyrics…") : jam.lyricsState === "failed" ? t("Couldn't write the lyrics. Details are in helper.log.") : !lines.length && beat.sung >= 3 ? t("No words heard.") : "");
   $(".lyrics", el).hidden = !lines.length && !state.textContent;
   $(".lyrics", el).classList.toggle("several", several);
-  $(".lyrics", el).style.setProperty("--who", `${Math.min(12, Math.max(...lines.map((l) => plain(l.singer ?? "").length)) + 1)}ch`);
+  $(".lyrics", el).style.setProperty("--who", `${Math.min(12, Math.max(...lines.map((l) => whose(l).length)) + 1)}ch`);
   $(".lines", el).append(...rows);
   copy.hidden = !lines.length;
   follow(null);

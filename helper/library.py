@@ -96,7 +96,7 @@ def describe(folder):
             for i, j in phrases:
                 for x, y, who in turns:
                     length = min(end_, j, y) - max(start_, i, x)
-                    if length > 0:
+                    if length > 0 and who != "":  # "": every mic was off
                         b["sung"] += length
                         if who and who not in b["singers"]:
                             b["singers"].append(who)

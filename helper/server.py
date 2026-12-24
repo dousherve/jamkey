@@ -122,9 +122,10 @@ def hear_mic(answer):
 
 def give_mic(name):
     """Arm this singer's track and no other. None: nobody's."""
+    asked = time.time()
     hear_mic(ask_live({"arm": name}))
     if mic["singers"]:
-        jam.log("armed", tracks=on())
+        jam.log("armed", wall=asked if name else None, tracks=on())  # they may sing before Live has answered
 
 
 def armed():

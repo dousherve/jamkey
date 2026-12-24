@@ -101,6 +101,8 @@ def takes(jam, video, parts=None):
     for p in passes(jam, video):
         here = {}
         for start, end, singer in singers:
+            if singer == "":
+                continue  # every mic was off
             for a, b in phrases:
                 for i, j in parts or [(0, float("inf"))]:
                     x, y = max(p["start"], start, a, i), min(p["end"], end, b, j)
