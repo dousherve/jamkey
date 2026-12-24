@@ -54,19 +54,19 @@ def test_a_jam():
     t0 = time.time(); r.pos(A, 60.0); time.sleep(3); r.pos(A, 60 + time.time() - t0); r.pos(B, 5, False)  # another tab, paused
     jump = time.time(); r.pos(A, 10.0); time.sleep(2); armed = ["Juno"]
     r.post("/play", id=B, title="Sad type beat", description="90 / Am"); t1 = time.time(); r.pos(B, 0.0); time.sleep(3)
-    r.post("/choose", id=B, root=4, mode="minor"); time.sleep(1); r.pos(B, time.time() - t1, False); paused = time.time(); time.sleep(1)
+    r.post("/choose", id=B, root=4, mode="minor"); time.sleep(1); paused = time.time(); r.pos(B, paused - t1, False); time.sleep(1)
     # Live opens another set: the helper restarts, the recording goes on.
     r.p.terminate(); r.p.wait(5); time.sleep(1); r.helper(); assert r.post("/status")["recording"] == s["recording"]
-    time.sleep(1); e = r.rec("/record", on=False); assert e == {"recording": None, "recordProblem": None, "jams": str(r.tmp / "jams")}, e
+    time.sleep(1); e = r.rec("/record", on=False); stopped = time.time(); assert e == {"recording": None, "recordProblem": None, "jams": str(r.tmp / "jams")}, e
     jam, = r.jams(); assert not (r.tmp / "recording.json").exists()
     voice, heard = read(jam / "voice.wav"), read(jam / "heard.wav"); assert len(voice) == len(heard) and voice.shape[1] == 1 and heard.shape[1] == 2
-    assert abs(len(voice) / 48000 - (time.time() - s["recording"] / 1000)) < 1.5
+    assert abs(len(voice) / 48000 - (stopped - s["recording"] / 1000)) < 1.5, (len(voice) / 48000, stopped - s["recording"] / 1000)
     b = jamlog.beats(jam); assert [x["id"] for x in b] == [A, B], b
     assert b[0]["key"] == {"root": 5, "mode": "minor"} and b[0]["bpm"] == 138 and b[1]["key"] == {"root": 4, "mode": "minor"} and b[1]["bpm"] == 90
     assert b[0]["armed"][0] == "Nova" and "Juno" in b[1]["armed"], b
     (s1, s2), (s3,) = b[0]["spans"], b[1]["spans"]
     assert abs(s1["position"] - 60) < .02 and abs(s2["position"] - 10) < .02 and abs(s3["position"]) < .02, b
-    assert abs(s3["end"] - s3["start"] - (paused - t1)) < .05
+    assert abs(s3["end"] - s3["start"] - (paused - t1)) < .05, (s3, paused - t1)
     # The log's times land on the right sample of the recording.
     for wall, span in ((t0, s1), (jump, s2), (t1, s3)):
         i = round(span["start"] * 48000); want = round(wall * 48000) % fake_card.PERIOD
@@ -216,6 +216,6 @@ def test_tempo_and_forgetting():
 if __name__ == "__main__":
     def run(n, f):
         try: f(); print("ok  ", n)
-        except Exception as e: failed.append(n); print("FAIL", n, repr(e)[:600])
+        except Exception as e: failed.append(n); print("FAIL", n, "line", e.__traceback__.tb_next.tb_lineno, repr(e)[:600])
     failed = []; ts = [threading.Thread(target=run, args=x) for x in list(globals().items()) if x[0].startswith("test_")]
     [t.start() for t in ts]; [t.join() for t in ts]; sys.exit(bool(failed))
