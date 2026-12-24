@@ -65,7 +65,7 @@
   @keyframes pulse { to { opacity: .4 } }
 
   .row { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 10px }
-  .play button { min-height: 52px; border-radius: 22px }
+  .play button { height: 60px; border-radius: 22px }
   .play svg { display: block; width: 32px; height: 32px; margin: auto }
   #up { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 4px; font-size: 15px }
   #up > span { color: var(--soft) }
@@ -100,10 +100,9 @@
   #mute .waves, .zero #mute .cross { display: initial }
   #mute .cross, .zero #mute .waves { display: none }
   /* The room that's left goes to what you use while you sing. Each singer has a whole row, or a quarter when there are four. */
-  .play { flex: 1 0 auto; max-height: 96px }
-  #mic { flex: var(--singers) 1 calc(min(var(--singers), 3) * 50px); min-height: 0; max-height: calc(var(--singers) * 120px); grid: auto-flow minmax(0, 1fr) / minmax(0, 1fr) }
+  #mic { flex: 1 1 0; min-height: 60px; grid: auto-flow minmax(0, 1fr) / minmax(0, 1fr) }
   #mic:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .bottom { flex: 2 0 76px; max-height: 190px }
+  .bottom { flex: none; height: 80px }
   #mic button { display: flex; align-items: center; justify-content: center; gap: 0 .3em; padding: 0 10px; border-radius: 22px; color: var(--soft); font-size: var(--size); line-height: 1.15; font-weight: 700; white-space: nowrap; overflow: hidden }
   #mic span { min-width: 0 }
   #mic.under button { flex-direction: column; white-space: normal }
@@ -195,13 +194,13 @@
   /* Small iPhones */
   @media (max-width: 380px) { #files button { gap: 10px; padding: 0 12px } #files small { font-size: 14px } }
   @media (max-width: 401px) { #get img { width: 76px; height: 43px } } /* "Sol♯ mineur ~144 BPM Mauvaise ?" on one line */
-  @media (max-height: 600px) { main { gap: 8px } #star svg { width: 34px; height: 34px } .note { padding: 8px 12px; font-size: 14px; line-height: 18px } }
+  @media (max-height: 600px) { main { gap: 8px } .play button { height: 52px } #star svg { width: 34px; height: 34px } .note { padding: 8px 12px; font-size: 14px; line-height: 18px } }
   /* No room for rows: singers side by side, and a message takes the place of the next beat */
   @media (max-height: 600px) and (orientation: portrait), (max-height: 330px) {
     #mic:not(:has(> :nth-child(4))) { grid: minmax(0, 1fr) / auto-flow minmax(0, 1fr) }
     main:has(.note:not([hidden])) #up { display: none }
   }
-  @media (min-height: 800px) { #star, #rec small { font-size: 16px } #star svg { width: 56px; height: 56px } #rec { font-size: 28px } .live #rec time { font-size: 50px; line-height: 54px } }
+  @media (max-height: 700px) and (orientation: portrait) { main:has(.note:not([hidden])):has(#mic:not([hidden]) > :nth-child(3)) #up { display: none } }
   /* On its side: volume, mics and Record on the left, the beat on the right */
   @media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
     main { flex-direction: row-reverse; gap: 24px; max-width: 1000px; min-height: 300px }
@@ -503,7 +502,7 @@ function fit() {
   if (state === fitted || !mic.offsetWidth) return;
   fitted = state;
   const tight = () => [...mic.querySelectorAll("button, span")].some((e) => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight);
-  for (let size = 48; size >= 8; size--) for (const under of size < 32 ? [false, true] : [false]) {
+  for (let size = 64; size >= 8; size--) for (const under of size < 32 ? [false, true] : [false]) {
     mic.classList.toggle("under", under);
     mic.classList.toggle("cut", size < 12);
     mic.style.setProperty("--size", `${size}px`);
@@ -553,7 +552,6 @@ function render() {
   const mic = $("#mic");
   mic.hidden = !inLive || now.singers.length > 4;
   $(".gap").hidden = !mic.hidden;
-  mic.style.setProperty("--singers", now.singers.length);
   if (mic.children.length !== now.singers.length) mic.replaceChildren(...now.singers.map(() => { const s = document.createElement("button"); s.innerHTML = MIC; return s; }));
   now.singers.forEach(({ name, armed }, i) => {
     const s = mic.children[i];
