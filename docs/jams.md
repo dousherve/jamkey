@@ -4,7 +4,7 @@ Click the last button in the recording pill, or the jamkey icon in Chrome's tool
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/jams-dark.webp">
-  <img alt="The Jams page. A jam called Friday, late has two beats, each with a waveform where the voice is green, the first lines of the lyrics, a star, a note, and the buttons Share and Open in Ableton." src="images/jams-light.webp">
+  <img alt="The Jams page. A jam called Friday, late has an arrow to fold it, a bin and the button Show in Finder. It has two beats, each with a waveform where the voice is green, the first lines of the lyrics, a bin, a star, a note, and the buttons Share and Open in Ableton." src="images/jams-light.webp">
 </picture>
 
 - **What you see:** your jams, latest first, with the beats you sang on. Starred ones come first, and beats nobody sang on are folded away. The voice is green in the waveform.
