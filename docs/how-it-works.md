@@ -26,7 +26,7 @@ jamkey has no account and no server that collects anything. It uses the internet
 - **YouTube:** to download a beat's sound, when the key isn't written or when you ask for the beat, and to search from the phone page. The phone also loads the beats' pictures from YouTube.
 - **Apple:** macOS may download a language, the first time you want lyrics in it.
 - **The installer:** downloads jamkey and the tools it needs, from GitHub and PyPI, where Python packages are.
-- **PyPI:** jamkey updates yt-dlp, the tool it downloads with, because YouTube often changes. It looks for a newer one once a day, and when YouTube refuses a beat. If you use Homebrew's, it leaves that one alone.
+- **PyPI:** jamkey updates yt-dlp, the tool it downloads with, because YouTube often changes. It looks for a newer one once a day, and when YouTube refuses a beat. If you use Homebrew's, it leaves that one alone, and gets its own if YouTube refuses it.
 
 Your voice, your jams and your lyrics stay on your Mac.
 
