@@ -44,7 +44,7 @@ function world(answer) {
     wait: async (ms) => { const end = now + ms; for (await settle(); ;) { const next = timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at || a.id - b.id)[0]; if (!next) break; now = Math.max(now, next.at); if (next.every) next.at = now + next.every; else drop(next.id); next.f(); await settle(); } now = end; } };
   const reply = async (r) => { if (r instanceof Blob) return { headers: new Map([["Content-Type", "audio/wav"]]), blob: async () => r }; return { status: 200, ok: true, headers: new Map([["Content-Type", "application/json"]]), json: async () => r }; };
   const context = vm.createContext({ console, document, URL, URLSearchParams, Intl, Blob, File: class {}, TextEncoder, crypto, AbortSignal: { timeout() {} }, Date: Clock, Node: { TEXT_NODE: 3 }, NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 }, Option: function (text, value) { return Object.assign(new El("option"), { text, value }); }, Audio: El, ResizeObserver: Watcher, IntersectionObserver: Watcher,
-    setTimeout: (f, ms) => later(f, ms), setInterval: (f, ms) => later(f, ms, ms), clearTimeout: drop, clearInterval: drop, requestAnimationFrame: (f) => later(f, 16), matchMedia: () => new El(), getComputedStyle: () => ({}), innerHeight: 900, devicePixelRatio: 1, screen: {}, localStorage: {},
+    setTimeout: (f, ms) => later(f, ms), setInterval: (f, ms) => later(f, ms, ms), clearTimeout: drop, clearInterval: drop, requestAnimationFrame: (f) => later(f, 16), matchMedia: () => new El(), getComputedStyle: () => ({}), innerHeight: 900, scrollBy() {}, devicePixelRatio: 1, screen: {}, localStorage: {},
     location: { pathname: "/", search: "", hash: "#secret", origin: "https://www.youtube.com", href: "https://www.youtube.com/" }, navigator: { language: "en" }, CustomEvent: class {},
     addEventListener: (t, f) => events.addEventListener(t, f), postMessage: (data) => { heard.push(data); events.fire("message", { source: vm.runInContext("globalThis", context), data }); }, importScripts: (f) => vm.runInContext(fs.readFileSync("extension/" + f, "utf8"), context),
     fetch: (url, o) => url === "manifest.json" ? w.manifest() : request(new URL(url, "http://mac").pathname, JSON.parse(o.body)).then(reply),
@@ -143,6 +143,26 @@ def test_notes_and_a_full_disk():
       slow = (path) => { if (path === "/note") throw Error("closed just then"); }; await type(note(A), "kept"); assert.match(wrong(on(A)), /^Not saved yet/); slow = null; await w.wait(3100); assert.equal(jam.beats[0].note, "kept"); assert.equal(wrong(on(A)), "");""")
     node(JAMS + r"""
       full = true; await type(note(A), "kept"); await type(note(B), "too"); assert.match(wrong(on(A)), /helper\.log/); assert.match(wrong(on(B)), /helper\.log/); w.eval("draw()"); assert.equal(note(A).value, "kept"); full = false; await w.wait(3100); assert.deepEqual(jam.beats.map((b) => b.note), ["kept", "too"]); assert.equal(wrong(on(A)), "");""")
+
+def test_folding():
+    node(JAMS + r"""
+      const others = ["jam2", "jam3"].map((id) => ({ ...copy(jam), id, beats: [beat(A)] })); answer = { get jams() { return [copy(jam), ...others]; } }; await w.wait(3100);
+      const all = () => w.document.querySelector("main").children, arrow = (i) => all()[i].querySelector(".arrow"), shut = () => all().map((el) => Number(el.classList.contains("shut"))).join(""), click = async (i, more) => { arrow(i).fire("click", more); await settle(); }, about = (i) => all()[i].querySelector(".soft").textContent;
+      assert.deepEqual([shut(), arrow(0).ariaExpanded, arrow(0).title], ["000", "true", "Fold (Option-click: all jams)"]); assert(!about(0).includes("beats"));
+      on(A).querySelector(".play").fire("click"); await settle(); await click(0); assert(w.eval("!audio.paused")); // it goes on
+      assert.deepEqual([shut(), arrow(0).ariaExpanded, arrow(0).title, w.stored.foldedJams], ["100", "false", "Unfold (Option-click: all jams)", ["jam1"]]); assert.match(about(0), /1:00 long · 2 beats$/); await click(1); assert.match(about(1), / · 1 beat$/); await click(1);
+      jam.beats[0].sung = 9; const before = card(); await w.wait(3100); assert.notEqual(card(), before); assert.equal(shut(), "100"); // drawn again
+      // Searching and Starred open them all, and nothing is forgotten.
+      const search = async (words) => { w.document.querySelector(".search").value = words; w.document.querySelector(".search").fire("input"); await w.wait(200); };
+      await search("a type"); assert.deepEqual([shut(), arrow(0).hidden, about(0).includes("beats")], ["000", true, false]); await search(""); assert.deepEqual([shut(), arrow(0).hidden], ["100", false]);
+      for (const j of [jam, ...others]) for (const b of j.beats) b.starred = true; await w.wait(3100); const el = card(); w.document.querySelector("#starred").fire("click"); await settle(); assert.equal(shut(), "000"); assert.equal(card(), el); w.document.querySelector("#all").fire("click"); await settle(); assert.equal(shut(), "100");
+      // Option-click: all of them, as the one you clicked.
+      await click(1, { altKey: true }); assert.equal(shut(), "111"); await click(2); assert.equal(shut(), "110"); await click(2, { altKey: true }); assert.equal(shut(), "111"); await click(0, { altKey: true }); assert.equal(shut(), "000");
+      // The same page in another tab. And a jam that's gone is forgotten, but not when none can be read.
+      await w.context.chrome.storage.local.set({ foldedJams: ["jam2", "jam3"] }); assert.equal(shut(), "011"); const list = others.splice(1); await w.wait(3100); assert.deepEqual(w.stored.foldedJams, ["jam2"]);
+      answer = { jams: [] }; await w.wait(3100); assert.equal(all().length, 0); assert.deepEqual(w.stored.foldedJams, ["jam2"]); answer = { jams: [copy(jam), ...others, ...list] }; await w.wait(3100); assert.equal(shut(), "010");
+      // The page opened again, once Chrome has said what was folded.
+      const again = world(async (path) => (path === "/jams" ? { jams: answer.jams } : {})); again.stored.foldedJams = ["jam1"]; await again.run("extension/lang.js", "extension/shared.js", "extension/jams.js"); await again.wait(100); assert.deepEqual(again.document.querySelector("main").children.map((x) => x.classList.contains("shut")), [true, false, false]);""")
 
 DELETING = JAMS + r"""
   const box = w.document.querySelector("#delete"), press = async (s) => { box.querySelector(s).fire("click"); await settle(); }, bin = async (el) => { el.querySelector(".bin").fire("click"); await settle(); }, says = (s) => box.querySelector(s).textContent, all = () => w.document.querySelector("main").children;

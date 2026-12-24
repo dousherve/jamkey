@@ -17,6 +17,16 @@ let jams = null, onlyStarred = false, writes = false, lack, canDelete = false; /
 const FEW = 4; // lines of lyrics under a beat, before you ask for all of them
 const unfolded = new Set(), opened = new Set(), shapes = new Map(), drawn = new Map(); // what drawing a jam again has to keep
 
+// The jams you folded, remembered in Chrome. While you search or look at the starred ones, all are open.
+let shut = new Set(), filtering = false;
+const remembered = chrome.storage.local.get({ foldedJams: [] }).then((s) => { shut = new Set(s.foldedJams); });
+const remember = () => chrome.storage.local.set({ foldedJams: [...shut] });
+chrome.storage.onChanged.addListener(({ foldedJams }) => { // this page may be open twice
+  if (!foldedJams) return;
+  shut = new Set(foldedJams.newValue ?? []);
+  for (const { fold } of drawn.values()) fold();
+});
+
 // One beat plays at a time.
 const audio = new Audio();
 let playing = null; // { jam, id } of what's loaded, and its card's functions
@@ -75,6 +85,7 @@ addEventListener("beforeunload", (e) => unsaved.size && e.preventDefault()); // 
 const typing = () => !!document.activeElement?.matches(".name, .note, .project");
 
 async function load() {
+  await remembered;
   if (unsaved.size) await save(); // before anything is drawn again
   const known = edits, answer = await post("/jams");
   if (!answer?.jams) {
@@ -84,6 +95,11 @@ async function load() {
     return;
   }
   if (jams && (edits !== known || typing())) return; // since we asked. Next time, then
+  const gone = [...shut].filter((id) => answer.jams.every((j) => j.id !== id));
+  if (gone.length && answer.jams.length) { // none at all: their disk may only be unplugged
+    for (const id of gone) shut.delete(id);
+    remember();
+  }
   const before = writes;
   canDelete = !!answer.canDelete;
   writes = !!answer.canWrite && !!answer.lyrics;
@@ -210,6 +226,7 @@ function closest(beats, words) {
 
 function draw() {
   const words = searched();
+  filtering = onlyStarred || words.length > 0;
   const among = jams.map((j) => ({ ...j, beats: j.beats.filter((b) => !onlyStarred || b.starred) }));
   const pick = (choose) => among.map((j) => ({ ...j, beats: choose(j) })).filter((j) => j.beats.length);
   let wanted = onlyStarred ? pick((j) => j.beats) : among, near = false;
@@ -230,7 +247,8 @@ function draw() {
   drawn.clear();
   $("main").replaceChildren(...wanted.map((j) => {
     const now = JSON.stringify([j, words, writes, j.beats.map((b) => b.hits && [...b.hits])]);
-    const same = before.get(j.id)?.now === now ? before.get(j.id) : { now, el: drawJam(j, words) };
+    const same = before.get(j.id)?.now === now ? before.get(j.id) : { now, ...drawJam(j, words) };
+    same.fold();
     drawn.set(j.id, same);
     return same.el;
   }));
@@ -256,25 +274,42 @@ function drawJam(jam, words) {
   name.addEventListener("change", () => { jam.name = name.value.trim(); keep(jam, { name: jam.name }); });
   name.addEventListener("keydown", (e) => e.key === "Enter" && name.blur());
   const singers = [...new Set(jam.beats.flatMap((b) => b.singers))].map(plain);
-  say($(".soft", el), () => [(jam.name ? `${day(date)}, ` : "") + hour(date), t("{time} long", { time: clock(jam.length) }), listed(singers)].filter(Boolean).join(" · "));
+  const sayAbout = say($(".soft", el), () => [(jam.name ? `${day(date)}, ` : "") + hour(date), t("{time} long", { time: clock(jam.length) }), listed(singers), el.classList.contains("shut") && count(jam.beats.length, "{n} beat", "{n} beats")].filter(Boolean).join(" · "));
   $(".show", el).addEventListener("click", () => post("/show", { jam: jam.id }));
+  // Folded, it's only hidden: what's playing or being made goes on. Waveforms load when they can be seen.
+  const arrow = $(".arrow", el), sayArrow = say(arrow, () => (shut.has(jam.id) ? t("Unfold (Option-click: all jams)") : t("Fold (Option-click: all jams)")), "title");
+  const fold = () => {
+    const on = shut.has(jam.id) && !filtering;
+    el.classList.toggle("shut", on);
+    arrow.hidden = filtering;
+    arrow.ariaExpanded = String(!on);
+    sayArrow();
+    sayAbout();
+  };
+  arrow.addEventListener("click", (e) => {
+    const change = shut.has(jam.id) ? "delete" : "add", at = arrow.getBoundingClientRect().top;
+    for (const { id } of e.altKey ? jams : [jam]) shut[change](id);
+    remember();
+    for (const each of drawn.values()) each.fold();
+    scrollBy(0, arrow.getBoundingClientRect().top - at); // the arrow stays under the mouse
+  });
   $(".bin", el).addEventListener("click", () => askDelete(jam));
   // Starred first, then the ones you sang on most. The others are folded away.
   const good = (b) => b.starred || b.sung >= 3 || words.length;
   const sorted = [...jam.beats].sort((a, b) => b.starred - a.starred || b.sung - a.sung);
   $(".beats", el).replaceChildren(...sorted.filter(good).map((b) => drawBeat(jam, b, words)));
-  const rest = jam.beats.filter((b) => !good(b)), fold = $("details", el);
-  fold.hidden = !rest.length;
+  const rest = jam.beats.filter((b) => !good(b)), others = $("details", el);
+  others.hidden = !rest.length;
   say($("summary", el), () => count(rest.length, "{n} beat without singing", "{n} beats without singing"));
-  const unfold = () => fold.children.length === 1 && fold.append(...rest.map((b) => drawBeat(jam, b, words)));
-  fold.addEventListener("toggle", () => { opened[fold.open ? "add" : "delete"](jam.id); if (fold.open) unfold(); });
+  const unfold = () => others.children.length === 1 && others.append(...rest.map((b) => drawBeat(jam, b, words)));
+  others.addEventListener("toggle", () => { opened[others.open ? "add" : "delete"](jam.id); if (others.open) unfold(); });
   if (opened.has(jam.id) && rest.length) { // as it was before it was drawn again
     unfold();
-    fold.open = true;
+    others.open = true;
   }
   const problem = $(".problem", el);
   showUnsaved(jam, undefined, (words) => { problem.hidden = !words; say(problem, words ?? (() => "")); });
-  return el;
+  return { el, fold };
 }
 
 function drawBeat(jam, beat, words) {
@@ -334,7 +369,7 @@ function drawBeat(jam, beat, words) {
     shape ??= await post("/wave", { jam: jam.id, id: beat.id });
     if (shape?.heard) shapes.set(key, shape);
     paint();
-  }).observe(el);
+  }).observe(wave);
 
   // Listening.
   const play = $(".play", el);

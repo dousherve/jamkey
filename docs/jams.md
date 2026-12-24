@@ -12,6 +12,7 @@ Click the last button in the recording pill, or the jamkey icon in Chrome's tool
 - **Lyrics:** what was sung is written under each beat, with the singer's name if several people sang in the jam, or **Mic off** if no mic was on. Click a line to listen from there. See [Lyrics](lyrics.md).
 - **Search:** looks in lyrics, titles, names and notes. Accents and capitals don't matter, and the start of a word is enough. If nothing has all your words, you get the closest lines.
 - **Star, name, note:** star the beats you like, click a jam's date to give it a name, and add a note under any beat. **Starred** at the top shows only those.
+- **Fold:** the arrow by a jam's name hides its beats, and it stays that way the next time. Option-click it to fold or unfold every jam. Searching and **Starred** always show what they find.
 - **Show in Finder:** opens the jam's folder. See [what's in it](recording.md#where-it-goes).
 
 ## Delete

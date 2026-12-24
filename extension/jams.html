@@ -34,7 +34,10 @@
   #message p { margin: 0 0 12px }
   #message p:last-of-type:has(+ [hidden]) { margin: 0 }
   .jam { margin-bottom: 40px }
-  .jam > header { margin-bottom: 12px }
+  .jam > header { position: relative; margin-bottom: 12px }
+  .arrow { position: absolute; left: -24px; top: 3px; width: 20px; height: 24px; padding: 0; background: transparent; color: var(--soft); display: grid; place-items: center; outline-offset: -2px }
+  .arrow svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round }
+  .arrow[aria-expanded="true"] svg { rotate: 90deg }
   .jam > header > div { flex: 1 1 220px; min-width: 0 }
   input { width: 100%; padding: 2px 6px; margin-left: -6px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; field-sizing: content; min-width: 180px; max-width: 100% }
   input:hover { background: var(--card) }
@@ -77,6 +80,10 @@
   details { color: var(--soft); font-size: 13px }
   summary { width: fit-content; padding: 4px 6px; border-radius: 6px; cursor: pointer }
   details .beat { margin-top: 8px; color: var(--text); font-size: 14px }
+  /* A folded jam: its header, and the beats with a problem to read, or with the note you're typing. */
+  .shut { margin-bottom: 20px }
+  .shut .beat:not(:focus-within, :has(> .problem:not([hidden]))), .shut details:not(:has(.beat:focus-within, .problem:not([hidden]))), .shut summary, .shut .wave, .shut .lyrics { display: none }
+  .shut .foot { margin-top: 12px }
   dialog { width: min(420px, calc(100vw - 32px)); padding: 20px; border: 0; border-radius: 12px; background: var(--page); color: var(--text); box-shadow: 0 8px 40px rgb(0 0 0 / .3) }
   dialog::backdrop { background: rgb(0 0 0 / .45) }
   dialog h2 { margin: 0 0 8px; font-size: 16px; line-height: 22px; overflow-wrap: anywhere }
@@ -99,7 +106,7 @@
 <dialog id="delete" aria-labelledby="deleting"><h2 id="deleting"></h2><p class="what"></p><p class="soft">Ableton projects and shared files stay.</p><p class="problem" role="alert" hidden></p>
   <div><button class="cancel" autofocus>Cancel</button><button class="danger">Delete</button></div></dialog>
 <template id="jam"><section class="jam">
-  <header><div><input class="name" aria-label="Name of this jam" spellcheck="false"><div class="soft"></div></div><button class="bin" aria-label="Delete this jam" title="Delete this jam"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button><button class="show">Show in Finder</button></header>
+  <header><button class="arrow" aria-label="Beats of this jam"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button><div><input class="name" aria-label="Name of this jam" spellcheck="false"><div class="soft"></div></div><button class="bin" aria-label="Delete this jam" title="Delete this jam"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button><button class="show">Show in Finder</button></header>
   <p class="problem" role="alert" hidden></p>
   <div class="beats"></div>
   <details><summary></summary></details>
