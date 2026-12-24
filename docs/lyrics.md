@@ -1,5 +1,7 @@
 # Lyrics
 
+[Français](fr/lyrics.md)
+
 When a jam is over, jamkey listens to the voice and writes the lyrics by itself, in a few seconds for most jams. The jams you already have get theirs too, the latest first. It all happens on your Mac: nothing you sing is sent online.
 
 You find them under each beat on the [Jams page](jams.md), and in `lyrics.txt` in the jam's folder, ready to copy.

@@ -1,5 +1,7 @@
 # Work on jamkey
 
+[Français](fr/contributing.md)
+
 Bugs and ideas go in [the issues](https://github.com/dousherve/jamkey/issues). For a bug, say which Mac, which macOS, which Live, which AutoTune and which sound card you have, and what the [logs](troubleshooting.md#the-logs) say. Take out anything personal first.
 
 By sending code, you agree to publish it under jamkey's license, `AGPL-3.0-only`.
@@ -71,7 +73,7 @@ One file, `__init__.py`: the control script.
 
 ## Tests
 
-Install jamkey first: most tests use its Python. They use pretend sound cards, phones, transcribers, Chrome, YouTube and Live, so nothing is recorded, and your own jams, settings and sets are left alone. `test_server.py` needs internet, and `test_extension.py` needs [Node](https://nodejs.org).
+Install jamkey first: most tests use its Python. They use pretend sound cards, phones, transcribers, Chrome, YouTube and Live, so nothing is recorded, and your own jams, settings and sets are left alone. `test_server.py` needs internet, and `test_extension.py` and `test_phone.py` need [Node](https://nodejs.org).
 
 ```sh
 PYTHON=~/Library/"Application Support"/jamkey/venv/bin/python
@@ -90,6 +92,8 @@ for test in tests/test_*.py; do "$PYTHON" "$test" || echo "FAILED: $test"; done
 | `test_settings.py` | the settings and folders |
 | `test_live.py` | the control script |
 | `test_extension.py` | the extension |
+| `test_install.py`, `test_newtemplate.py` | the installer, and the templates it makes |
+| `test_ytdlp.py` | choosing yt-dlp, and updating it |
 | `test_lang.py` | that every text has its French |
 
 ## Style
@@ -99,4 +103,4 @@ for test in tests/test_*.py; do "$PYTHON" "$test" || echo "FAILED: $test"; done
 - As few dependencies as possible.
 - jamkey never deletes a jam, or a part of one, by itself: only when you ask on the Jams page, and it goes to the Trash. It never changes a saved set. Keep it that way.
 - If you change what the app does or says, change its page in `docs/` too.
-- The install and troubleshooting pages are also in French, in `docs/fr/`. If you change one of these pages, change both languages.
+- Every page in `docs/` is also in French in `docs/fr/`, under the same name. If you change a page, change both languages.

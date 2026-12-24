@@ -1,5 +1,7 @@
 # Use jamkey
 
+[Français](fr/using.md)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/badge-dark.webp">
   <img alt="Under a beat's title: G♯ Minor, 142 BPM and an arrow. Next to the like button: a red dot, the singers Nova and Juno, and a button for the jams." src="images/badge-light.webp">

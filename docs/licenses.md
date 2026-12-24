@@ -1,5 +1,7 @@
 # Licenses, names and beats
 
+[Français](fr/licenses.md)
+
 ## jamkey
 
 Copyright (C) 2026 dousherve.

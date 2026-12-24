@@ -1,5 +1,7 @@
 # How jamkey works
 
+[Français](fr/how-it-works.md)
+
 jamkey is made of three parts. They run on your Mac and talk to each other there.
 
 1. **The Chrome extension** (`extension/`) reads the title and description of the video, shows the key on YouTube, and has the settings sheet and the Jams page.

@@ -1,5 +1,7 @@
 # Settings
 
+[Français](fr/settings.md)
+
 Click the jamkey icon in Chrome's toolbar. Except for the switch and the language, the settings need Live to be open. Click a folder's path to open it in the Finder.
 
 <picture>

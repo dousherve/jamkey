@@ -1,5 +1,7 @@
 # Record a jam
 
+[Français](fr/recording.md)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/recording-dark.webp">
   <img alt="While recording, the pill shows a pulsing dot with the time, the singers, a star and the button for the jams." src="images/recording-light.webp">

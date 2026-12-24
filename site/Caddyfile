@@ -41,7 +41,16 @@ jamkey.dousherve.fr {
 
 	handle_errors {
 		import jamkey_headers
-		rewrite * /404.html
-		file_server
+		header Vary "Accept-Language"
+		# In French on the French side, and for whoever reads French.
+		@lost_in_french expression path('/fr/*', '/docs/fr/*') || header_regexp('Accept-Language', '(?i)^fr')
+		handle @lost_in_french {
+			rewrite * /fr/404.html
+			file_server
+		}
+		handle {
+			rewrite * /404.html
+			file_server
+		}
 	}
 }
