@@ -9,6 +9,7 @@ import numpy as np
 import jamlog
 
 BLOCK = 0.05  # seconds per loudness value
+PATIENCE = 900  # seconds to convert a file: an hour of sound takes less than a minute
 
 
 def pcm(raw, channels):
@@ -28,7 +29,7 @@ class Sound:
         self.rate = next(e["rate"] for e in events if e["event"] == "start")
         self.parts = []  # (first frame, path, frames)
         for e in events:
-            if e["event"] == "files" and kind in e:
+            if e["event"] == "files" and e.get(kind):
                 path = Path(folder) / e[kind]
                 if path.exists():
                     self.parts.append((e["frame"], path, (path.stat().st_size - 44) // (3 * self.channels)))
@@ -103,11 +104,19 @@ def singing(voice, gap=2.0, pad=0.5, least=0.4):
     return [(max(0, a - pad), min(len(voice) * BLOCK, b + pad)) for a, b, n in phrases if n * BLOCK >= least]
 
 
+def convert(*cmd):
+    """Run ffmpeg or afconvert."""
+    try:
+        done = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=PATIENCE)
+    except subprocess.TimeoutExpired:
+        raise OSError(f"{cmd[0]}: no answer")
+    if done.returncode:
+        raise OSError(f"{cmd[0]}: {done.stderr.decode(errors='replace')[-200:]}")
+
+
 def to_wav(path, to, rate):
     """Decode a beat the way Live does, so that both agree on where it starts."""
-    done = subprocess.run(["/usr/bin/afconvert", "-f", "WAVE", "-d", f"LEI24@{rate}", "-c", "2", str(path), str(to)], capture_output=True)
-    if done.returncode:
-        raise OSError(f"can't read {path}: {done.stderr.decode()[-200:]}")
+    convert("/usr/bin/afconvert", "-f", "WAVE", "-d", f"LEI24@{rate}", "-c", "2", str(path), str(to))
 
 
 def wav_samples(path):

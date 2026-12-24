@@ -44,15 +44,16 @@ def test_kept_beats():
     folder = settings.folder("beats"); src = pathlib.Path(tempfile.mkdtemp())
     def keep(name):
         (src / "0.m4a").write_text(name); beatfiles.keep(str(src / "0.m4a"), "x" * 11, name); return folder / f"{name} [xxxxxxxxxxx].m4a"
-    settings.save(keepDays=30); old, new, edited, renamed = map(keep, ("old", "new", "edited", "renamed")); mine = folder / "mine.wav"; mine.write_text("mine")
+    settings.save(keepDays=30); old, new, edited, renamed, used = map(keep, ("old", "new", "edited", "renamed", "used")); used.with_name(used.name + ".asd").touch()  # it's in a Live set
+    mine = folder / "mine.wav"; mine.write_text("mine")
     os.utime(mine, (0, 0)); time.sleep(.02); edited.write_text("edited since"); renamed.rename(folder / "my favourite.m4a")
-    index = json.loads(beatfiles.INDEX.read_text()); assert len(index) == 4
+    index = json.loads(beatfiles.INDEX.read_text()); assert len(index) == 5
     for f in index:
         if "new" not in f["path"]: f["saved"] -= 31 * 86400
     index.append({"path": "/Volumes/unplugged/x.m4a", "saved": 0, "mtime": 0}); beatfiles.INDEX.write_text(json.dumps(index))
     for days in (None, 0): settings.save(keepDays=days); beatfiles.tidy(); assert old.exists()  # forever, or only about new ones
     settings.save(keepDays=30); beatfiles.tidy()
-    assert sorted(p.name for p in folder.iterdir()) == sorted([new.name, edited.name, "mine.wav", "my favourite.m4a"]), list(folder.iterdir())
+    assert sorted(p.name for p in folder.iterdir()) == sorted([new.name, edited.name, used.name, used.name + ".asd", "mine.wav", "my favourite.m4a"]), list(folder.iterdir())
     assert [f["path"] for f in json.loads(beatfiles.INDEX.read_text())] == [str(new), "/Volumes/unplugged/x.m4a"]
     before = edited.read_text(); keep("edited"); assert edited.read_text() == before  # never overwrites
 

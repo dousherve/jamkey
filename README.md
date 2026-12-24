@@ -65,7 +65,7 @@ Save the set as your default template so you only do this once.
 
 With a new set open in Live, play a type beat on YouTube. The badge appears: the key on a line under the title, and next to the like button, a pill to record and browse your jams, with the names of your voice tracks. Key and Scale change on every AutoTune.
 
-jamkey only changes a new set, one that was never saved. Once a set is saved, it's a project: jamkey leaves its keys, its tempo and its tracks alone, and the badge says so. To jam again, open a new set with **File > New Live Set**.
+jamkey only changes a new set, one that was never saved. Once a set is saved, it's a project: jamkey leaves its keys, its tempo and its tracks alone, and the badge says so. The same goes for a set that has audio in it when it opens, even without a name: Live may have recovered it after a crash. So don't leave audio clips in your template. To jam again, open a new set with **File > New Live Set**.
 
 ## Use
 
@@ -143,7 +143,7 @@ Click the jamkey icon in Chrome's toolbar. Except for the switch and the languag
   - **Highest:** a WAV at 48 kHz, YouTube's usual rate, in 32-bit float. Peaks over 0 dB aren't clipped, which many loud beats have. About 23 MB a minute, so 70 MB for most beats. The difference is hard to hear.
 - **Downloaded beats, Delete:** only for beats downloaded to find their key, never for those you downloaded yourself. When a beat's key isn't written on YouTube, jamkey downloads a small version of the beat, 1 MB or so, to listen to it. It deletes it once the key is found, unless you choose to keep it for 7, 30 or 90 days, or forever: then it keeps an `.m4a` of about 3 MB, whatever the quality above.
 
-jamkey only deletes beats it kept to find their key. Download, rename or move one, and it's yours to keep.
+jamkey only deletes beats it kept to find their key. Download, rename or move one, or use it in Live, and it's yours to keep: jamkey sees the `.asd` file that Live puts beside it.
 
 ## Jams page and Ableton projects
 
@@ -166,9 +166,11 @@ In the project:
 
 Good to know:
 
+- While you record, the project is made but not opened: that would cut AutoTune in the middle of a take.
+- **Open the project** opens the set you saved last in the project's folder, whatever its name.
 - **Save the project in Live to keep your changes.** If you close it without saving, jamkey fills it again the next time you open it. Once saved, jamkey never touches it.
 - While a project is open, playing beats on YouTube doesn't change its key or tempo. That's true of every saved set, not only those jamkey made.
-- The template is the latest set in Live's `User Library > Templates` whose name doesn't contain "backup".
+- The template is the latest set in Live's `User Library > Templates` whose name doesn't contain "backup". If it has clips on its audio tracks, jamkey adds nothing to the project, and says so in Live.
 - Moments when the beat played at another speed can be listened to, but aren't put in the project.
 - Projects go in `~/Music/jamkey/Projects`. You can change that in the settings.
 
@@ -200,10 +202,10 @@ Good to know:
 
 - To hear and record the beat, the Mac's sound output must be the Scarlett.
 - It takes about 1.5 GB per hour, plus about 30 MB for each beat (70 in the highest quality). jamkey never deletes a jam: remove the folders you don't want yourself. You can rename them too.
-- Opening another set in Live doesn't interrupt the recording. Closing Live stops it within about a minute, and turning jamkey off in Chrome stops it at once.
+- Opening another set in Live doesn't interrupt the recording. Closing Live stops it within about a minute, and the badge says so once Live is open again, if you left the YouTube page open. Putting the Mac to sleep doesn't count as closing Live. Turning jamkey off in Chrome stops it at once.
 - Beats are saved in the background, about 10 seconds each. If you close Live before it's done, jamkey finishes when you open Live again within a day.
 - On a video that isn't a beat there's no badge. To stop recording from there, click the jamkey icon, then **Stop**.
-- If the Scarlett is unplugged or something crashes, what was recorded until then is saved.
+- If the Scarlett is unplugged or something crashes, what was recorded until then is saved. If the recorder is stuck when you stop, jamkey ends it after about 10 seconds and keeps the jam.
 
 ## Update
 
@@ -226,7 +228,8 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | "No AutoTune with Key and Scale in this set" | Do step 3 for each AutoTune. |
 | "reload this page" | The extension was updated or reloaded. Reload the YouTube tab. |
 | "No mic in Ableton" | Live can't arm a track without a sound card. Connect it, and choose it in Live's **Settings > Audio**. |
-| "A project is open in Ableton: its key stays" | Open a new set in Live to jam again. |
+| "A project is open in Ableton: its key stays" | Open a new set in Live to jam again. If it's already a new set, there's an audio clip in your template: remove it and save the template again. |
+| "jamkey added nothing: this project already has clips" in Live | Your template has clips on its audio tracks. Remove them, save the template, and make a new project. |
 | "There's no template…" | In Live, save your set with **File > Save Live Set As Template**. |
 | "The beat couldn't be downloaded…" | YouTube sometimes refuses, then accepts a moment later. If it keeps happening, run `brew upgrade yt-dlp`. |
 | "The disk is full…" | Make some room, then try again. Nothing half-made is left behind. |

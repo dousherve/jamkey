@@ -42,7 +42,7 @@ def plain(track):
 def template():
     """The latest set in the user's Templates folder."""
     folder = Path(TEMPLATES).expanduser()
-    sets = [p for p in folder.glob("*.als") if "backup" not in p.name.lower()]
+    sets = [p for p in folder.glob("[!.]*.als") if "backup" not in p.name.lower()]
     if not sets:
         raise Problem(say("There's no template in Ableton's User Library > Templates"))
     return max(sets, key=lambda p: p.stat().st_mtime)
@@ -133,6 +133,8 @@ def make(jam, video, parts=None, language="en", name=None):
             at = t["position"] + shifts[p["start"]]
             if at < 0:
                 a, at = a - round(at * rate), 0.0
+                if b - a < rate // 10:
+                    continue  # it was all before the beat
             name = f"{plain(t['singer'])} take {t['take']} ({n}).wav"
             name = re.sub(r"[/:]", "-", name)
             with wave.open(str(samples / name), "wb") as w:
@@ -158,14 +160,22 @@ def make_alone(video, title, about, language="en", name=None):
         return create(base, {**about(), "id": video}, audio, language, name), wrong
 
 
+def latest(folder):
+    """The set of this project that was saved last: you may have given it another name. None if there's none."""
+    try:
+        return max(((p.stat().st_mtime, p) for p in folder.glob("[!.]*.als")), default=(0, None))[1]
+    except OSError:
+        return None
+
+
 def made_alone(video):
     """The latest set of the projects made with just this beat, or None."""
     sets = []
     for path in settings.folder("projects").glob(f"[!.]*/{PLAN}"):
         try:
             plan = json.loads(path.read_text())
-            if plan["id"] == video and plan.get("alone"):
-                sets += [(p.stat().st_mtime, p) for p in path.parent.glob("[!.]*.als")]
+            if plan["id"] == video and plan.get("alone") and (live_set := latest(path.parent)):
+                sets.append((live_set.stat().st_mtime, live_set))
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass
     return max(sets)[1] if sets else None

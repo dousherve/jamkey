@@ -15,23 +15,70 @@ import keyparse
 GAP = 90  # a beat without news for this long (seconds) is over: its tab was closed
 
 
+def number(v, least=-1e11):
+    return type(v) in (int, float) and least <= v < 1e11  # not NaN either
+
+
+def text(v):
+    return isinstance(v, str)
+
+
+def key(v):
+    return isinstance(v, dict) and v.get("root") in range(12) and v.get("mode") in ("major", "minor") and ("note" not in v or text(v["note"]) and v["note"][:1] in {*"ABCDEFG"})
+
+
+# What each event can't do without, and what it may have.
+NEEDS = {"start": {"rate": lambda v: number(v, 1)}, "files": {"frame": number, "voice": text}, "clock": {"frame": number}, "beat": {"id": text}, "stop": {"frame": number, "reason": text},
+         "pos": {"id": text, "t": number, "rate": lambda v: number(v, 0), "playing": lambda v: isinstance(v, bool)}, "audio": {"id": text, "file": text}, "error": {"message": text},
+         "armed": {"tracks": lambda v: isinstance(v, list) and all(map(text, v))}}
+MAY = {"files": {"heard": text}, "beat": {"title": text, "author": text, "key": key, "bpm": number}}
+
+
+def readable(e):
+    if not isinstance(e, dict) or not text(e.get("event")) or not number(e.get("wall")):
+        return False
+    return all(fine(e.get(k)) for k, fine in NEEDS.get(e["event"], {}).items()) and all(e.get(k) is None or fine(e[k]) for k, fine in MAY.get(e["event"], {}).items())
+
+
 def add(folder, event, wall=None, **data):
     line = json.dumps({"event": event, "wall": round(wall or time.time(), 4), **data}, ensure_ascii=False)
-    with open(Path(folder) / "log.jsonl", "a") as f:
-        f.write(line + "\n")
+    with open(Path(folder) / "log.jsonl", "ab+") as f:
+        if f.tell():
+            f.seek(-1, 2)
+            if f.read(1) != b"\n":  # the last line was cut short by a crash: this one isn't part of it
+                line = "\n" + line
+        f.write(line.encode(errors="replace") + b"\n")
 
 
 def read(folder):
-    events = []
     try:
-        lines = (Path(folder) / "log.jsonl").read_text().splitlines()
+        return parse((Path(folder) / "log.jsonl").read_bytes())
     except OSError:
-        return events
-    for line in lines:
+        return []
+
+
+def more(folder, at):
+    """The events written after this byte of the log, and where to go on from next time."""
+    try:
+        with open(Path(folder) / "log.jsonl", "rb") as f:
+            f.seek(at)
+            new = f.read()
+    except OSError:
+        return [], at
+    end = new.rfind(b"\n") + 1  # the last line may still be being written
+    return parse(new[:end]), at + end
+
+
+def parse(lines):
+    """The events in these lines. After a crash or a power cut, a line may be anything: those are left out."""
+    events = []
+    for line in lines.split(b"\n"):
         try:
-            events.append(json.loads(line))
-        except ValueError:
-            pass  # cut short by a crash
+            e = json.loads(line.decode(errors="replace"))
+        except (ValueError, RecursionError):
+            continue
+        if readable(e):
+            events.append(e)
     return events
 
 

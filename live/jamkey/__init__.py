@@ -1,6 +1,6 @@
 """jamkey control script for Ableton Live: sets Key and Scale on every AutoTune in the set, and the tempo.
 
-Only in a new set, never saved: a saved one is someone's work, and jamkey changes nothing in it. It also arms the singer's track, and fills the projects that jamkey makes from a jam or a beat.
+Only in a new set, never saved: a saved one is someone's work, and jamkey changes nothing in it. Nor in one that Live recovered after a crash. It also arms the singer's track, and fills the projects that jamkey makes from a jam or a beat.
 """
 import json
 import os
@@ -30,6 +30,7 @@ FRENCH = {
     "jamkey: {title}. Save the set to keep it.": "jamkey : {title}. Enregistre le set pour le garder.",
     "jamkey: {title}, {count} clips. Save the set to keep it.": "jamkey : {title}, {count} clips. Enregistre le set pour le garder.",
     "jamkey couldn't finish this project. The audio is in its Samples folder.": "jamkey n'a pas pu finir ce projet. L'audio est dans son dossier Samples.",
+    "jamkey added nothing: this project already has clips. The audio is in its Samples folder.": "jamkey n'a rien ajouté : ce projet a déjà des clips. L'audio est dans son dossier Samples.",
     "Take {number}": "Prise {number}",
 }
 FRENCH_NOTES = {"C": "Do", "D": "Ré", "E": "Mi", "F": "Fa", "G": "Sol", "A": "La", "B": "Si"}
@@ -65,8 +66,8 @@ def all_devices(devices):
                 yield from all_devices(chain.devices)
 
 
-def set_menu(param, label, position):
-    """Set a plug-in menu parameter to the entry showing this label.
+def menu_value(param, label, position):
+    """The value of a plug-in menu parameter for the entry showing this label. None while it can't be told.
 
     Until a plug-in's window has been opened, Live may show "2" instead of "Minor". In that case use the
     entry's known position in AutoTune's menu.
@@ -77,19 +78,25 @@ def set_menu(param, label, position):
         values = [v / 200.0 for v in range(201)]
     labels = [param.str_for_value(v).strip().lower() for v in values]
     if label.lower() in labels:
-        param.value = values[labels.index(label.lower())]
-    elif param.max > 1 and all(l.replace(".", "", 1).isdigit() for l in labels):
-        param.value = float(position)
-    else:
-        return False
-    return True
+        return values[labels.index(label.lower())]
+    if param.max > 1 and all(l.replace(".", "", 1).isdigit() for l in labels):
+        return float(position)
 
 
 def is_autotune(device):
     return "PluginDevice" in device.class_name and {"Key", "Scale"} <= {p.name for p in device.parameters}
 
 
+def menus(device, root, mode):
+    """What to change in this AutoTune: [(parameter, value)]"""
+    params = {p.name: p for p in device.parameters}
+    return [(params["Scale"], menu_value(params["Scale"], mode, SCALES[mode]))] + ([(params["Key"], menu_value(params["Key"], NAMES[root], root))] if root is not None else [])
+
+
 class jamkey(ControlSurface):
+    _key = None  # the last one set: (root, mode)
+    _recovered = False  # no file, but there was sound in it when it opened
+
     def __init__(self, c_instance):
         super().__init__(c_instance)
         self._socket = self._helper = self._filling = None
@@ -113,7 +120,8 @@ class jamkey(ControlSurface):
         if self._ticks < 10:
             return
         if self._ticks == 10:  # a second after the set has opened
-            self.log_message("jamkey changes nothing in the saved set %s" % self.song().file_path if self._saved() else "jamkey follows YouTube in this new set")
+            self._recovered = not self.song().file_path and self._has_sound()
+            self.log_message("jamkey changes nothing in the saved set %s" % (self.song().file_path or "that Live recovered") if self._saved() else "jamkey follows YouTube in this new set")
             self._filling = self._fill()
         if self._filling:
             try:
@@ -157,11 +165,25 @@ class jamkey(ControlSurface):
 
     def _saved(self):
         """The name of the open set, or None if it's a new one that was never saved."""
-        return os.path.splitext(os.path.basename(self.song().file_path or ""))[0] or None
+        return os.path.splitext(os.path.basename(self.song().file_path or ""))[0] or ("Untitled" if self._recovered else None)
+
+    def _has_sound(self):
+        """Whether there's an audio clip in the set. After a crash, Live may recover a project without its file: that's how we know. In doubt, there's one."""
+        try:
+            for t in self.song().tracks:
+                if t.is_foldable:
+                    continue  # a group has no clips of its own
+                clips = [c for lane in (t, *getattr(t, "take_lanes", ())) for c in lane.arrangement_clips] + [s.clip for s in t.clip_slots if s.has_clip]
+                if any(c.is_audio_clip for c in clips):
+                    return True
+            return False
+        except Exception as e:
+            self.log_message("jamkey couldn't look for clips: %r" % e)
+            return True
 
     def _project(self):
         """What jamkey.json says, if the open set is in a project that jamkey made."""
-        path = self.song().file_path
+        path = self.song().file_path or ""
         try:
             with open(os.path.join(os.path.dirname(path), "jamkey.json")) as f:
                 plan = json.load(f)
@@ -177,17 +199,33 @@ class jamkey(ControlSurface):
         plan, song = self._project(), self.song()
         if not plan:
             return
-        folder = os.path.dirname(song.file_path)
-        if os.path.basename(song.file_path) != plan["set"] or os.path.getsize(song.file_path) != plan["size"] or any(t.arrangement_clips for t in song.tracks if t.has_audio_input):
+        path, language = song.file_path, self._project_language()
+        folder = os.path.dirname(path)
+
+        def ours():
+            try:
+                return song.file_path == path and os.path.basename(path) == plan["set"] and os.path.getsize(path) == plan["size"]
+            except OSError:
+                return False
+        if not ours():
             return  # saved since: it's the user's now
-        language = self._project_language()
+        if any(t.arrangement_clips for t in song.tracks if t.has_audio_input):
+            self.show_message(say(language, "jamkey added nothing: this project already has clips. The audio is in its Samples folder."))
+            self.log_message("jamkey left %s alone: it already has clips" % path)
+            return
         self.show_message(say(language, "jamkey is adding the beat and the voices..." if plan["clips"] else "jamkey is adding the beat..."))
         song.tempo = tempo = float(plan["bpm"] or 120)
-        for _ in range(50):  # plug-ins may still be loading
-            key = plan["key"]
-            if self._set_key(key and key["root"], key["mode"] if key else "chromatic", language):
+        key = (plan["key"]["root"], plan["key"]["mode"]) if plan["key"] else (None, "chromatic")
+        ready, calm = [], 0
+        for left in range(50, 0, -1):  # plug-ins may still be loading, one after the other: go on after a second without a new one
+            now = self._ready(ready, *key)
+            ready, calm = now, calm + 1 if len(now) == len(ready) else 0
+            if ready and calm == 10:
                 break
             yield
+        if not ours():
+            return
+        self._set_key(*key, language)
         voices = {t.name: t for t in self._voices()}
         audio = [t for t in song.tracks if t.has_audio_input]
         first = next(iter(voices.values()), audio[-1])
@@ -228,20 +266,46 @@ class jamkey(ControlSurface):
         self.show_message(say(language, "jamkey: {title}, {count} clips. Save the set to keep it." if plan["clips"] else "jamkey: {title}. Save the set to keep it.",
                               title=plan["title"], count=len(plan["clips"]) + 1))
         self.log_message("jamkey filled %s" % song.file_path)
+        for _ in range(left):  # an AutoTune that took even longer
+            yield
+            if not ours():
+                return
+            now = self._ready(ready, *key)
+            self._tune([d for d in now if d not in ready], *key)
+            ready = now
+
+    def _autotunes(self):
+        song = self.song()
+        return [d for t in [*song.tracks, *song.return_tracks] for d in all_devices(t.devices) if is_autotune(d)]
+
+    def _ready(self, known, root, mode):
+        """The AutoTunes that have loaded enough to be set. known: those that already had."""
+        def loaded(device):
+            try:
+                return all(value is not None for _, value in menus(device, root, mode))
+            except Exception:
+                return False
+        return [d for d in self._autotunes() if d in known or loaded(d)]
+
+    def _tune(self, devices, root, mode):
+        """Set these AutoTunes. Returns how many could be."""
+        voices = 0
+        for device in devices:
+            try:
+                found = menus(device, root, mode)
+                for param, value in found:
+                    if value is not None:
+                        param.value = value
+                voices += all(value is not None for _, value in found)
+            except Exception as e:  # Live refuses, for instance when a macro controls it: the others still follow
+                self.log_message("jamkey couldn't set an AutoTune: %r" % e)
+        return voices
 
     def _set_key(self, root, mode, language=None):
-        song, voices = self.song(), 0
-        for track in list(song.tracks) + list(song.return_tracks):
-            for device in all_devices(track.devices):
-                if "PluginDevice" not in device.class_name:
-                    continue
-                params = {p.name: p for p in device.parameters}
-                if "Key" not in params or "Scale" not in params:
-                    continue
-                done = set_menu(params["Scale"], mode, SCALES[mode])
-                if root is not None:
-                    done = set_menu(params["Key"], NAMES[root], root) and done
-                voices += bool(done)
+        song, voices = self.song(), self._tune(self._autotunes(), root, mode)
+        if not voices and self._key == (root, mode):
+            return 0  # asked again every few seconds until there's an AutoTune: a scale chosen by hand stays
+        self._key = root, mode
         key = lambda language: say(language, "Chromatic" if root is None else "{note} Minor" if mode == "minor" else "{note} Major", note=root is not None and NAMES[root])
         if root is not None:
             song.root_note, song.scale_name = root, mode.capitalize()

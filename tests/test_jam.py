@@ -1,5 +1,5 @@
 """Records with a pretend sound card and a pretend Ableton. No sound, no internet, nothing written in ~/Music."""
-import json, os, pathlib, socket, subprocess, sys, tempfile, threading, time, urllib.request, wave
+import json, os, pathlib, socket, subprocess, sys, tempfile, threading, time, types, urllib.request, wave
 ROOT = pathlib.Path(__file__).parent.parent
 sys.path[:0] = [str(ROOT / "helper"), str(ROOT / "tests")]
 import numpy as np
@@ -104,6 +104,63 @@ def test_recorder_killed():
     assert s["recording"] is None and "unexpectedly" in s["recordProblem"], s
     assert len(read(r.jams()[0] / "voice.wav")) > 4 * 48000; r.p.terminate()
 
+def test_a_stuck_recorder():
+    r = Rig(48210, JAMKEY_PATIENCE="3"); mode = r.tmp / "stuck"; r.env["JAMKEY_FAKE_STUCK"] = str(mode); r.helper()
+    def at_once(*asked):
+        """These requests together. Meanwhile, the helper goes on answering."""
+        out = [None] * len(asked); ts = [threading.Thread(target=lambda i=i, on=on: out.__setitem__(i, r.post("/record", on=on))) for i, on in enumerate(asked)]; slowest = 0
+        for t in ts: t.start(); time.sleep(.3)
+        while any(t.is_alive() for t in ts): t0 = time.time(); r.post("/status"); slowest = max(slowest, time.time() - t0); time.sleep(.05)
+        assert slowest < 1, slowest; return out
+    mode.write_text("deaf"); assert r.post("/record", on=True)["recording"]; pid = json.loads((r.tmp / "recording.json").read_text())["pid"]; time.sleep(6)
+    s, again = at_once(False, True); jam = r.jams()[0]  # the second one waits, then starts another jam
+    assert s["recording"] is None and "unexpectedly" in s["recordProblem"], s
+    try: os.kill(pid, 0); raise AssertionError("still there")
+    except ProcessLookupError: pass
+    assert len(read(jam / "voice.wav")) > 4 * 48000 and "Jam of" in (jam / "prods.txt").read_text() and again["recording"] and again["recordProblem"] is None and len(r.jams()) == 2, again
+    mode.write_text(""); at_once(False); assert not (r.tmp / "recording.json").exists() and len(r.jams()) == 2
+    mode.write_text("close"); r.post("/record", on=True); time.sleep(1); s, = at_once(False); assert s["recording"] is s["recordProblem"] is None and jamlog.read(r.jams()[2])[-1]["event"] == "stop", s  # all was saved before it hung
+    mode.write_text("open"); a, b = at_once(True, False); assert a["recording"] is b["recording"] is None and "isn't answering" in a["recordProblem"] and len(r.jams()) == 3 and not (r.tmp / "recording.json").exists(), (a, b)
+    mode.write_text(""); a, b, c = at_once(True, True, False); assert a["recording"] == b["recording"] and c["recording"] is None and len(r.jams()) == 4, (a, b, c); r.p.terminate()
+
+def test_the_recorders_number():
+    """After a restart of the helper, the recorder's number may have been given to another process."""
+    r = Rig(48220); other = subprocess.Popen(["/bin/sleep", "60"]); jam = r.tmp / "jams/one"; jam.mkdir(); (jam / "voice.wav").write_bytes(bytes(5000)); (r.tmp / "recording.json").write_text(json.dumps({"folder": str(jam), "pid": other.pid}))
+    r.helper(); assert r.post("/record", on=False)["recording"] is None and other.poll() is None and (jam / "voice.wav").exists(); other.kill(); r.p.terminate()
+
+def test_asleep_or_closed():
+    """The time the Mac sleeps isn't silence: when it wakes up, the heartbeat looks old, but it goes on."""
+    r = Rig(48230); jam, beat = r.tmp / "jams/one", r.tmp / "beat"; jam.mkdir(); beat.touch(); env = {**r.env, "JAMKEY_STALE": "3"}
+    p = subprocess.Popen([sys.executable, str(ROOT / "helper/record.py"), str(jam), str(beat)], env=env)
+    for k in range(23): os.utime(beat, (time.time() - 3600 + k,) * 2); time.sleep(.5)
+    assert p.poll() is None, jamlog.read(jam)[-1]
+    assert p.wait(16) == 0 and jamlog.read(jam)[-1]["reason"] == "closed"; (r.tmp / "recording.json").write_text(json.dumps({"folder": str(jam), "pid": 999999}))
+    r.helper(); assert r.post("/status")["recordProblem"] == "Ableton Live was closed, or stopped answering. The jam is saved up to there."; r.p.terminate()
+
+def test_little_work():
+    """While recording, each answer reads only what's new in the log, and starts no process."""
+    import jam
+    r = Rig(48240); jam.STATE = r.tmp / "recording.json"; folder = r.tmp / "jams/one"; folder.mkdir(); jamlog.add(folder, "start", rate=48000); started, run = [], subprocess.run
+    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "record.py"]); jam.STATE.write_text(json.dumps({"folder": str(folder), "pid": p.pid})); jam.subprocess = types.SimpleNamespace(run=lambda *a, **k: started.append(a) or run(*a, **k))
+    jam.adopt(); at = jam.seen; assert at == (folder / "log.jsonl").stat().st_size and jam.since
+    for _ in range(50): jamlog.add(folder, "star"); assert jam.status()["recording"]
+    assert len(started) == 1 and jam.seen > at, started; p.kill(); p.wait(); assert jam.status()["recording"] is None and jam.folder is None and folder.exists(); jam.subprocess = subprocess
+
+def test_a_damaged_log():
+    """After a power cut, the log may be anything: the helper starts, and what was recorded stays."""
+    r = Rig(48200); start = json.dumps({"event": "start", "wall": time.time(), "device": "Fake", "rate": 48000}).encode()
+    def left(name, log, **files):
+        jam = r.tmp / "jams" / name; jam.mkdir(); log is None or (jam / "log.jsonl").write_bytes(log)
+        for n, size in files.items(): (jam / (n if n[0] == "." else n.replace("_", "."))).write_bytes(bytes(size))
+        (r.tmp / "recording.json").write_text(json.dumps({"folder": str(jam), "pid": 999999}))  # its recorder is gone
+        r.helper(); s = r.rec(); r.p.terminate(); r.p.wait(5); assert not (r.tmp / "recording.json").exists() and s["recording"] is None; return jam, s["recordProblem"]
+    for n, log in enumerate((bytes(500), start[:40], start[:-1], None, start + b"\n" + '{"event": "beat", "title": "\u00e9'.encode()[:-1], b'[]\n{}\n3\n{"event": "start"}\n{"event": "stop", "wall": NaN}\n')):
+        jam, problem = left(f"cut {n}", log, voice_wav=5000, notes_json=2); assert (jam / "voice.wav").stat().st_size == 5000 and "unexpectedly" in problem, (n, problem)
+    assert left("two", b"", voice_wav=44, **{"voice 2_wav": 45})[0].exists() and left("mine", b"", lyrics_txt=5)[0].exists() and left("gone", None)[0].exists() is False
+    assert not left("header only", b"", voice_wav=44, heard_wav=44, **{".DS_Store": 9})[0].exists() and not left("nothing", start[:40])[0].exists()  # nothing was recorded
+    for state in ("[]", "[oops", '{"folder": 3, "pid": 1}', '{"folder": "/", "pid": null}'): (r.tmp / "recording.json").write_text(state); r.helper(); assert r.rec()["recording"] is None; r.p.terminate(); r.p.wait(5)
+    jam = r.jams()[0]; jamlog.add(jam, "star"); jamlog.add(jam, "star"); assert (jam / "log.jsonl").read_bytes().count(b"\n") == 3 and len(jamlog.read(jam)) == 2  # what comes after a line cut short is still read
+
 def test_old_jams_are_kept():
     r = Rig(47970); old = r.tmp / "jams" / "2026-01-01 20.00.00"; old.mkdir(); (old / "voice.wav").write_text("x"); (old / "log.jsonl").write_text("{}")
     os.utime(old / "log.jsonl", (time.time() - 400 * 86400,) * 2)
@@ -127,6 +184,18 @@ def test_beats_saved_with_the_jam():
     assert jamlog.beats(jam)[-1]["spans"][-1]["end"] < 16 and sorted(log.read_text().split()) == [A, D], log.read_text()  # each once, B not at all
     (jam / f"Prods/a type beat [{A}].wav").unlink(); r.post("/settings", jamBeats=False); r.p.terminate(); r.p.wait(5); r.helper()
     r.post("/record", on=True); over(C, 3); r.post("/record", on=False); time.sleep(4); assert log.read_text().split().count(A) == 1 and C not in log.read_text(); r.p.terminate()
+
+def test_every_jam_gets_its_beats():
+    """Live was closed before the beats of two jams were saved: both get them. Not a jam from before yesterday."""
+    r = Rig(48250)
+    def played(name, video, days=0):
+        jam = r.tmp / "jams" / name; jam.mkdir(); t = time.time() - 1000 - days * 86400; put = lambda e, at, **d: jamlog.add(jam, e, wall=t + at, **d)
+        put("start", 0, rate=48000); put("clock", 0, frame=0); put("beat", 0, id=video, title="Type beat"); [put("pos", at, id=video, t=at, rate=1, playing=at < 20) for at in range(0, 25, 5)]; os.utime(jam / "log.jsonl", (t,) * 2); return jam / f"Prods/Type beat [{video}].wav"
+    first, second, old = played("first", A), played("second", B), played("old", "c" * 11, 2); (r.tmp / "jams/odd/log.jsonl").mkdir(parents=True); r.helper()
+    for _ in range(100):
+        if first.exists() and second.exists(): break
+        time.sleep(.1)
+    assert first.exists() and second.exists() and second.stat().st_mtime <= first.stat().st_mtime; time.sleep(1); assert not old.parent.exists(); r.p.terminate()
 
 def test_tempo_and_forgetting():
     r = Rig(48110).helper(); tempos = lambda: [d["tempo"] for d in r.got if "tempo" in d]

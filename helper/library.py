@@ -24,7 +24,7 @@ class Missing(Exception):
 
 def find(name):
     path = settings.folder("jams") / name
-    if Path(name).name != name or not (path / "log.jsonl").is_file():
+    if Path(name).name != name or name in ("", "..") or not (path / "log.jsonl").is_file():
         raise Missing(say("This jam isn't there any more"))
     return path
 
@@ -124,7 +124,7 @@ def view(folder):
         n = about.get(b["id"], {})
         words = [{**x, "at": round(at, 2), "end": round(at + x["end"] - x["at"], 2)} for x in lines if (at := along(b["pieces"], x["at"])) is not None]
         beats.append({**{k: v for k, v in b.items() if k != "pieces"}, "lyrics": words, "starred": n.get("star", bool(b["stars"])), "note": n.get("note", ""),
-                      "suggested": project.suggested(b["id"], b["title"], b["author"]), "project": bool(n.get("project")) and Path(n["project"]).exists()})
+                      "suggested": project.suggested(b["id"], b["title"], b["author"]), "project": made(n) is not None})
     return {**{k: v for k, v in jam.items() if k != "turns"}, "name": mine.get("name", ""), "beats": beats, "lyricsState": state}
 
 
@@ -139,7 +139,7 @@ def jams():
         try:
             if jam := view(folder):
                 out.append(jam)
-        except (OSError, KeyError, ValueError, StopIteration) as e:
+        except Exception as e:  # one odd jam doesn't hide the others
             print("jams:", folder.name, repr(e), flush=True)
     return sorted(out, key=lambda j: -j["start"])
 
@@ -186,13 +186,21 @@ def audio(folder, video, start=None, end=None):
     return 44 + size, chunks()
 
 
+def made(about):
+    """The set to open for a beat that already has its project, from what we noted about it. None if it's gone."""
+    path = Path(about.get("project") or "")
+    return project.latest(path.parent) if path.suffix == ".als" else None
+
+
 def to_ableton(folder, video, start=None, end=None, again=False, language="en", name=None):
     """Make the project (or find the one made before) and open it."""
-    path = Path(notes(folder).get("beats", {}).get(video, {}).get("project", ""))
+    path = made(notes(folder).get("beats", {}).get(video, {}))
     if start is not None:
         path = project.make(folder, video, back(parts(folder, video), start, end), language, name)
-    elif again or path.suffix != ".als" or not path.exists():
+    elif again or not path:
         path = project.make(folder, video, language=language, name=name)
     note(folder, video, project=str(path))
+    if recorder.status()["recording"]:  # another set would cut AutoTune in the middle of a take
+        raise project.Problem(say("Open it after the jam: the project is in {folder}", folder=settings.nice(path.parent)))
     project.open_set(path)
     return settings.nice(path.parent)

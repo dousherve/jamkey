@@ -2,7 +2,7 @@
 
 Writes voice.wav (the mic, dry) and heard.wav (what the headphones play, through the Scarlett's loopback),
 and adds to log.jsonl. Runs on its own, so opening another set in Live doesn't interrupt the jam; it stops by
-itself when nobody has touched the HEARTBEAT file for a minute (Live was closed).
+itself when nobody has touched the HEARTBEAT file for a minute (Live was closed), not counting the time the Mac sleeps.
 """
 import os
 import queue
@@ -89,6 +89,7 @@ def main(folder, heartbeat):
 
     wanted = {"voice": VOICE, "heard": HEARD} if channels >= 4 else {"voice": VOICE}
     files, part, frame, saved, heard_mic = {}, 0, 0, 0.0, False
+    touched, alive = None, 0.0  # the heartbeat's time, and when it last changed: monotonic() stops while the Mac sleeps
     while not stop:
         try:
             data, wall, lost = blocks.get(timeout=3)
@@ -119,24 +120,27 @@ def main(folder, heartbeat):
                 heard_mic = True
             saved = now
             try:
-                if time.time() - heartbeat.stat().st_mtime > STALE:
+                if (last := heartbeat.stat().st_mtime_ns) != touched:
+                    touched, alive = last, now
+                elif now - alive > STALE:
                     stop.append("closed")
             except OSError:
                 stop.append("closed")
             if shutil.disk_usage(folder).free < MIN_FREE:
                 stop.append("full")
         frame += len(samples)
-    try:
-        stream.stop()
-        stream.close()
-    except Exception as e:  # the card is gone
-        print("recorder:", repr(e), file=sys.stderr, flush=True)
     for f in files.values():
         f.close()
     jamlog.add(folder, "stop", frame=frame, reason=stop[0])
     jamlog.write_summary(folder)
     subprocess.Popen([sys.executable, str(Path(__file__).with_name("sound.py")), str(folder)], start_new_session=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    signal.alarm(5)  # everything is saved: if the card is stuck, macOS ends us
+    try:
+        stream.stop()
+        stream.close()
+    except Exception as e:  # the card is gone
+        print("recorder:", repr(e), file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__":

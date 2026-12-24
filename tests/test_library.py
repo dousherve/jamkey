@@ -59,6 +59,25 @@ def test_takes_and_project():
     named = project.make(jam, A, name="Mine: 1"); assert named.name == "Mine 1.als" and named.parent.name == "Mine 1" and library.view(jam)["beats"][0]["suggested"] == project.suggested(A, "Dark / type beat", "Someone")
     empty = project.make(jam, A, [(5, 8)]); assert json.loads((empty.parent / "jamkey.json").read_text())["clips"] == []
 
+def test_opening_a_project():
+    """From the Jams page: the set saved last, and never in the middle of a take."""
+    from test_project import Studio
+    r = Studio(48150); jam = fake_jam("six"); jam.rename(r.tmp / "jams/six"); ask = dict(jam="six", id=A); folder = r.tmp / "projects/Dark"; shown = lambda: next(j for j in r.post("/jams")["jams"] if j["id"] == "six")["beats"][0]["project"]
+    r.post("/record", on=True); a = r.post("/project", **ask); assert a == {"problem": f"Open it after the jam: the project is in {folder}"} and not r.opened() and shown(), a
+    assert r.post("/project", **ask, lang="fr")["problem"].startswith("À ouvrir après la jam\u00a0:") and not r.opened() and r.files("projects") == ["Dark"]; r.post("/record", on=False)
+    assert r.post("/project", **ask) == {"project": str(folder)} and r.opened() == [str(folder / "Dark.als")]
+    (folder / "My song.als").write_text("saved by hand"); (folder / "._My song.als").write_text("x"); os.utime(folder / "Dark.als", (1, 1)); r.post("/project", **ask); assert r.opened()[-1] == str(folder / "My song.als")
+    (folder / "Dark.als").unlink(); assert shown(); r.post("/project", **ask); assert r.opened()[-1] == str(folder / "My song.als") and r.files("projects") == ["Dark"]
+    (folder / "My song.als").unlink(); assert not shown(); r.post("/project", **ask); assert r.files("projects") == ["Dark", "Dark 2"]; r.stop()
+
+def test_sung_before_the_beat():
+    """What was sung just before the beat began is left out, instead of making a clip shorter than nothing."""
+    jam = fake_jam("seven"); project.template = lambda: TMP / "t.als"; (TMP / "t.als").write_bytes(b"live set"); p = library.jamlog.beats(jam)[0]["spans"][0]; take = lambda start, end: {"singer": "2 LH", "take": 1, "start": start, "end": end, "position": start - p["start"], "pass": p}
+    was = project.takes, sound.shift; project.takes, sound.shift = lambda *_: [take(5, 5.32), take(5, 5.34), take(5, 9)], lambda *_: -.34
+    try: clips = json.loads((project.make(jam, A).parent / "jamkey.json").read_text())["clips"]
+    finally: project.takes, sound.shift = was
+    assert [(c["at"], c["seconds"]) for c in clips] == [(0, 3.66)], clips
+
 def test_shift():
     jam = fake_jam("two"); heard = sound.Sound(jam, "heard"); beat = BEAT.astype(np.float32)
     assert abs(sound.shift(beat, heard, RATE, 5, 35, 0) - LATE) < 1e-4 and abs(sound.shift(beat, heard, RATE, 5, 35, .2) - LATE + .2) < 1e-4
@@ -74,8 +93,27 @@ def test_page():
     i = round((30 + 1) * RATE); h = sound.Sound(TMP / "jams/three", "heard").read(41 * RATE, 41 * RATE + 100)[:, 0]; assert abs(x[i:i + 100] - h).max() < 1e-3  # the second pass follows the first
     p, q = library.parts(TMP / "jams/three", A)[0]; i = round(q * RATE) - round(p * RATE); assert abs(x[i - 5:i + 5]).max() < 1e-3  # without a click
     r.post("/note", jam="three", id=A, star=False); r.post("/note", jam="three", id=A, note="fast verse"); s = r.post("/note", jam="three", name="Christmas"); assert s["name"] == "Christmas" and (s["beats"][0]["starred"], s["beats"][0]["note"]) == (False, "fast verse"), s
-    for bad in (dict(jam="../jams/three", id=A), dict(jam="nope", id=A), dict(jam="three", id="c" * 11)): assert "problem" in r.post("/wave", **bad), bad
+    (TMP / "log.jsonl").touch(); (TMP / "jams/log.jsonl").touch()
+    for bad in (dict(jam="..", id=A), dict(jam="", id=A), dict(jam=".", id=A), dict(jam="../jams/three", id=A), dict(jam="nope", id=A), dict(jam="three", id="c" * 11)): assert r.post("/wave", **bad)["problem"] in ("This jam isn't there any more", "This beat isn't in that jam") and (bad["id"] != A or "jam isn't there" in r.post("/wave", **bad)["problem"]), bad
+    (TMP / "jams/log.jsonl").unlink()
     r.p.terminate()
+
+def test_odd_lines():
+    """No line in a jam's log can hide that jam, or the others."""
+    jam = fake_jam("odd"); before = library.describe(jam); fake_jam("odd's neighbour"); good = (jam / "log.jsonl").read_text().split("\n")[:-1]; odd = []; maybe = ("title", "author", "key", "bpm", "heard")
+    for event in {e["event"]: e for e in map(json.loads, good)}.values():
+        for k in event.keys() - {"device"}:
+            for v in (None, [], {}, "x", -1e300, float("nan"), float("inf"), True, [[1]], 10**400):
+                fine = k in maybe and v is None or type(v) is type(event[k]) is str or k == "playing" and v is True or k == "tracks" and v == []
+                if not fine: odd.append(json.dumps({**event, k: v}))
+            if k not in maybe: odd.append(json.dumps({x: y for x, y in event.items() if x != k}))
+    odd += ["", "3", "null", "[]", "{}", "[" * 100000, "\0\0", json.dumps({**json.loads(good[0]), "rate": 0}), *(json.dumps({"event": "beat", "wall": 1, "id": A, "key": key}) for key in ({"root": 12, "mode": "minor"}, {"root": 1}, {"root": 1, "mode": "x"}, {"root": 1, "mode": "major", "note": ""})), good[0][:-9]]
+    (jam / "log.jsonl").write_bytes("\n".join(x for i, o in enumerate(odd) for x in (o, *good[i:i + 1])).encode() + b"\n" + "{\u00e9".encode()[:-1])
+    left = [e for e in jamlog.read(jam) if e not in map(json.loads, good)]; assert not left, left[:5]
+    assert len(odd) > 100 and jamlog.read(jam) == [json.loads(x) for x in good] and library.describe(jam) == before
+    jamlog.write_summary(jam); names = lambda: {j["id"] for j in library.jams()}; assert {"odd", "odd's neighbour"} <= names()
+    (jam / "notes.json").write_text('{"beats": 3}'); assert "odd's neighbour" in names(); (jam / "notes.json").unlink()  # nor anything else in its folder
+    jamlog.add(jam, "beat", id=A, title="One\u2028two\udc00", key=None); assert jamlog.read(jam)[-1]["title"] == "One\u2028two?"
 
 def test_share():
     fake_jam("five"); r = Rig(48140, JAMKEY_JAMS=str(TMP / "jams")).helper(); made = r.post("/share", jam="five", id=A, start=31, end=40); folder = TMP / "jams/Shared"

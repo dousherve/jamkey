@@ -17,12 +17,17 @@ tried = set()
 
 
 def recent():
-    """The latest jam, in case Live was closed before its last beats were saved."""
+    """The jams of the last day, the latest first, in case Live was closed before their beats were saved."""
+    logs = []
     try:
-        logs = [log for log in settings.folder("jams").glob("*/log.jsonl") if time.time() - log.stat().st_mtime < 86400]
-        return [max(logs, key=lambda log: log.stat().st_mtime).parent] if logs else []
+        for log in settings.folder("jams").glob("*/log.jsonl"):
+            try:
+                logs.append((log.stat().st_mtime, log.parent))
+            except OSError:  # just moved
+                pass
     except OSError:
-        return []
+        pass
+    return [folder for at, folder in sorted(logs, reverse=True) if time.time() - at < 86400]
 
 
 def missing(folder):
@@ -47,7 +52,12 @@ def save(folder, video, title):
             return  # tried again the next time Live opens
         to = folder / "Prods" / beatfiles.file_name(title, video, Path(path).suffix)
         to.parent.mkdir(exist_ok=True)
-        (shutil.copyfile if kept else shutil.move)(path, to)
+        half = to.with_name(f".{video}.part")
+        try:
+            (shutil.copyfile if kept else shutil.move)(path, half)
+            half.replace(to)
+        finally:
+            half.unlink(missing_ok=True)
         jamlog.add(folder, "audio", id=video, file=f"Prods/{to.name}")
 
 
@@ -58,7 +68,11 @@ def watch():
         if now and now not in todo:
             todo.append(now)
         for folder in list(todo):
-            left = missing(folder) if settings.option("jamBeats") else []
+            try:
+                left = missing(folder) if settings.option("jamBeats") else []
+            except Exception as e:  # one odd jam doesn't stop the others
+                print("jam beats:", folder.name, repr(e), file=sys.stderr, flush=True)
+                left = []
             for video, title in left:
                 try:
                     save(folder, video, title)

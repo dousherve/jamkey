@@ -12,6 +12,7 @@ FRENCH = {
     # Recording
     "The sound card was unplugged. The jam is saved up to there.": "La carte son a été débranchée. La jam est enregistrée jusque-là.",
     "The disk is almost full. The jam is saved up to there.": "Le disque est presque plein. La jam est enregistrée jusque-là.",
+    "Ableton Live was closed, or stopped answering. The jam is saved up to there.": "Ableton Live a été fermé, ou ne répondait plus. La jam est enregistrée jusque-là.",
     "The recorder stopped unexpectedly. The jam is saved up to there.": "L'enregistrement s'est arrêté tout seul. La jam est enregistrée jusque-là.",
     "The mic is silent. Allow Ableton Live in System Settings > Privacy & Security > Microphone.": "Le micro ne capte rien. Autorise Ableton Live dans Réglages Système > Confidentialité et sécurité > Microphone.",
     "Not enough free space on the disk to record": "Pas assez de place sur le disque pour enregistrer",
@@ -35,6 +36,7 @@ FRENCH = {
     "There's no template in Ableton's User Library > Templates": "Il n'y a pas de template dans User Library > Templates, dans Ableton",
     "The beat couldn't be downloaded from YouTube. Try again in a moment.": "Impossible de télécharger la prod depuis YouTube. Réessaie dans un instant.",
     "Ableton couldn't open the project. It's in {folder}": "Ableton n'a pas pu ouvrir le projet. Il est dans {folder}",
+    "Open it after the jam: the project is in {folder}": "À ouvrir après la jam : le projet est dans {folder}",
     # A beat and its project, straight from YouTube
     "Play this beat on YouTube first": "Lance d'abord cette prod sur YouTube",
     "Another project is being made. Try again in a moment.": "Un autre projet est en cours de création. Réessaie dans un instant.",
