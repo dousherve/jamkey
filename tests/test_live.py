@@ -79,7 +79,7 @@ def voice(name, armed=False): return Track(name, armed)
 
 
 def opened(path, ticks=10, tracks=None):
-    song = Thing(file_path=path, tempo=110.0, root_note=7, scale_name="Major", tracks=tracks or [voice("LH", True), voice("Napp")], return_tracks=[], log=[], shown=[])
+    song = Thing(file_path=path, tempo=110.0, root_note=7, scale_name="Major", tracks=tracks or [voice("Nova", True), voice("Juno")], return_tracks=[], log=[], shown=[])
     live = script.create_instance(song)
     for _ in range(ticks): live.update_display()
     return song, live
@@ -96,12 +96,12 @@ def ask(live, **request):
 
 
 def everything(live):
-    return [ask(live, root=9, mode="minor"), ask(live, tempo=130), ask(live, arm="Napp"), ask(live, root=None, mode="chromatic")]
+    return [ask(live, root=9, mode="minor"), ask(live, tempo=130), ask(live, arm="Juno"), ask(live, root=None, mode="chromatic")]
 
 
 def test_new_set():
     song, live = opened("")
-    assert ask(live, root=9, mode="minor") == {"voices": 2} and ask(live, tempo=130) == {"tempo": 130.0} and ask(live, arm="Napp")["singers"][1]["armed"]
+    assert ask(live, root=9, mode="minor") == {"voices": 2} and ask(live, tempo=130) == {"tempo": 130.0} and ask(live, arm="Juno")["singers"][1]["armed"]
     assert state(song) == (130.0, 9, "Minor", [(False, [9.0, 2.0]), (True, [9.0, 2.0])]) and ask(live, ask="singers")["project"] is None
     song.file_path = "/Users/me/Music/My song Project/My song.als"  # saved meanwhile: it's a project now
     before = state(song); everything(live); assert state(song) == before
@@ -111,7 +111,7 @@ def test_new_set():
 def test_saved_set():
     song, live = opened("/Users/me/Music/My song Project/My song.als"); before = state(song)
     assert all(a["voices"] == a["tempo"] == 0 and a["project"] == "My song" for a in everything(live))
-    assert state(song) == before and ask(live, ask="singers") == {"singers": [{"name": "LH", "armed": True}, {"name": "Napp", "armed": False}], "project": "My song", "open": None}
+    assert state(song) == before and ask(live, ask="singers") == {"singers": [{"name": "Nova", "armed": True}, {"name": "Juno", "armed": False}], "project": "My song", "open": None}
     live.disconnect()
 
 
@@ -130,15 +130,15 @@ def test_recovered_set():
     places = {"arrangement": lambda t, c: t.arrangement_clips.append(c), "session": lambda t, c: t.clip_slots.append(Thing(has_clip=True, clip=c)), "takes": lambda t, c: t.take_lanes.append(Thing(arrangement_clips=[c]))}
     for path in ("", None):
         for name, put in places.items():
-            tracks = [voice("LH", True), voice("Napp")]; put(tracks[1], NOTES); put(tracks[1], SOUND); song, live = opened(path, tracks=tracks); before = state(song)
+            tracks = [voice("Nova", True), voice("Juno")]; put(tracks[1], NOTES); put(tracks[1], SOUND); song, live = opened(path, tracks=tracks); before = state(song)
             assert all(a["voices"] == a["tempo"] == 0 and a["project"] for a in everything(live)) and ask(live, ask="singers")["project"] and state(song) == before, name
             tracks[1].arrangement_clips = tracks[1].take_lanes = tracks[1].clip_slots = []; assert ask(live, tempo=130)["project"]  # decided once
             song.file_path = "/Users/me/My song.als"; assert ask(live, ask="singers")["project"] == "My song"; live.disconnect()
     class Odd(Track):
         arrangement_clips = property(lambda self: 1 / 0, lambda self, clips: None)
-    song, live = opened("", tracks=[voice("LH"), Odd("?")]); assert ask(live, tempo=130)["project"] and song.tempo == 110; live.disconnect()  # in doubt
+    song, live = opened("", tracks=[voice("Nova"), Odd("?")]); assert ask(live, tempo=130)["project"] and song.tempo == 110; live.disconnect()  # in doubt
     # A template may have notes, and groups, which have no clips to look at. What's recorded later doesn't make it a project.
-    group, tracks = Odd("Group", tuned=False), [voice("LH", True), voice("Napp")]; group.is_foldable, group.can_be_armed = True, False; [put(tracks[0], NOTES) for put in places.values()]
+    group, tracks = Odd("Group", tuned=False), [voice("Nova", True), voice("Juno")]; group.is_foldable, group.can_be_armed = True, False; [put(tracks[0], NOTES) for put in places.values()]
     song, live = opened("", tracks=[group, *tracks]); [put(tracks[0], SOUND) for put in places.values()]
     assert ask(live, ask="singers")["project"] is None and ask(live, root=9, mode="minor") == {"voices": 2} and ask(live, tempo=130) == {"tempo": 130.0}; song.file_path = "/x/Mine.als"; assert ask(live, tempo=140)["project"] == "Mine" and song.tempo == 130; live.disconnect()
 
@@ -147,7 +147,7 @@ def test_versions():
     """Every version gets the right entry of its own menu, whether Live shows labels, numbers or 0..1. One we don't know is left alone rather than set wrong."""
     shown = lambda p: p.labels[round(p.value * (len(p.labels) - 1) / p.max)]; at = lambda p: round(p.value * (len(p.labels) - 1), 2)
     def tuned(root, mode, *devices):
-        lh = voice("LH"); lh.devices = list(devices); song, live = opened("", tracks=[lh]); n = ask(live, root=root, mode=mode)["voices"]; live.disconnect(); return n, [tuple(shown(p) for p in d.parameters) for d in devices]
+        nova = voice("Nova"); nova.devices = list(devices); song, live = opened("", tracks=[nova]); n = ask(live, root=root, mode=mode)["voices"]; live.disconnect(); return n, [tuple(shown(p) for p in d.parameters) for d in devices]
     for root, mode in [(None, "chromatic"), *((r, m) for r in range(12) for m in ("major", "minor"))]:
         all_ways = [tuner(v, *(kind(n, labels, 4) for n, labels in (("Key", script.NAMES), ("Scale", scales)))) for v, scales in VERSIONS.items() for kind in ((Menu, Numbered, Squeezed) if v != "Auto-Tune Artist" else (Squeezed, lambda *a: Squeezed(*a, True)))]  # all in one set
         all_ways += [tuner(v, Spelled("Key", script.NAMES, 4), Squeezed("Scale", scales, 4)) for v, scales in VERSIONS.items()]
@@ -170,14 +170,14 @@ def test_without_autotune():
     """The key is sent again every few seconds, but a scale chosen by hand stays until it really changes."""
     song, live = opened("", tracks=[Track("Guitar", tuned=False)]); send = lambda root: ask(live, root=root, mode="minor") == {"voices": 0} and (song.root_note, song.scale_name)
     assert send(5) == (5, "Minor"); song.root_note, song.scale_name = 2, "Dorian"; n = len(song.shown); assert send(5) == send(5) == (2, "Dorian") and len(song.shown) == n
-    assert send(6) == (6, "Minor") and send(5) == (5, "Minor"); song.tracks.append(voice("LH")); assert ask(live, root=5, mode="minor") == {"voices": 1} and "1 voice" in song.shown[-1]; live.disconnect()
+    assert send(6) == (6, "Minor") and send(5) == (5, "Minor"); song.tracks.append(voice("Nova")); assert ask(live, root=5, mode="minor") == {"voices": 1} and "1 voice" in song.shown[-1]; live.disconnect()
 
 
 def project(tracks=None, plan={}, name="Dark.als", ticks=150):
     """Open a set that jamkey made. plan: what's different in jamkey.json."""
-    folder = Path(tempfile.mkdtemp()); (folder / name).write_bytes(b"live set"); clips = [{"file": f"{n}.wav", "singer": "Napp", "take": n, "at": 4 * n} for n in (1, 2)]
+    folder = Path(tempfile.mkdtemp()); (folder / name).write_bytes(b"live set"); clips = [{"file": f"{n}.wav", "singer": "Juno", "take": n, "at": 4 * n} for n in (1, 2)]
     (folder / "jamkey.json").write_text(json.dumps({"set": "Dark.als", "size": 8, "title": "Dark", "key": {"root": 5, "mode": "minor"}, "bpm": 120, "beat": "Beat.wav", "beatSeconds": 60, "clips": clips, "lang": "en", **plan}))
-    return opened(str(folder / name), ticks, tracks or [Track("Beat", tuned=False), voice("LH"), voice("Napp")])
+    return opened(str(folder / name), ticks, tracks or [Track("Beat", tuned=False), voice("Nova"), voice("Juno")])
 
 
 def test_accents():
@@ -187,9 +187,9 @@ def test_accents():
 
 
 def test_filled():
-    song, live = project(); beat, lh, napp = song.tracks
-    assert [Path(c.path).name for c in beat.arrangement_clips] == ["Beat.wav"] and not lh.arrangement_clips and [(Path(c.path).name, c.at) for c in napp.arrangement_clips] == [("1.wav", 8), ("2.wav", 16)] and len(napp.take_lanes) == 2
-    assert (song.tempo, song.root_note, song.scale_name) == (120, 5, "Minor") and all(t.devices[0].parameters[0].value == 5 for t in (lh, napp)) and song.shown[-1].endswith("3 clips. Save the set to keep it."); live.disconnect()
+    song, live = project(); beat, nova, juno = song.tracks
+    assert [Path(c.path).name for c in beat.arrangement_clips] == ["Beat.wav"] and not nova.arrangement_clips and [(Path(c.path).name, c.at) for c in juno.arrangement_clips] == [("1.wav", 8), ("2.wav", 16)] and len(juno.take_lanes) == 2
+    assert (song.tempo, song.root_note, song.scale_name) == (120, 5, "Minor") and all(t.devices[0].parameters[0].value == 5 for t in (nova, juno)) and song.shown[-1].endswith("3 clips. Save the set to keep it."); live.disconnect()
 
 
 def test_not_filled():
@@ -198,13 +198,13 @@ def test_not_filled():
         song, live = project(tracks, **how); assert state_of(song) == (110.0, 7, "Major", [7.0, 7.0]) and all(len(t.arrangement_clips) == (t.name == "Mine") and not t.take_lanes for t in song.tracks), why; live.disconnect(); return song.shown
     state_of = lambda song: (song.tempo, song.root_note, song.scale_name, [t.devices[0].parameters[0].value for t in song.tracks if t.devices])
     assert left("another size", plan={"size": 9}) == left("another name", name="Dark 2.als") == left("no title", plan={"title": ""}) == []
-    mine = Track("Mine", tuned=False); mine.arrangement_clips.append(SOUND); words, = left("clips", [mine, voice("LH"), voice("Napp")]); assert "already has clips" in words  # it says so
+    mine = Track("Mine", tuned=False); mine.arrangement_clips.append(SOUND); words, = left("clips", [mine, voice("Nova"), voice("Juno")]); assert "already has clips" in words  # it says so
 
 
 def test_slow_plug_ins():
     """The key is set once they've loaded, and only once, even if one takes longer than the others."""
     def tracks(*ticks):
-        some = [Track("Beat", tuned=False), *(voice(n) for n in ("LH", "Napp")[:len(ticks)])]
+        some = [Track("Beat", tuned=False), *(voice(n) for n in ("Nova", "Juno")[:len(ticks)])]
         for t, n in zip(some[1:], ticks): t.devices[0].parameters[1].loading = n
         return some
     def loading(*ticks):
@@ -229,7 +229,7 @@ def test_ready():
     assert beat(live) == "a" * 11 and song.tracks[0].arrangement_clips; live.disconnect()
     song, live = project(plan={"id": "a" * 11, "size": 9}); assert beat(live) == "a" * 11 and not song.tracks[0].arrangement_clips; live.disconnect()  # yours by now, and open again
     for path in ("", "/Users/me/My song.als"): song, live = opened(path); assert beat(live) is None; live.disconnect()
-    broken = Track("Beat", tuned=False); broken.create_audio_clip = lambda *a: 1 / 0; song, live = project([broken, voice("LH")], {"id": "a" * 11}); assert beat(live) is None and "couldn't finish" in song.shown[-1]; live.disconnect()
+    broken = Track("Beat", tuned=False); broken.create_audio_clip = lambda *a: 1 / 0; song, live = project([broken, voice("Nova")], {"id": "a" * 11}); assert beat(live) is None and "couldn't finish" in song.shown[-1]; live.disconnect()
 
 
 if __name__ == "__main__":

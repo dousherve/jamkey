@@ -2,13 +2,13 @@
 import json, os, pathlib, subprocess, sys, tempfile, threading, time, types, wave
 TMP = pathlib.Path(tempfile.mkdtemp()); HERE = pathlib.Path(__file__).parent; TOOL, CALLS = TMP / "transcribe", TMP / "calls"
 TOOL.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{HERE}/fake_transcribe.py" "$@"\n'); TOOL.chmod(0o755)
-os.environ.update(JAMKEY_SETTINGS=str(TMP / "settings.json"), JAMKEY_JAMS=str(TMP / "jams"), JAMKEY_TRANSCRIBE=str(TOOL), FAKE_CALLS=str(CALLS))
+os.environ.update(JAMKEY_LANGUAGE="fr", JAMKEY_SETTINGS=str(TMP / "settings.json"), JAMKEY_JAMS=str(TMP / "jams"), JAMKEY_TRANSCRIBE=str(TOOL), FAKE_CALLS=str(CALLS))
 from test_jam import Rig, A, B
 import numpy as np
 import jam as recorder, jamlog, library, lyrics, record, settings, sound
 RATE = 16000
 
-def fake_jam(name, length, plays, words, armed=((0, "2 LH"),), noise=.0003):
+def fake_jam(name, length, plays, words, armed=((0, "2 Nova"),), noise=.0003):
     """plays: (beat, start, end, position in the beat). words: (start, seconds, number). armed: (time, track)."""
     jam = TMP / "jams" / name; jam.mkdir(parents=True); n, t0 = round(length * RATE), time.time() - 5000; put = lambda e, at, **d: jamlog.add(jam, e, wall=t0 + at, **d)
     put("start", 0, device="Fake", rate=RATE); put("files", 0, frame=0, voice="voice.wav", heard="heard.wav"); put("clock", 0, frame=0)
@@ -31,15 +31,15 @@ def same(got, want):
 def beat(jam, video): return [(x["at"], x["end"], x["text"], x["singer"]) for x in next(b for b in library.view(jam)["beats"] if b["id"] == video)["lyrics"]]
 
 def test_lines_passes_and_singers():
-    # A twice, with B in between. Sung lines, a pause inside a phrase, and talking between two beats. LH, then Napp in the middle of a phrase.
-    jam = fake_jam("passes", 70, [(A, 5, 25, 0), (B, 30, 45, 10), (A, 50, 65, 0)], [*line(8, 0), *line(10, 4), *line(27, 90), *line(34, 8), *line(52, 12), *line(53.2, 16)], [(0, "2 LH"), (53.1, "3 Napp")])
+    # A twice, with B in between. Sung lines, a pause inside a phrase, and talking between two beats. Nova, then Juno in the middle of a phrase.
+    jam = fake_jam("passes", 70, [(A, 5, 25, 0), (B, 30, 45, 10), (A, 50, 65, 0)], [*line(8, 0), *line(10, 4), *line(27, 90), *line(34, 8), *line(52, 12), *line(53.2, 16)], [(0, "2 Nova"), (53.1, "3 Juno")])
     calls(); assert lyrics.write(jam, "fr") and len(c := calls()) == 1 and c[0].startswith("fr-FR"), c
-    same(beat(jam, A), [(3, 4.15, text(0), "2 LH"), (5, 6.15, text(4), "2 LH"), (22, 23.15, text(12), "2 LH"), (23.2, 24.35, text(16), "3 Napp")]); same(beat(jam, B), [(4, 5.15, text(8), "2 LH")])
-    t = (jam / "lyrics.txt").read_text(); assert t.count("Dark type beat") == 2 and "2 LH:\n0:08  Mot0 mot1" in t and "3 Napp:\n0:53  Mot16" in t and "mot90" not in t.lower() and f"youtu.be/{B}" in t, t
+    same(beat(jam, A), [(3, 4.15, text(0), "2 Nova"), (5, 6.15, text(4), "2 Nova"), (22, 23.15, text(12), "2 Nova"), (23.2, 24.35, text(16), "3 Juno")]); same(beat(jam, B), [(4, 5.15, text(8), "2 Nova")])
+    t = (jam / "lyrics.txt").read_text(); assert t.count("Dark type beat") == 2 and "2 Nova:\n0:08  Mot0 mot1" in t and "3 Juno:\n0:53  Mot16" in t and "mot90" not in t.lower() and f"youtu.be/{B}" in t, t
 
 def test_beat_already_playing_and_jumps():
     # The recording starts 40 s into the beat, on a word. Then a jump in the beat, in the middle of a word: it stays whole.
-    jam = fake_jam("midway", 30, [(A, -40, 12, 0), (A, 12, 25, 90)], [*line(.02, 0), *line(11.2, 4)]); lyrics.write(jam, "fr"); same(beat(jam, A), [(0, 1.17, text(0), "2 LH"), (11.2, 12.35, text(4), "2 LH")])
+    jam = fake_jam("midway", 30, [(A, -40, 12, 0), (A, 12, 25, 90)], [*line(.02, 0), *line(11.2, 4)]); lyrics.write(jam, "fr"); same(beat(jam, A), [(0, 1.17, text(0), "2 Nova"), (11.2, 12.35, text(4), "2 Nova")])
 
 def test_line_cutting():
     loud = np.zeros(2000, bool); at, words = 1.0, []

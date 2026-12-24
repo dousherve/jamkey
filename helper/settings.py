@@ -1,6 +1,7 @@
 """The user's settings, changed from the extension: where jams and beats go, how long beats are kept, and more."""
 import json
 import os
+import plistlib
 import signal
 import subprocess
 import sys
@@ -14,12 +15,24 @@ from lang import say, translate
 FILE = Path(os.environ.get("JAMKEY_SETTINGS", Path(__file__).resolve().parent.parent / "settings.json"))
 JAMS = os.environ.get("JAMKEY_JAMS", "~/Music/jamkey")
 FOLDERS = {"jams": JAMS, "beats": os.environ.get("JAMKEY_BEATS", JAMS + "/Prods"), "projects": os.environ.get("JAMKEY_PROJECTS", JAMS + "/Projects")}
+SUNG = ("en", "fr", "es", "de", "it", "pt")
+
+
+def mac_language():
+    """The first language in the Mac's settings, if it's one of those that jamkey writes."""
+    try:
+        first = os.environ.get("JAMKEY_LANGUAGE") or plistlib.loads((Path.home() / "Library/Preferences/.GlobalPreferences.plist").read_bytes())["AppleLanguages"][0]
+    except (OSError, ValueError, LookupError):
+        return "en"
+    return first[:2] if first[:2] in SUNG else "en"
+
+
 OPTIONS = {  # the possible values, the default first
     "keepDays": (0, 7, 30, 90, None),  # days to keep a beat downloaded to find its key: 0 = delete it at once, None = forever
     "quality": ("medium", "highest"),  # of the beats downloaded for the user: see beatfiles.WAV
     "tempo": (False, True),  # set Live's tempo to the beat's
     "jamBeats": (True, False),  # save the beats you record over with the jam
-    "lyrics": ("fr", "en", "es", "de", "it", "pt", None),  # the language you sing in, None = don't write the lyrics
+    "lyrics": (mac_language(), *SUNG, None),  # the language you sing in: the Mac's, until you choose. None = don't write the lyrics
 }
 TEMPLATES = os.environ.get("JAMKEY_TEMPLATES", "~/Music/Ableton/User Library/Templates")
 # Chrome can't tell an extension where a folder is, so the Mac asks. Floating, or it could open behind Chrome.

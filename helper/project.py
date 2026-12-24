@@ -34,7 +34,7 @@ class Problem(Exception):
 
 
 def plain(track):
-    """Live shows "2 LH" for the second track."""
+    """Live shows "2 Nova" for the second track."""
     return re.sub(r"^\d+\s+", "", track or "") or "Voice"
 
 
