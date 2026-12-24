@@ -345,11 +345,19 @@ star.addEventListener("click", async () => {
   star.classList.add("done");
   setTimeout(() => star.classList.remove("done"), 1500);
 });
+let missed = 0; // how many times in a row nobody answered
 // Tracks may be armed in Ableton itself, and Ableton may open another set, even while it covers Chrome.
 setInterval(async () => {
-  if (!on || (beat ? badge.hidden : !mini) || !(heard() || (beat && document.visibilityState === "visible")) || ["offline", "error"].includes(shown?.status)) return;
+  if (!on || (beat ? badge.hidden && !shown?.was : !mini) || !(heard() || (beat && document.visibilityState === "visible")) || (["offline", "error"].includes(shown?.status) && !shown.was)) return;
   const b = await chrome.runtime.sendMessage({ path: "/status" }).catch(() => null);
-  if (b && b.status !== "offline") hearRecording(b);
+  if (!b) return;
+  if (b.status !== "offline") {
+    missed = 0;
+    if (shown?.was) shown = shown.was;
+    return hearRecording(b); // it knows whether this tab's beat is the one to play again
+  }
+  // It's also silent for a moment when Live opens another set. Longer, and Live is closed: the badge says so, until it's back.
+  if (++missed > 1 && shown && !underWay.length) render({ status: "offline", opening: b.opening || Date.now() - opening < 90000, was: shown.was ?? shown });
 }, 2000);
 
 // The beat's Ableton project, or the beat alone: it goes on if you change beats meanwhile.

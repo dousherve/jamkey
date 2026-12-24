@@ -153,6 +153,17 @@ def test_a_new_set_gets_the_key():
       h.again(); await w.wait(3000); assert.equal(w.of("/play").length, 1); assert.equal(h.current, A); assert.equal(w.badge(".note").written, "");
       w.stored.on = false; w.eval("turn(false)"); w.forget(); h.again(); await w.wait(20000); assert.equal(w.of("/play").length, 0); // turned off""")
 
+def test_live_is_closed():
+    """The badge says it by itself, and comes back by itself. Between two sets, it says nothing."""
+    node(r"""
+      for (const seen of ["playing", "paused", "hidden"]) {
+        const h = helper(), w = await tab(h), says = () => w.badge(".note").written; await w.starts(A); await w.wait(9000); assert.equal(says(), ""); assert(w.badge(".live").hidden);
+        if (seen === "paused") w.video.paused = true; if (seen === "hidden") w.document.visibilityState = "hidden"; // Live covers Chrome
+        h.up = false; await w.wait(1500); h.again(); await w.wait(9000); assert.equal(says(), ""); assert(w.badge(".live").hidden);
+        h.up = false; await w.wait(6000); assert.equal(says(), "jamkey needs Ableton", seen); assert(!w.badge(".live").hidden && w.badge(".jam").hidden && w.badge(".get").hidden);
+        await w.wait(60000); assert.equal(says(), "jamkey needs Ableton"); h.again(); await w.wait(5000); assert.equal(says(), ""); assert(w.badge(".live").hidden && !w.badge(".jam").hidden); assert.equal(h.current, A);
+      }""")
+
 def test_only_the_tab_that_was_followed():
     node(r"""
       // Two windows side by side: B plays, A is paused.
