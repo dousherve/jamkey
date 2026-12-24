@@ -28,7 +28,9 @@ function page(path, { lang = "en", title, description, kind, main, both }) {
   const other = both ? say(`[[<a href="${both.fr}" hreflang="fr" lang="fr">Français</a>||<a href="${both.en}" hreflang="en" lang="en">English</a>]]`, lang) : "";
   // <!--docs-->…<!--/docs--> is for the docs only.
   const part = say(layout, lang).replace(/<!--(\w+)-->([^]*?)<!--\/\1-->/g, (_, only, inside) => (only === kind ? inside : "")).replace('lang="en"', `lang="${lang}"`);
-  write(path, fill(part, { url, alternate, other, title: escape(title), description: escape(description), kind, main }));
+  // A long command breaks after a slash, not in the middle of a word.
+  const breaks = main.replace(/<pre>[^]*?<\/pre>/g, (code) => code.replace(/(?<=[\w".])\/(?=\w)/g, "/<wbr>"));
+  write(path, fill(part, { url, alternate, other, title: escape(title), description: escape(description), kind, main: breaks }));
 }
 
 // The docs, in the order that llms.txt names them.
