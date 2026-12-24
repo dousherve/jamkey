@@ -65,7 +65,7 @@ Save the set as your default template so you only do this once.
 
 With a new set open in Live, play a type beat on YouTube. The badge appears: the key on a line under the title, and next to the like button, a pill to record and browse your jams, with the names of your voice tracks. Key and Scale change on every AutoTune.
 
-jamkey only changes a new set, one that was never saved. Once a set is saved, it's a project: jamkey leaves its keys, its tempo and its tracks alone, and the badge says so. To jam again, open a new set with **File > New Live Set**.
+jamkey only changes a new set, one that was never saved. Once a set is saved, it's a project: jamkey leaves its keys, its tempo and its tracks alone, and the badge says so. The same goes for a set that has audio in it when it opens, even without a name: Live may have recovered it after a crash. So don't leave audio clips in your template. To jam again, open a new set with **File > New Live Set**.
 
 ## Use
 
@@ -170,7 +170,7 @@ Good to know:
 - **Open the project** opens the set you saved last in the project's folder, whatever its name.
 - **Save the project in Live to keep your changes.** If you close it without saving, jamkey fills it again the next time you open it. Once saved, jamkey never touches it.
 - While a project is open, playing beats on YouTube doesn't change its key or tempo. That's true of every saved set, not only those jamkey made.
-- The template is the latest set in Live's `User Library > Templates` whose name doesn't contain "backup".
+- The template is the latest set in Live's `User Library > Templates` whose name doesn't contain "backup". If it has clips on its audio tracks, jamkey adds nothing to the project, and says so in Live.
 - Moments when the beat played at another speed can be listened to, but aren't put in the project.
 - Projects go in `~/Music/jamkey/Projects`. You can change that in the settings.
 
@@ -228,7 +228,8 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | "No AutoTune with Key and Scale in this set" | Do step 3 for each AutoTune. |
 | "reload this page" | The extension was updated or reloaded. Reload the YouTube tab. |
 | "No mic in Ableton" | Live can't arm a track without a sound card. Connect it, and choose it in Live's **Settings > Audio**. |
-| "A project is open in Ableton: its key stays" | Open a new set in Live to jam again. |
+| "A project is open in Ableton: its key stays" | Open a new set in Live to jam again. If it's already a new set, there's an audio clip in your template: remove it and save the template again. |
+| "jamkey added nothing: this project already has clips" in Live | Your template has clips on its audio tracks. Remove them, save the template, and make a new project. |
 | "There's no template…" | In Live, save your set with **File > Save Live Set As Template**. |
 | "The beat couldn't be downloaded…" | YouTube sometimes refuses, then accepts a moment later. If it keeps happening, run `brew upgrade yt-dlp`. |
 | "The disk is full…" | Make some room, then try again. Nothing half-made is left behind. |
