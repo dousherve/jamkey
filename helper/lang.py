@@ -52,7 +52,6 @@ FRENCH = {
     # The phone page
     "Open YouTube in Chrome on the Mac first": "Ouvre d'abord YouTube dans Chrome sur le Mac",
     "Couldn't open port {port} for phones": "Impossible d'ouvrir le port {port} pour les téléphones",
-    "Mic off": "Micro coupé",  # in lyrics.txt
     "No mic in Ableton. Is the sound card connected?": "Pas de micro dans Ableton. Carte son branchée ?",
     "YouTube has nothing up next": "YouTube n'a rien à suivre",
     "Another beat is playing now": "Une autre prod joue maintenant",

@@ -21,7 +21,6 @@ const FRENCH = {
   "heard in the audio": "trouvée à l'écoute",
   "picked by you": "choisie par toi",
   "Who's singing": "Qui est au micro",
-  "Mic off": "Micro coupé",
   "That was good: find it again in your jams": "C'était bon : retrouve ce moment dans tes jams",
   "Key sent to AutoTune": "Tonalité envoyée à AutoTune",
   "Wrong key?": "Pas la bonne ?",

@@ -12,7 +12,7 @@ def fake_jam(name, length, plays, words, armed=((0, "2 Nova"),), noise=.0003):
     """plays: (beat, start, end, position in the beat). words: (start, seconds, number). armed: (time, track)."""
     jam = TMP / "jams" / name; jam.mkdir(parents=True); n, t0 = round(length * RATE), time.time() - 5000; put = lambda e, at, **d: jamlog.add(jam, e, wall=t0 + at, **d)
     put("start", 0, device="Fake", rate=RATE); put("files", 0, frame=0, voice="voice.wav", heard="heard.wav"); put("clock", 0, frame=0)
-    for at, track in armed: put("armed", at, tracks=[track])
+    for at, track in armed: put("armed", at, tracks=[track] if track else [])
     for video, title in ((A, "Dark type beat"), (B, "Sad type beat"), ("c" * 11, None)):
         if title: put("beat", .01, id=video, title=title, author="Someone", key=None, bpm=None)
     for video, a, b, position in plays:
@@ -36,6 +36,13 @@ def test_lines_passes_and_singers():
     calls(); assert lyrics.write(jam, "fr") and len(c := calls()) == 1 and c[0].startswith("fr-FR"), c
     same(beat(jam, A), [(3, 4.15, text(0), "2 Nova"), (5, 6.15, text(4), "2 Nova"), (22, 23.15, text(12), "2 Nova"), (23.2, 24.35, text(16), "3 Juno")]); same(beat(jam, B), [(4, 5.15, text(8), "2 Nova")])
     t = (jam / "lyrics.txt").read_text(); assert t.count("Dark type beat") == 2 and "2 Nova:\n0:08  Mot0 mot1" in t and "3 Juno:\n0:53  Mot16" in t and "mot90" not in t.lower() and f"youtu.be/{B}" in t, t
+
+def test_every_mic_off():
+    """That isn't written, and what was in an older jam isn't shown. When nobody ever turns a mic on, it may all be singing."""
+    plays, words = [(A, 5, 45, 0)], [*line(8, 0), *line(16, 4), *line(24, 8), *line(26, 12), *line(36, 16)]; jam = fake_jam("mics", 50, plays, words, [(0, None), (15.5, "2 Nova"), (18, None), (23.5, "2 Nova"), (25.6, "3 Juno"), (28, None)])
+    calls(); assert lyrics.write(jam, "fr"); same(beat(jam, A), [(11, 12.15, text(4), "2 Nova"), (19, 20.15, text(8), "2 Nova"), (21, 22.15, text(12), "3 Juno")]); assert len(lyrics.read(jam)["lines"]) == 3
+    old = [[8.0, 9.15, "Said before"], *lyrics.read(jam)["lines"]]; lyrics.save(jam, "fr", old); assert len(beat(jam, A)) == 3 and "Said before" not in (jam / "lyrics.txt").read_text()
+    jam = fake_jam("no mic", 50, plays, words, [(0, None)]); assert lyrics.write(jam, "fr") and [x[2] for x in beat(jam, A)] == [text(k) for k in (0, 4, 8, 12, 16)] and "None" not in (jam / "lyrics.txt").read_text()
 
 def test_beat_already_playing_and_jumps():
     # The recording starts 40 s into the beat, on a word. Then a jump in the beat, in the middle of a word: it stays whole.
