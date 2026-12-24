@@ -417,6 +417,7 @@ async function ask(path, body = {}, patience = 30000) {
 
 let now = null; // what the Mac says
 let late = 0; // the Mac's clock compared with ours
+let heard = 0; // when it said so, by its own clock
 let lost = 0; // since when it hasn't answered
 let opening = 0; // until when that only means that a project is opening
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -436,6 +437,8 @@ function hear(answer) {
   if (lost && opening) { opening = 0; files.close(); } // the project is open now
   lost = 0;
   if (!("recording" in answer)) return;
+  if (answer.now < heard && heard - answer.now < 10000) return; // it left the Mac before the last one: old news
+  heard = answer.now;
   late = answer.now - Date.now();
   const before = now;
   now = { seen: before?.seen, ...answer };
@@ -555,9 +558,11 @@ function render() {
   now.singers.forEach(({ name, armed }, i) => {
     const s = mic.children[i];
     const who = name.replace(/^\d+\s+/, ""); // Live shows "2 Nova" for the second track
+    const on = calling ? calling.name === name : armed;
     write(s.firstChild, who);
-    s.ariaLabel = `${who}, ${armed ? t("Mic on") : t("Mic off")}`;
-    s.ariaPressed = String(armed);
+    s.ariaLabel = `${who}, ${on ? t("Mic on") : t("Mic off")}`;
+    s.ariaPressed = String(on);
+    s.lastChild.classList.toggle("busy", !!calling && on); // until Live has done it
   });
   fit();
   $("#star").hidden = $("#rec small").hidden = $("#rec time").hidden = !now.recording;
@@ -672,34 +677,42 @@ function fill(range, value) {
 
 // The volume of the YouTube video. While you slide, the phone is right; the rest of the time, the Mac is.
 const volume = $("#volume input"), sliding = slides($("#volume"), 26, { move: (to) => setVolume(Math.round(to)), end: () => showVolume() });
-let wanted = 0, mine = 0, sending = false; // until when the phone is right
+let wanted = 0, order = null, mine = 0, sending = false; // what to ask, and until when the phone is right
+let loud = 0; // the last level it stayed at: where it comes back after a mute. 0: not known
 function showVolume() {
-  const off = now.volume == null, level = sliding() && mine || sending || Date.now() < mine ? wanted : now.volume ?? 0;
+  const off = now.volume == null, ours = sliding() && mine || sending || Date.now() < mine;
+  const level = ours ? wanted ?? (now.volume || 50) : now.volume ?? 0;
+  if (!ours && level) loud = level;
   $("#volume").classList.toggle("off", off);
   $("#volume").classList.toggle("zero", !off && !level);
   volume.disabled = $("#mute").disabled = off;
   $("#mute").ariaLabel = level || off ? t("Mute") : t("Unmute");
   fill(volume, level);
 }
-async function setVolume(level) {
+async function setVolume(level, path = "/volume", body = { level }) {
   wanted = level;
+  order = [path, body];
   mine = Date.now() + 1500;
   showVolume();
   if (sending) return; // the loop below will take it
   sending = true;
   try {
-    for (let sent = null; sent !== wanted;) {
-      const answer = await ask("/volume", { level: sent = wanted });
-      if (answer.problem) { say(answer.problem); break; }
+    for (let sent = null; sent !== order;) {
+      const answer = await ask(...(sent = order), 5000);
+      if (answer.problem) throw answer.problem;
       await pause(50);
     }
-  } catch { if (!gone) say(t("The Mac didn't answer. Try again.")); }
+    mine = Date.now() + 1500; // YouTube's own answer is on the way
+    setTimeout(showVolume, 1600);
+  } catch (problem) {
+    mine = 0;
+    if (!gone) say(typeof problem === "string" ? problem : t("The Mac didn't answer. Try again."));
+  }
   sending = false;
-  mine = Date.now() + 1500; // its answer is on the way
-  setTimeout(showVolume, 1600);
+  showVolume();
 }
 volume.addEventListener("input", () => setVolume(+volume.value)); // VoiceOver, keyboard
-$("#mute").addEventListener("click", (e) => { const on = +volume.value > 0; mine = 0; tap(e.currentTarget, "/mute", { on }, 300); });
+$("#mute").addEventListener("click", () => { const on = +volume.value > 0; said.until = 0; setVolume(on ? 0 : loud || null, "/mute", { on }); render(); });
 
 // Where the beat is. It moves on by itself between two answers. The beat jumps when you let go, not while you slide.
 const seek = $("#seek input"), seeking = slides($("#seek"), 14, {
@@ -729,9 +742,29 @@ async function jump(to) {
   } catch { jumped = null; if (!gone) say(t("The Mac didn't answer. Try again.")); }
 }
 seek.addEventListener("input", () => jump(+seek.value));
+// The name you tap is lit at once, and only until Live has answered: then it's what Live says. Tapping again meanwhile: the last tap wins.
+let calling = null, giving = false;
+async function giveMic(name) {
+  calling = { name };
+  said.until = 0;
+  render();
+  if (giving) return; // the loop below will take it
+  giving = true;
+  let problem = "", answer, sent;
+  try {
+    do answer = await ask("/singer", { name: sent = calling.name }, 4000);
+    while (sent !== calling.name);
+    hear(answer);
+    problem = answer.problem || (now.project || now.singers.some((s) => s.name === sent && s.armed) || !sent && now.singers.length ? "" : t("Ableton isn't answering"));
+  } catch { problem = t("The Mac didn't answer. Try again."); }
+  calling = null;
+  giving = false;
+  if (problem && !gone) say(problem);
+  render();
+}
 $("#mic").addEventListener("click", (e) => {
   const button = e.target.closest("button"), s = now.singers[[...$("#mic").children].indexOf(button)];
-  if (s) tap(button, "/singer", { name: s.armed ? null : s.name });
+  if (s) giveMic(button.ariaPressed === "true" ? null : s.name);
 });
 $("#star").addEventListener("click", async (e) => {
   const button = e.currentTarget, answer = await tap(button, "/star");

@@ -124,11 +124,15 @@ def give_mic(name):
     """Arm this singer's track and no other. None: nobody's."""
     hear_mic(ask_live({"arm": name}))
     if mic["singers"]:
-        jam.log("armed", tracks=armed())
+        jam.log("armed", tracks=on())
 
 
 def armed():
     hear_mic(ask_live({"ask": "singers"}))
+    return on()
+
+
+def on():
     return [s["name"] for s in mic["singers"] if s["armed"]] if mic["singers"] else None
 
 
