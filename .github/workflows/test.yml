@@ -1,54 +1,107 @@
-# Temporary: finds where the install hangs on Intel Macs.
+# Installs jamkey for real on each kind of Mac, in a throwaway home, then runs the tests with what was installed.
 name: Test
-on: workflow_dispatch
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 defaults:
   run:
-    shell: bash
+    shell: bash  # stops at the first error, in a pipe too
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  intel:
-    name: ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15-intel, macos-26-intel]
+  shell:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Where it hangs
+      - run: shellcheck -S warning install.sh helper/open_live.sh
+
+  mac:
+    if: github.event.repository.private == false
+    name: ${{ matrix.os }}${{ matrix.brew && ', with Homebrew''s tools' || '' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, macos-26, macos-26-intel]
+        brew: [false]
+        include:
+          - os: macos-26  # not on Intel: Homebrew would have to build them there
+            brew: true
+    env:
+      JAMKEY_BREW: ${{ matrix.brew && '/opt/homebrew/bin' || '/nowhere' }}
+      JAMKEY_NO_YOUTUBE: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: This Mac
         run: |
+          sw_vers
+          sysctl -n machdep.cpu.brand_string
+          echo "Apple chip: $(sysctl -n hw.optional.arm64 2>/dev/null || echo 0). Developer tools: $(xcode-select -p)"
           mkdir "$RUNNER_TEMP/home"
+          echo "APP=$RUNNER_TEMP/home/Library/Application Support/jamkey" >> "$GITHUB_ENV"
           git archive --prefix=jamkey-main/ -o "$RUNNER_TEMP/jamkey.tar.gz" HEAD
-          HOME="$RUNNER_TEMP/home" JAMKEY_BREW=/nowhere JAMKEY_SOURCE="file://$RUNNER_TEMP/jamkey.tar.gz" /bin/bash < install.sh > "$RUNNER_TEMP/log" 2>&1 &
-          for i in $(seq 18); do sleep 5; kill -0 $! 2>/dev/null || break; done
-          cat "$RUNNER_TEMP/log"
-          ps -axo pid,ppid,etime,time,%cpu,command | grep -i "[p]ython3" || true
-          for p in $(pgrep -f "$RUNNER_TEMP/home" || true); do
-            case $(ps -o comm= -p "$p") in *python*) sample "$p" 3 -file "$RUNNER_TEMP/sample" >/dev/null 2>&1 || true; head -150 "$RUNNER_TEMP/sample" | cut -c1-220 ;; esac
+
+      - name: Get yt-dlp, deno and ffmpeg from Homebrew
+        if: matrix.brew
+        run: brew install --quiet yt-dlp deno ffmpeg
+
+      - name: Install, as the command does
+        run: |
+          time HOME="$RUNNER_TEMP/home" JAMKEY_SOURCE="file://$RUNNER_TEMP/jamkey.tar.gz" /bin/bash < install.sh
+          du -sh "$APP"
+
+      - name: What was installed
+        run: |
+          own=$(cd -P "$APP/venv/.." && pwd)/yt-dlp
+          file -L "$APP/venv/bin/python"
+          "$APP/venv/bin/python" -m pip list --disable-pip-version-check
+          if [ -e "$own" ]; then for t in yt-dlp deno ffmpeg; do file -L "$own/bin/$t"; done; else ${{ matrix.brew }} && echo "The rest is from Homebrew"; fi
+          time "$APP/venv/bin/python" "$APP/helper/analyze.py" /System/Library/Sounds/Submarine.aiff
+
+      - name: Update
+        run: time HOME="$RUNNER_TEMP/home" JAMKEY_SOURCE="file://$RUNNER_TEMP/jamkey.tar.gz" /bin/bash < install.sh
+
+      - name: Tests
+        run: |
+          failed=0
+          printf '| Test | Result | Seconds | Skipped |\n|---|---|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
+          for t in tests/test_*.py; do
+            echo "::group::$t"
+            start=$SECONDS result=ok
+            "$APP/venv/bin/python" "$t" 2>&1 | tee "$RUNNER_TEMP/out" || { result=FAILED failed=1; }
+            echo "::endgroup::"
+            skipped=$(grep skipped "$RUNNER_TEMP/out" | tr '\n' ' ' || true)
+            echo "$t: $result $skipped"
+            [ $result = ok ] || echo "::error::$t failed on ${{ matrix.os }}"
+            echo "| $t | $result | $((SECONDS - start)) | $skipped |" >> "$GITHUB_STEP_SUMMARY"
           done
-      - name: Piece by piece
+          exit $failed
+
+      # YouTube often refuses GitHub's servers: this one may fail, but when it works it proves yt-dlp, deno and ffmpeg.
+      - name: A real beat from YouTube, if it lets us
+        if: always()
+        continue-on-error: true
+        run: |
+          unset JAMKEY_NO_YOUTUBE
+          "$APP/venv/bin/python" tests/test_server.py test_a_real_beat
+
+      - name: Uninstall
         if: always()
         run: |
-          cp -R "$RUNNER_TEMP/home/Library/Application Support/jamkey/"env-* "$RUNNER_TEMP/env"
-          py="$RUNNER_TEMP/env/venv/bin/python"
-          "$py" -m pip list --disable-pip-version-check || true
-          try() { echo "== $1"; "$py" -X faulthandler -c "import faulthandler, time; faulthandler.dump_traceback_later(40, exit=True); t = time.time()
-          $2
-          print('fine after %.1f s' % (time.time() - t))" 2>&1 | tail -15 || true; }
-          audio="import numpy as np, essentia.standard as es
-          a = (np.random.default_rng(1).standard_normal(44100 * 5) * .1).astype('float32')"
-          try "import numpy" "import numpy"
-          try "import essentia" "import essentia"
-          try "import essentia.standard" "import essentia.standard"
-          try "load a sound" "import essentia.standard as es
-          print(len(es.MonoLoader(filename='/System/Library/Sounds/Submarine.aiff', sampleRate=44100)()))"
-          for p in bgate edma krumhansl braw temperley; do try "key, $p" "$audio
-          print(es.KeyExtractor(profileType='$p', sampleRate=44100)(a))"; done
-          try "bpm" "$audio
-          print(es.PercivalBpmEstimator()(a))"
-          try "sounddevice" "import sounddevice
-          print(sounddevice.query_devices())"
+          HOME="$RUNNER_TEMP/home" /bin/bash -s -- uninstall < install.sh
+          [ ! -e "$APP" ]
+          [ -z "$(find "$RUNNER_TEMP/home" -iname '*jamkey*')" ]
