@@ -45,6 +45,7 @@ Il n'y a rien à compiler, à part le petit outil en Swift pour les paroles, et 
 | `server.py` | répond à l'extension, et suit la prod en cours |
 | `keyparse.py` | trouve la tonalité et le BPM dans le texte |
 | `analyze.py` | les trouve dans le son |
+| `bars.py`, `bars.npz` | trouve où commencent les mesures d'une prod, pour un projet ; le modèle avec lequel il écoute |
 | `beatname.py` | trouve le nom d'une prod dans son titre |
 | `beatfiles.py` | télécharge, garde et supprime les prods |
 | `jam.py`, `record.py` | démarrent et arrêtent un enregistrement ; enregistrent la carte son, dans un processus à part |
@@ -85,7 +86,7 @@ for test in tests/test_*.py; do "$PYTHON" "$test" || echo "FAILED: $test"; done
 | Test | Ce qu'il vérifie |
 |---|---|
 | `test_keyparse.py`, `test_beatname.py` | lire les tonalités, les BPM et les noms dans les titres |
-| `test_analyze.py` | trouver un BPM à l'écoute, sur des prods inventées |
+| `test_analyze.py`, `test_bars.py` | trouver un BPM et les mesures à l'écoute, sur des prods inventées |
 | `test_server.py` | trouver une tonalité, avec le vrai YouTube |
 | `test_jam.py`, `test_cards.py` | l'enregistrement |
 | `test_library.py`, `test_project.py` | la page Jams, les projets et les téléchargements |

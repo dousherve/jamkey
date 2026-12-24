@@ -23,6 +23,12 @@ Ces trois parties tournent sur ton Mac et se parlent entre elles :
 
 Pendant que tu enregistres, jamkey note où en était la prod sur YouTube, et à quel moment de l'enregistrement. Avec un loopback, il compare ensuite ce que la carte son a entendu avec la prod elle-même, pour placer ta voix pile au bon endroit. C'est comme ça qu'un projet peut avoir la prod propre et la voix sans effet, et sonner quand même comme ce que vous avez joué.
 
+## Où va la prod dans un projet
+
+Une prod commence rarement pile sur son premier « 1 ». Quand il crée un projet, jamkey écoute où sont les mesures de la prod avec le petit modèle de [Beat This!](https://github.com/CPJKU/beat_this), de l'université Johannes Kepler de Linz, et trouve la première à quelques millièmes de seconde près. La prod commence alors un peu plus tard, pour que ce « 1 » tombe au début d'une mesure : en général la mesure 2, ou la mesure 1 s'il y est déjà. Les voix bougent avec elle.
+
+S'il n'est pas sûr, ou si le BPM écrit n'est pas celui de la prod, la prod commence au tout début du projet.
+
 ## Ce qu'il envoie sur Internet
 
 jamkey n'a ni compte, ni serveur qui ramasse quoi que ce soit. Il se sert d'Internet pour ça :

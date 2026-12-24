@@ -192,6 +192,17 @@ def test_filled():
     assert (song.tempo, song.root_note, song.scale_name) == (120, 5, "Minor") and all(t.devices[0].parameters[0].value == 5 for t in (nova, juno)) and song.shown[-1].endswith("3 clips. Save the set to keep it."); live.disconnect()
 
 
+def test_on_the_bars():
+    """The beat starts a little later so that its bars are the project's: the voices and their takes follow, to the sample."""
+    clips = [{"file": f"{n}.wav", "singer": "Juno", "take": n, "at": at} for n, at in ((1, 0), (2, 3.21457), (3, 91.00003))]
+    def places(**plan):
+        song, live = project(plan={"clips": clips, "beatSeconds": 200, **plan}); beat, nova, juno = song.tracks; assert not nova.arrangement_clips and len(juno.take_lanes) == 3; live.disconnect()
+        assert song.current_song_time == beat.arrangement_clips[0].at; return [c.at * 60 / song.tempo for c in (*beat.arrangement_clips, *juno.arrangement_clips, *(x for lane in juno.take_lanes for x in lane.arrangement_clips))]
+    for bpm in (86, 120, 142.5, 166):
+        before = places(bpm=bpm); assert before == places(bpm=bpm, start=0) and before[0] == 0 and all(abs(p - c["at"]) < 1e-9 for p, c in zip(before[1:], clips * 2)), before
+        for samples in (480, 33601, 100003): start = samples / 48000; after = places(bpm=bpm, start=start); assert abs(after[0] - start) < 1e-9 and len(after) == 7 and all(abs(b - a - start) < 1e-9 for a, b in zip(before, after)), (bpm, start, after)
+
+
 def test_not_filled():
     """Saved since, under another name, or with clips already: it's somebody's work."""
     def left(why, tracks=None, **how):

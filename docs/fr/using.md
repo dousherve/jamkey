@@ -44,7 +44,7 @@ Sur des enceintes, coupe le micro quand personne ne chante, sinon gare au larsen
 
 Pas besoin d'enregistrer une jam pour travailler sur une prod. Clique sur la flèche à côté du BPM :
 
-- **Ouvrir dans Ableton :** télécharge la prod, crée un projet à partir de ton template et l'ouvre. La prod est sur la première piste sans AutoTune, et Live a déjà le bon tempo et la bonne tonalité. L'audio est dans le dossier `Samples` du projet, et `Beat.txt` donne le nom du beatmaker et le lien. Quand le projet est prêt dans Live, la prod se met en pause sur YouTube.
+- **Ouvrir dans Ableton :** télécharge la prod, crée un projet à partir de ton template et l'ouvre. La prod est sur la première piste sans AutoTune, et Live a déjà le bon tempo et la bonne tonalité. Si jamkey est sûr de l'endroit où commencent les mesures de la prod, elles tombent sur celles de Live. L'audio est dans le dossier `Samples` du projet, et `Beat.txt` donne le nom du beatmaker et le lien. Quand le projet est prêt dans Live, la prod se met en pause sur YouTube.
 - **Télécharger la prod :** enregistre seulement la prod, en WAV. Clique sur le dossier dans le message pour la voir dans le Finder.
 
 Bon à savoir :

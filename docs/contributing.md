@@ -43,6 +43,7 @@ There's nothing to build, except the small Swift tool for the lyrics, which the 
 | `server.py` | answers the extension, and follows the beat being played |
 | `keyparse.py` | finds the key and the BPM in the text |
 | `analyze.py` | finds them in the sound |
+| `bars.py`, `bars.npz` | finds where a beat's bars begin, for a project; the model it listens with |
 | `beatname.py` | finds a beat's own name in its title |
 | `beatfiles.py` | downloads, keeps and deletes beats |
 | `jam.py`, `record.py` | start and stop a recording; record the sound card, in a process of its own |
@@ -83,7 +84,7 @@ for test in tests/test_*.py; do "$PYTHON" "$test" || echo "FAILED: $test"; done
 | Test | What it checks |
 |---|---|
 | `test_keyparse.py`, `test_beatname.py` | reading keys, BPMs and names in titles |
-| `test_analyze.py` | finding a BPM by listening, on made-up beats |
+| `test_analyze.py`, `test_bars.py` | finding a BPM and the bars by listening, on made-up beats |
 | `test_server.py` | finding a key, with the real YouTube |
 | `test_jam.py`, `test_cards.py` | recording |
 | `test_library.py`, `test_project.py` | the Jams page, projects and downloads |

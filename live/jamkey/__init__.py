@@ -246,7 +246,8 @@ class jamkey(ControlSurface):
         audio = [t for t in song.tracks if t.has_audio_input]
         first = next(iter(voices.values()), audio[-1])
         beat = next((t for t in audio if t.name not in voices), audio[0])
-        clip = beat.create_audio_clip(os.path.join(folder, plan["beat"]), 0.0)
+        begin = plan.get("start", 0) * tempo / 60  # so that the beat's first "1" is on a bar line. An older jamkey didn't say
+        clip = beat.create_audio_clip(os.path.join(folder, plan["beat"]), begin)
         clip.warping = False
         clip.name = plan["title"]
         yield
@@ -254,9 +255,9 @@ class jamkey(ControlSurface):
         for c in plan["clips"]:
             takes.setdefault(c["singer"], set()).add(c["take"])
         lanes = {}
-        far = (plan["beatSeconds"] + 60) * tempo / 60
+        far = begin + (plan["beatSeconds"] + 60) * tempo / 60
         for c in plan["clips"]:
-            track, path, at = voices.get(c["singer"], first), os.path.join(folder, c["file"]), c["at"] * tempo / 60
+            track, path, at = voices.get(c["singer"], first), os.path.join(folder, c["file"]), begin + c["at"] * tempo / 60
             # Live first guesses a tempo and a length. Set it right further away, where it can't cut other clips.
             clip = track.create_audio_clip(path, far)
             clip.warping = False
@@ -275,7 +276,7 @@ class jamkey(ControlSurface):
                 clip.warping = False
                 clip.name = say(language, "Take {number}", number=c["take"])
             yield
-        song.current_song_time = 0.0
+        song.current_song_time = begin
         view = Live.Application.get_application().view
         view.show_view("Arranger")
         view.focus_view("Arranger")

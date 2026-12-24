@@ -43,7 +43,7 @@ Si le bouton devient **Envoyer**, c'est que le fichier a été un peu long à fa
 
 Dans le projet :
 
-- la prod entière est sur la première piste sans AutoTune, et Live a déjà le bon tempo et la bonne tonalité
+- la prod entière est sur la première piste sans AutoTune, et Live a déjà le bon tempo et la bonne tonalité. Si jamkey est sûr de l'endroit où commencent les mesures de la prod, elles tombent sur celles de Live
 - chaque voix est sur la piste qui était armée, sans AutoTune incrusté dedans, pile en place sur la prod
 - ce qui a été dit quand tous les micros étaient coupés n'y est pas, mais tu peux toujours l'écouter dans la page Jams. Si aucun micro n'a été allumé de toute la jam, tu as tout
 - si tu as chanté plusieurs fois sur la même partie, c'est la dernière qu'on entend, et chaque passage est là comme prise : fais un clic droit sur l'en-tête de la piste et choisis **Afficher lignes de prise** (**Show Take Lanes**)

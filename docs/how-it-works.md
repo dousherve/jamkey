@@ -21,6 +21,12 @@ jamkey is made of three parts. They run on your Mac and talk to each other there
 
 While you record, jamkey notes where the beat was on YouTube and at which moment of the recording. With a loopback, it then compares what the sound card heard with the beat itself, to place your voice exactly in time. That's how a project can have the clean beat and the dry voice, and still sound like what you played.
 
+## Where a beat goes in a project
+
+A beat rarely starts exactly on its first "1". When it makes a project, jamkey listens for the beat's bars with the small model of [Beat This!](https://github.com/CPJKU/beat_this), from the Johannes Kepler University in Linz, and finds the first one to a few thousandths of a second. The beat then starts a little later, so that this "1" is on a bar line: usually bar 2, or bar 1 if it's already there. The voices move with it.
+
+If it isn't sure, or if the BPM that's written isn't the beat's, the beat starts at the very beginning of the project.
+
 ## What it sends online
 
 jamkey has no account and no server that collects anything. It uses the internet for this:
