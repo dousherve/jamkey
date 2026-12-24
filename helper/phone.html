@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="/home-icon.png">
 <title>jamkey</title>
 <style>
-  :root { --tall: 100dvh; --low: 16px; color-scheme: light dark; --page: light-dark(#fff, #141618); --card: light-dark(#f0f2f3, #24272a); --text: light-dark(#14171a, #f3f5f6); --soft: light-dark(#59616a, #a8b0b8);
+  :root { --tall: 100dvh; --low: 16px; --side: 16px; color-scheme: light dark; --page: light-dark(#fff, #141618); --card: light-dark(#f0f2f3, #24272a); --text: light-dark(#14171a, #f3f5f6); --soft: light-dark(#59616a, #a8b0b8);
     --line: light-dark(#e2e5e8, #2c3034); --rail: light-dark(#d5dade, #3a3f44); --green: light-dark(#1fae86, #35d0a5); --red: #e0002d }
   * { box-sizing: border-box }
   [hidden] { display: none !important }
@@ -25,11 +25,17 @@
   @media (min-height: 541px), (orientation: landscape) and (min-height: 300px) { html, body { overflow: hidden; height: var(--tall) } }
   body { margin: 0; color: var(--text); font: 16px/20px system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
   main, #search { display: flex; flex-direction: column; gap: 12px; max-width: 520px; margin: 0 auto; height: var(--tall); min-height: min(560px, var(--tall));
-    padding: 12px 16px var(--low) }
+    padding: 12px var(--side) var(--low) }
   #search { min-height: 0 }
   @media (min-height: 700px) { html:not(.app) :is(main, #search) { padding-top: 20px } }
   /* Opened from the Home Screen, the page starts below the clock and goes down to the bottom of the screen, where recent iPhones have the bar to go home. */
   @media (min-height: 740px) { .app { --low: 34px } }
+  @media (orientation: landscape) and (max-height: 500px) {
+    /* On its side, iOS already keeps the page clear of the camera, the same on both sides: no margin on top of that. */
+    :root { --side: max(0px, 16px - (var(--max, 100vw) - 100vw) / 2) }
+    /* It can still count the clock it no longer shows, and make the page too short. The screen's size is always right. */
+    .app { --tall: var(--min, 100dvh) }
+  }
   /* Opened from the Home Screen, the iPhone blurs whatever is near the top, unless something fixed is there. It has to be a real element, and it covers what's under it. */
   .edge { position: fixed; z-index: 1; inset: 0 0 auto; height: 10px; background: var(--page); pointer-events: none }
   button, input { margin: 0; border: 0; padding: 0; background: var(--card); color: inherit; font: inherit; -webkit-tap-highlight-color: transparent }
@@ -168,7 +174,7 @@
   form input::-webkit-search-cancel-button { display: none }
   #close { height: 48px; padding: 0 8px; background: none; font-size: 17px; font-weight: 600 }
   #hint { padding: 0 4px; color: var(--soft); font-size: 14px }
-  #hits { flex: 1; min-height: 0; margin: 0 -16px; padding: 0 16px; overflow-y: auto; overscroll-behavior: contain }
+  #hits { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--side)); padding: 0 var(--side); overflow-y: auto; overscroll-behavior: contain }
   .item { display: flex; align-items: center; gap: 8px }
   .item + .item { border-top: 1px solid var(--line) }
   .hit { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 84px; padding: 10px 0; background: none; text-align: left }
@@ -574,17 +580,10 @@ function render() {
   for (const item of $$(".item")) mark(item);
   tick();
 }
-// From the Home Screen, on its side, iOS can still count the clock it no longer shows, and make the page too short. The screen's size is always right.
-function measure() {
-  const { clientWidth, clientHeight, style, classList } = document.documentElement; // not innerHeight: the keyboard changes it
-  const app = !!navigator.standalone, side = app && clientHeight < 500 && clientWidth > clientHeight;
-  classList.toggle("app", app);
-  style.setProperty("--tall", side ? `${Math.min(screen.width, screen.height)}px` : "100dvh");
-}
-measure();
-addEventListener("resize", measure);
+// For the style: whether it was opened from the Home Screen, and the size of an iPhone's screen, the same whichever way it's held.
+document.documentElement.classList.toggle("app", !!navigator.standalone);
+if ("standalone" in navigator && Math.min(screen.width, screen.height) < 500) for (const side of ["min", "max"]) document.documentElement.style.setProperty(`--${side}`, `${Math[side](screen.width, screen.height)}px`);
 function tick() {
-  measure();
   const time = now?.recording ? clock(Math.max(0, Date.now() + late - now.recording) / 1000) : "";
   for (const el of $$("time")) write(el, time);
   $(".bar time").hidden = !time;
