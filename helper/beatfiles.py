@@ -14,6 +14,7 @@ from pathlib import Path
 
 import settings
 import sound
+import ytdlp
 
 INDEX = settings.FILE.with_name("downloads.json")  # [{path, saved, mtime}]
 YT_DLP = os.environ.get("JAMKEY_YT_DLP", "yt-dlp")
@@ -31,6 +32,7 @@ def download(video, to, choices, run):
     for n, formats in enumerate(choices):
         if run(YT_DLP, "--ignore-config", "-q", "--no-playlist", "-f", formats, "-o", f"{to}/{n}.%(ext)s", f"https://www.youtube.com/watch?v={video}") is not None:
             return next((str(p) for p in Path(to).glob(f"{n}.*")), None)
+    ytdlp.refused.set()  # maybe it's too old
 
 
 def best(video, to):

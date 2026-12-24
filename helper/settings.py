@@ -34,7 +34,8 @@ OPTIONS = {  # the possible values, the default first
     "jamBeats": (True, False),  # save the beats you record over with the jam
     "lyrics": (mac_language(), *SUNG, None),  # the language you sing in: the Mac's, until you choose. None = don't write the lyrics
 }
-TEMPLATES = os.environ.get("JAMKEY_TEMPLATES", "~/Music/Ableton/User Library/Templates")
+LIBRARY = Path(__file__).resolve().parent.parent / "user-library"  # where Live's User Library is: install.sh writes it there
+TEMPLATES = os.environ.get("JAMKEY_TEMPLATES") or (LIBRARY.read_text().rstrip("\n") if LIBRARY.is_file() else "~/Music/Ableton/User Library") + "/Templates"
 # Chrome can't tell an extension where a folder is, so the Mac asks. Floating, or it could open behind Chrome.
 PANEL = """
 ObjC.import("AppKit");

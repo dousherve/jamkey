@@ -28,13 +28,13 @@ import phone
 import project
 import settings
 import share
+import ytdlp
 
 PORT = int(os.environ.get("JAMKEY_PORT", 47810))
 LIVE = ("127.0.0.1", int(os.environ.get("JAMKEY_LIVE_PORT", 47811)))
 ORIGIN = "chrome-extension://hedlkmjefnlpbcenhdjpefafihchniic"
 HERE = Path(__file__).resolve().parent
 CACHE = Path(os.environ.get("JAMKEY_CACHE", HERE.parent / "beats.json"))
-os.environ["PATH"] = f"{Path(sys.executable).parent}:/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", "/usr/bin:/bin")  # on an Intel Mac, install.sh puts yt-dlp and ffmpeg next to Python
 
 lock = threading.RLock()
 beats = {}
@@ -622,6 +622,7 @@ def main():
     threading.Thread(target=beatfiles.tidy, daemon=True).start()
     threading.Thread(target=jambeats.watch, daemon=True).start()
     threading.Thread(target=lyrics.watch, daemon=True).start()
+    threading.Thread(target=ytdlp.watch, daemon=True).start()
     threading.Thread(target=jam.watch, args=(armed,), daemon=True).start()
     try:
         print("ready", flush=True)
