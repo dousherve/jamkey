@@ -247,7 +247,9 @@ def create(base, about, audio, language, name=None, rate=48000, jam=None, cut=la
         live_set = new / f"{to.name}.als"
         shutil.copyfile(base, live_set)
         # The beat and the voices all start later by the same time, a whole number of samples: they stay together.
-        beat = {**beat, "bpm": tempo(found.result(), beat["bpm"])}
+        bpm = tempo(found.result(), beat["bpm"])
+        if bpm != beat["bpm"]:
+            beat = {**beat, "bpm": bpm, "bpmWritten": beat["bpm"]}
         start = round(wait(found.result(), beat["bpm"]) * rate) / rate
         # Live's script only fills a set that hasn't been saved since: after that, it's the user's.
         plan = {"set": live_set.name, "size": live_set.stat().st_size, "title": beat["title"], "id": video, "key": beat["key"], "bpm": beat["bpm"],
@@ -256,6 +258,7 @@ def create(base, about, audio, language, name=None, rate=48000, jam=None, cut=la
         (new / "Beat.txt").write_text("\n".join(line for line in translate([
             beat["title"], say("By {author}", author=beat["author"]) if beat.get("author") else None, f"https://youtu.be/{video}", "",
             say("Key: {key}", key=keyparse.name(beat["key"])) if beat["key"] else None, say("BPM: {bpm}", bpm=beat["bpm"]) if beat["bpm"] else None,
+            say("The video says {bpm} BPM, but that's not what jamkey hears", bpm=beat["bpmWritten"]) if beat.get("bpmWritten") else None,
             say("From the jam of {jam}", jam=jam) if jam else None, say("Made {date} by jamkey", date=time.strftime("%Y-%m-%d")), ""], language) if line is not None))
         try:
             shutil.move(new, moving)  # another disk takes a while

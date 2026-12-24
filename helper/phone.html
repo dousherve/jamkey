@@ -290,6 +290,7 @@ const me = Math.random().toString(36).slice(2);
 
 // ---- French. The English text is the key; tests/test_phone.py checks that none is missing.
 const FR = {
+  "not {bpm}": "pas {bpm}",
   "Search beats": "Chercher une prod",
   "Choose the key": "Choisir la tonalité",
   "Wrong key?": "Mauvaise ?",
@@ -538,7 +539,7 @@ function render() {
   $("#key").hidden = !beaten;
   $("#key").classList.toggle("busy", busy);
   write($("#key span"), busy ? t("Finding the key…") : ready ? keyName(b.key) : t("Choose the key"));
-  write($("#bpm"), !b ? "" : beaten ? tempo(b) : t("Not detected as a beat"));
+  write($("#bpm"), !b ? "" : beaten ? tempo(b) + (b.bpmWritten ? " (" + t("not {bpm}", { bpm: b.bpmWritten }) + ")" : "") : t("Not detected as a beat"));
   $("#use").hidden = !b || beaten;
   $("#wrong").hidden = !ready || !(b.options?.length > 1); // as on the Mac: only when there's another likely key
   for (const el of $$(".toggle")) {

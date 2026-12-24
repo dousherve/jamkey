@@ -243,6 +243,12 @@ def test_an_old_bpm_is_found_again():
       await w.starts(A); assert.equal(bpm(), "~103 BPM"); await w.wait(2000); assert.ok(w.of("/beat").length); b = { bpm: 107, bpmGuess: true, checking: false };
       await w.wait(1000); assert.equal(bpm(), "~107 BPM"); w.forget(); await w.wait(20000); assert.equal(w.of("/beat").length, 0);""")
 
+def test_a_slip_of_the_producer():
+    node(r"""
+      const h = helper(), w = await tab(h), says = () => [w.badge(".bpm").textContent, w.badge(".note").written]; let b = { bpm: 189, checking: true }; h.more = () => b;
+      await w.starts(A); assert.deepEqual(says(), ["189 BPM", ""]); b = { bpm: 89, bpmWritten: 189, checking: false }; await w.wait(1000); assert.deepEqual(says(), ["89 BPM", "The video says 189 BPM. jamkey hears 89 and trusts itself."]);
+      assert.match(w.badge(".badge").title, /^89 BPM · The video says 189 BPM/);""")
+
 def test_a_new_set_gets_the_key():
     node(r"""
       const h = helper(), w = await tab(h); await w.starts(A); assert.equal(h.current, A); assert.equal(w.badge(".bpm").textContent, "142.5 BPM");

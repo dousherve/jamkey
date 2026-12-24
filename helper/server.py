@@ -40,7 +40,8 @@ CACHE = Path(os.environ.get("JAMKEY_CACHE", HERE.parent / "beats.json"))
 lock = threading.RLock()
 beats = {}
 current = None
-checking = set()  # the beats whose BPM is being found again
+CHECK = float(os.environ.get("JAMKEY_CHECK", 3))  # seconds a beat stays open before its written BPM is checked: skipping through beats downloads nothing
+checking = {}  # the beats whose BPM is being checked, or soon will be: {video id: whether it has begun}
 jobs = {}  # the analyses under way: {video id: process}
 making = None  # the project being made with just a beat, or the last one: {id, state, folder, problem, until}
 downloads = {}  # the beats being downloaded for the user, or that couldn't be: {video id: {state, problem, until}}
@@ -246,29 +247,45 @@ def heard(video, b, found):
         if b["status"] != "listening":
             return  # skipped, or a key was picked by hand meanwhile
         if found:
-            b.update(status="ready", source="audio", key=found["keys"][0], options=found["keys"], bpm=b["bpm"] or found["bpm"], bpmGuess=not b["bpm"], bpmChecked=not b["bpm"])
+            b.update(status="ready", source="audio", key=found["keys"][0], options=found["keys"])
+            hear_bpm(b, found)
             save_cache()
         else:
             b["status"] = "failed"
     apply(video)
 
 
+def hear_bpm(b, found):
+    """What's written wins, unless the beat clearly plays at another BPM."""
+    written = None if b.get("bpmGuess") else b["bpm"]
+    bpm = project.tempo(found if found["sure"] else None, written) or found["bpm"]
+    b.update(bpm=bpm, bpmGuess=not written, bpmChecked=True)
+    if written and bpm != written:
+        b["bpmWritten"] = written
+
+
 def check_bpm(video, b):
-    """An older jamkey guessed this BPM, and could be a little off: find it again. The key stays, it may have been chosen by hand."""
+    """Listen to a BPM that's written, which can be a slip, or that an older jamkey guessed. The key stays, it may have been chosen by hand."""
     old = b["bpm"]
     try:
+        if not b.get("bpmGuess"):
+            time.sleep(CHECK)
+        with lock:
+            if video != current:
+                return
+            checking[video] = True
         with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
             path = beatfiles.find(video) or beatfiles.download(video, tmp, SMALLEST, beatfiles.quietly)
             out = path and beatfiles.quietly(sys.executable, str(HERE / "analyze.py"), path)
         with lock:
-            if out and beats.get(video) is b and b.get("bpmGuess"):  # not forgotten, nor written since
-                b.update(bpm=json.loads(out)["bpm"], bpmChecked=True)
+            if out and beats.get(video) is b and b["bpm"] == old:  # not forgotten, nor written since
+                hear_bpm(b, json.loads(out))
                 save_cache()
     except Exception as e:  # it's tried again the next time this beat is opened
         complain(video, "BPM:", repr(e))
     finally:
         with lock:
-            checking.discard(video)
+            checking.pop(video, None)
             if video == current and b["bpm"] != old:
                 if b.get("voices") is not None:
                     tell_tempo()
@@ -296,11 +313,12 @@ def play(video, title, description, author=""):
                 threading.Thread(target=listen, args=(video, b), daemon=True).start()
         elif key and b["source"] == "description" and key != b["key"]:  # remembered by an older jamkey, or rewritten since
             news, b["key"] = True, key
-        if bpm and (bpm != b.get("bpm") or b.get("bpmGuess")):
+        if bpm and (bpm != b.get("bpmWritten", b.get("bpm")) or b.get("bpmGuess")):
             news = True
-            b.update(bpm=bpm, bpmGuess=False)
-        if opened and b["status"] == "ready" and b.get("bpmGuess") and not b.get("bpmChecked") and video not in checking:
-            checking.add(video)
+            b.update(bpm=bpm, bpmGuess=False, bpmChecked=False)
+            b.pop("bpmWritten", None)
+        if opened and b["status"] == "ready" and b.get("bpm") and not b.get("bpmChecked") and video not in checking:
+            checking[video] = False
             threading.Thread(target=check_bpm, args=(video, b), daemon=True).start()
         if news:  # else it's Chrome trying again, until Live has an AutoTune
             beats[video] = beats.pop(video)  # the last one played is last
@@ -377,7 +395,7 @@ def build(mine, b, language, again, name):
     video = mine["id"]
 
     def about():
-        while (now := beats.get(video, b))["status"] == "listening" or video in checking:
+        while (now := beats.get(video, b))["status"] == "listening" or checking.get(video):
             time.sleep(0.2)
         return now
     try:

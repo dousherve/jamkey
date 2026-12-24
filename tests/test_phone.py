@@ -190,6 +190,7 @@ def test_page():
       const buttons = ["download", "project"].map((k) => Object.assign(new El("button"), { dataset: { get: k } })); w.document.querySelectorAll = (s) => (s === "#files button" ? buttons : s === ".note" ? [w.document.querySelector(".note")] : []); new vm.Script(script).runInContext(w.context); await settle();
       const $ = (s) => w.document.querySelector(s), tap = (el, ms) => { el.fire("pointerdown"); return w.wait(ms).then(() => { el.fire("pointerup"); el.fire("click"); return settle(); }); };
       assert.equal($("#bpm").textContent, "142.5 BPM"); w.eval('lang = "fr"; render()'); assert.equal($("#bpm").textContent, "142,5 BPM"); w.eval('lang = "en"; render()');
+      await news({ beat: { ...beat(A), bpm: 89, bpmWritten: 189 } }); assert.equal($("#bpm").textContent, "89 BPM (not 189)"); // the producer's slip
       // A is being downloaded, and B plays: its sheet opens, and stays.
       await news({ beat: beat(B), jobs: job(B), other: job(A, { download: { state: "downloading", problem: null } }) }); $("#get").fire("click"); await settle(); assert($("#files").open); assert.equal(buttons[0].disabled, false); assert.equal($("#called").value, "Beat b");
       await news({ beat: beat(A), jobs: job(A), other: null }); assert(!$("#files").open); // another beat started

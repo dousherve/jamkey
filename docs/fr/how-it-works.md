@@ -29,13 +29,15 @@ Une prod commence rarement pile sur son premier « 1 ». Quand il crée un proje
 
 S'il n'est pas sûr, la prod commence au tout début du projet.
 
-Il vérifie aussi le BPM. Si celui qui est écrit n'a rien à voir avec ce qu'il entend, comme 189 pour une prod à 89, le projet prend celui qu'il entend.
+## Quand le BPM écrit est faux
+
+Les beatmakers font aussi des fautes de frappe. Quand une prod est ouverte depuis 3 secondes, jamkey l'écoute pour vérifier son BPM, une seule fois par prod. Si celui qui est écrit n'a rien à voir avec ce qu'il entend, comme 189 pour une prod à 89, il affiche celui qu'il entend sur YouTube et sur le téléphone, avec un petit mot, et s'en sert pour le tempo de Live et dans les projets. La moitié ou le double, ce n'est pas une erreur : le BPM écrit reste.
 
 ## Ce qu'il envoie sur Internet
 
 jamkey n'a ni compte, ni serveur qui ramasse quoi que ce soit. Il se sert d'Internet pour ça :
 
-- **YouTube :** pour télécharger le son d'une prod, quand la tonalité n'est pas écrite ou quand tu demandes la prod, et pour chercher depuis la page du téléphone. Le téléphone charge aussi les images des prods depuis YouTube.
+- **YouTube :** pour télécharger le son d'une prod, pour trouver sa tonalité ou vérifier son BPM et quand tu demandes la prod, et pour chercher depuis la page du téléphone. Le téléphone charge aussi les images des prods depuis YouTube.
 - **Apple :** macOS peut télécharger une langue, la première fois que tu veux des paroles dans cette langue.
 - **L'installation :** elle télécharge jamkey et les outils dont il a besoin, depuis GitHub et PyPI, là où sont les paquets Python.
 - **PyPI :** jamkey met à jour yt-dlp, l'outil avec lequel il télécharge, parce que YouTube change souvent. Il en cherche un plus récent une fois par jour, et quand YouTube refuse une prod. Si tu as celui de Homebrew, il n'y touche pas, et prend le sien si YouTube le refuse.

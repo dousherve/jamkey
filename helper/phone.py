@@ -406,7 +406,7 @@ def picture():
         if tab and tab["id"]:
             b = helper.beats.get(tab["id"]) or {"status": "notbeat"}
             beat = {"id": tab["id"], "title": tab["title"], "author": tab["author"], "playing": tab["playing"], "blocked": tab["blocked"], "position": tab["position"],
-                    **{k: b.get(k) for k in ("status", "key", "bpm", "bpmGuess", "options", "voices", "written")}}
+                    **{k: b.get(k) for k in ("status", "key", "bpm", "bpmGuess", "bpmWritten", "options", "voices", "written")}}
         now.update(beat=beat, next=lined or (tab and tab["next"]), lined=lined is not None, youtube=tab is not None, volume=tab and tab["volume"])
     now["recordProblem"] = pathless(now["recordProblem"])
     return {**now, "jobs": beat and files(beat["id"]), "other": under_way(beat and beat["id"])}

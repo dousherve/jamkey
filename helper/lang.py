@@ -59,6 +59,7 @@ FRENCH = {
     "By {author}": "Par {author}",
     "Key: {key}": "Tonalité : {key}",
     "BPM: {bpm}": "BPM : {bpm}",
+    "The video says {bpm} BPM, but that's not what jamkey hears": "La vidéo dit {bpm} BPM, mais ce n'est pas ce que jamkey entend",
     "From the jam of {jam}": "Jam : {jam}",
     "Made {date} by jamkey": "Créé par jamkey le {date}",
     "{note} Major": "{note} majeur",

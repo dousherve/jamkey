@@ -29,7 +29,7 @@ Ces pages donnent les noms des boutons en français. S'ils sont en anglais chez 
 - **Ce n'est pas la bonne :** clique sur **Pas la bonne ?** ou appuie sur Option+K pour essayer la suivante sur la liste des plus probables. Ce bouton est là quand jamkey a trouvé la tonalité à l'écoute. Ou choisis celle que tu veux dans le menu. jamkey retient ton choix pour cette prod. Pour revenir en arrière, choisis **Oublier et chercher à nouveau**, en bas du menu.
 - **Un point gris ou orange à côté de la tonalité :** elle n'est pas encore réglée dans Live. Le texte à côté dit pourquoi.
 - **Dièse ou bémol :** une tonalité écrite sur YouTube reste comme son auteur l'a écrite, par exemple Si♭ mineur. Celles que jamkey trouve à l'écoute, ou que tu choisis toi-même, sont en dièses. Pour AutoTune, c'est la même note.
-- **BPM :** `~` veut dire qu'il est estimé à l'écoute. Le tempo de Live ne le suit que si tu l'actives dans les [réglages](settings.md).
+- **BPM :** `~` veut dire que jamkey l'a trouvé à l'écoute. Quand il est écrit, jamkey le vérifie quand même, quelques secondes après l'ouverture de la prod. Si elle est clairement à un autre BPM, jamkey affiche celui qu'il entend, et te le dit. Le tempo de Live ne le suit que si tu l'actives dans les [réglages](settings.md).
 - **Rien ne s'affiche sur une prod :** jamkey n'a pas reconnu la vidéo comme une prod, alors il n'a touché à rien. Clique sur son icône dans la barre d'outils, puis sur **L'utiliser**.
 
 L'écoute prend environ 5 secondes. Elle ne tombe pas toujours juste : l'erreur la plus courante, c'est une tonalité à une note près, et **Pas la bonne ?** essaie aussi celles-là.

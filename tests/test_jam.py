@@ -13,7 +13,7 @@ class Rig:
     """A helper with its own ports, folders and Ableton."""
     def __init__(self, port, **env):
         self.got = []; self.port, self.tmp = port, pathlib.Path(tempfile.mkdtemp())
-        self.env = {**os.environ, "JAMKEY_YT_DLP": str(ROOT / "tests/fake_yt_dlp.py"), "JAMKEY_PORT": str(port), "JAMKEY_LIVE_PORT": str(port + 1), "JAMKEY_CACHE": str(self.tmp / "b.json"), "JAMKEY_JAMS": str(self.tmp / "jams"),
+        self.env = {**os.environ, "JAMKEY_CHECK": "1000", "JAMKEY_YT_DLP": str(ROOT / "tests/fake_yt_dlp.py"), "JAMKEY_PORT": str(port), "JAMKEY_LIVE_PORT": str(port + 1), "JAMKEY_CACHE": str(self.tmp / "b.json"), "JAMKEY_JAMS": str(self.tmp / "jams"),
                     "JAMKEY_STATE": str(self.tmp / "recording.json"), "JAMKEY_SETTINGS": str(self.tmp / "settings.json"), "JAMKEY_PROJECTS": str(self.tmp / "projects"), "JAMKEY_FAKE_CARD": str(ROOT / "tests/fake_card.py"), **env}
         (self.tmp / "jams").mkdir()
         self.live = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); self.live.bind(("127.0.0.1", port + 1))

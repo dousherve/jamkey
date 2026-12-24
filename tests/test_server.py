@@ -96,8 +96,25 @@ def test_an_old_guess():
     no.unlink(); r.post("/play", id=B, title="Sad type beat"); s = checked(B); assert (s["bpm"], s["bpmGuess"], s["source"], s["key"]) == (107, True, "you", old["key"]) and saved()[B]["bpm"] == 107, s
     assert [d["tempo"] for d in r.got if "tempo" in d] == [103, 103, 107] and keys(r)[-1]["root"] == 9; assert [e["bpm"] for e in map(json.loads, (r.jams()[0] / "log.jsonl").read_text().splitlines()) if e["event"] == "beat" and e["id"] == B] == [103, 107]
     r.post("/play", id=A, title="Sad type beat"); assert checked(A)["bpm"] == 107; asked = log.read_text(); r.post("/play", id=B, title="Sad type beat"); assert not r.post("/beat", id=B)["checking"]  # once is enough
-    s = r.post("/play", id=C, title="Sad type beat"); assert (s["bpm"], s["checking"]) == (103, False); s = r.post("/play", id=D, title="Sad type beat | 103 BPM"); assert (s["bpm"], s["bpmGuess"], s["checking"]) == (103, False, False), s
+    s = r.post("/play", id=C, title="Sad type beat"); assert (s["bpm"], s["bpmGuess"]) == (103, False); s = r.post("/play", id=D, title="Sad type beat | 103 BPM"); assert (s["bpm"], s["bpmGuess"]) == (103, False), s
     r.post("/record", on=False); time.sleep(.5); stop(r)
+
+def test_a_slip_of_the_producer():
+    """189 is written, but it plays at 107: jamkey hears it, says so, and follows what it hears. Skipping through beats downloads nothing."""
+    from test_analyze import RATE, beat; import wave
+    r = Rig(48380, JAMKEY_CHECK=".6"); sound = r.tmp / "107.wav"; log = r.tmp / "asked"; log.touch(); r.env.update(FAKE_YT_SOUND=str(sound), FAKE_YT_LOG=str(log), JAMKEY_BEATS=str(r.tmp / "beats"))
+    with wave.open(str(sound), "wb") as w: w.setparams((1, 2, RATE, 0, "NONE", None)); w.writeframes((beat(107, 40).clip(-1, 1) * 32767).astype("<i2").tobytes())
+    r.helper(); r.post("/settings", tempo=True); r.post("/record", on=True); play = lambda v, bpm: r.post("/play", id=v, title="Sad type beat", description=f"Key: Ebm, BPM: {bpm}")
+    def checked(video):
+        for _ in range(150):
+            if not (s := r.post("/beat", id=video))["checking"]: return s
+            time.sleep(.1)
+    s = play(A, 189); assert (s["status"], s["bpm"], s["checking"]) == ("ready", 189, True), s; play(B, 107); play(C, 214); time.sleep(.3); play(D, 107); time.sleep(.5); assert A not in log.read_text() and B not in log.read_text() and C not in log.read_text(), log.read_text()
+    s = checked(D); assert s["bpm"] == 107 and "bpmWritten" not in s, s; play(C, 214); s = checked(C); assert s["bpm"] == 214 and "bpmWritten" not in s, s  # twice as fast is another way to count
+    play(A, 189); s = checked(A); assert (s["bpm"], s["bpmWritten"], s["bpmGuess"], s["key"]["root"]) == (107, 189, False, 3), s; assert [d["tempo"] for d in r.got if "tempo" in d][-2:] == [189, 107]
+    assert [e["bpm"] for e in map(json.loads, (r.jams()[0] / "log.jsonl").read_text().splitlines()) if e["event"] == "beat" and e["id"] == A][-1] == 107
+    asked = log.read_text(); play(B, 107); s = play(A, 189); assert (s["bpm"], s["bpmWritten"], s["checking"]) == (107, 189, False), s; assert log.read_text() == asked  # remembered
+    play(D, 107); s = play(A, 107); assert s["bpm"] == 107 and "bpmWritten" not in s, s; r.post("/record", on=False); time.sleep(.5); stop(r)  # the producer has corrected it
 
 def test_a_real_beat():
     if os.environ.get("JAMKEY_NO_YOUTUBE"): return print("skipped: YouTube refuses the servers that run these tests")

@@ -27,7 +27,7 @@ These pages use the English names of the buttons. jamkey is also in French: see 
 - **Wrong key:** click **Wrong key?** or press Option+K to try the next likely one. The button is there when jamkey found the key by listening. Or pick any key from the menu. jamkey remembers your choice for that beat. To undo it, choose **Forget and find again** at the bottom of the menu.
 - **Grey or orange dot next to the key:** the key isn't set in Live yet. The text next to it says why.
 - **Sharp or flat:** a key written on YouTube keeps its author's spelling, like B♭ Minor. Keys found by listening or picked by hand use sharps. AutoTune gets the same note either way.
-- **BPM:** `~` means it was estimated by listening. Live's tempo only follows it if you turn that on in the [settings](settings.md).
+- **BPM:** `~` means jamkey found it by listening. When it's written, jamkey still checks it a few seconds after you open the beat. If the beat clearly plays at another BPM, jamkey shows the one it hears, and says so. Live's tempo only follows it if you turn that on in the [settings](settings.md).
 - **Nothing shows on a beat:** jamkey didn't take the video for a beat, so it left everything alone. Click its icon in the toolbar, then **Use it**.
 
 Listening takes about 5 seconds. It isn't always right: the usual mistake is a key that's one note apart, and **Wrong key?** tries those too.

@@ -312,9 +312,10 @@ function render(b) {
     busy ? t("Finding the key…") :
     b.status === "failed" ? t("Couldn't find the key, pick it here") :
     "";
+  const slip = b.bpmWritten ? t("The video says {written} BPM. jamkey hears {bpm} and trusts itself.", { written: bpmText(b.bpmWritten), bpm: bpmText(b.bpm) }) : "";
   // A key written on YouTube needs no comment. The tooltip still says where it's from.
-  writeWithLink(note, problem || (b.source === "description" ? "" : source(b)), (path) => chrome.runtime.sendMessage({ path: "/open", body: { path } }).catch(() => {}));
-  badge.title = [bpm.textContent, problem || source(b)].filter(Boolean).join(" · ");
+  writeWithLink(note, problem || slip || (b.source === "description" ? "" : source(b)), (path) => chrome.runtime.sendMessage({ path: "/open", body: { path } }).catch(() => {}));
+  badge.title = [bpm.textContent, slip, problem || source(b)].filter(Boolean).join(" · ");
   place();
 }
 

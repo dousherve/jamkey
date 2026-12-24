@@ -27,13 +27,15 @@ A beat rarely starts exactly on its first "1". When it makes a project, jamkey l
 
 If it isn't sure, the beat starts at the very beginning of the project.
 
-It also checks the BPM. If the one that's written has nothing to do with what it hears, like 189 for a beat at 89, the project uses the one it hears.
+## When the written BPM is wrong
+
+Producers make typing mistakes too. When a beat has been open for 3 seconds, jamkey listens to it to check the BPM, once per beat. If the one that's written has nothing to do with what it hears, like 189 for a beat at 89, it shows the one it hears on YouTube and on the phone, with a note, and uses it for Live's tempo and in projects. Half or double the BPM isn't a mistake: the written one stays.
 
 ## What it sends online
 
 jamkey has no account and no server that collects anything. It uses the internet for this:
 
-- **YouTube:** to download a beat's sound, when the key isn't written or when you ask for the beat, and to search from the phone page. The phone also loads the beats' pictures from YouTube.
+- **YouTube:** to download a beat's sound, to find its key or check its BPM and when you ask for the beat, and to search from the phone page. The phone also loads the beats' pictures from YouTube.
 - **Apple:** macOS may download a language, the first time you want lyrics in it.
 - **The installer:** downloads jamkey and the tools it needs, from GitHub and PyPI, where Python packages are.
 - **PyPI:** jamkey updates yt-dlp, the tool it downloads with, because YouTube often changes. It looks for a newer one once a day, and when YouTube refuses a beat. If you use Homebrew's, it leaves that one alone, and gets its own if YouTube refuses it.

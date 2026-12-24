@@ -91,7 +91,8 @@ def analyze(path):
         if note_set(key) not in {note_set(k) for k in ranked}:
             ranked.append(key)
     bpm = guess(audio)
-    return {"keys": ranked, "bpm": exact(audio, bpm) or round(bpm)}
+    found = exact(audio, bpm)
+    return {"keys": ranked, "bpm": found or round(bpm), "sure": isinstance(found, int)}
 
 
 if __name__ == "__main__":
