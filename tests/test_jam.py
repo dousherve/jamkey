@@ -57,10 +57,11 @@ def test_a_jam():
     r.post("/choose", id=B, root=4, mode="minor"); time.sleep(1); paused = time.time(); r.pos(B, paused - t1, False); time.sleep(1)
     # Live opens another set: the helper restarts, the recording goes on.
     r.p.terminate(); r.p.wait(5); time.sleep(1); r.helper(); assert r.post("/status")["recording"] == s["recording"]
-    time.sleep(1); e = r.rec("/record", on=False); stopped = time.time(); assert e == {"recording": None, "recordProblem": None, "jams": str(r.tmp / "jams")}, e
+    time.sleep(1); asked = time.time(); e = r.rec("/record", on=False); stopped = time.time(); assert e == {"recording": None, "recordProblem": None, "jams": str(r.tmp / "jams")}, e
     jam, = r.jams(); assert not (r.tmp / "recording.json").exists()
     voice, heard = read(jam / "voice.wav"), read(jam / "heard.wav"); assert len(voice) == len(heard) and voice.shape[1] == 1 and heard.shape[1] == 2
-    assert abs(len(voice) / 48000 - (stopped - s["recording"] / 1000)) < 1.5, (len(voice) / 48000, stopped - s["recording"] / 1000)
+    end = next(e["wall"] for e in jamlog.read(jam) if e["event"] == "stop"); long = end - s["recording"] / 1000  # what comes after, saving and closing, can take seconds on a slow Mac
+    assert asked - .5 < end < stopped and abs(len(voice) / 48000 - long) < .5, (len(voice) / 48000, long, end - asked, stopped - asked)
     b = jamlog.beats(jam); assert [x["id"] for x in b] == [A, B], b
     assert b[0]["key"] == {"root": 5, "mode": "minor"} and b[0]["bpm"] == 138 and b[1]["key"] == {"root": 4, "mode": "minor"} and b[1]["bpm"] == 90
     assert b[0]["armed"][0] == "Nova" and "Juno" in b[1]["armed"], b
