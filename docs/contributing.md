@@ -15,7 +15,7 @@ cd jamkey
 Run from a clone, `install.sh` installs that folder. After a change, run it again, then:
 
 - for `helper/` or `live/`: restart Live. For the helper alone, opening another set is enough
-- for `extension/`: click the reload arrow on jamkey in `chrome://extensions`, and reload the YouTube tabs
+- for `extension/`: click the reload arrow on jamkey in `chrome://extensions`, and reload the YouTube tabs. When the version in `manifest.json` changes, it reloads by itself
 
 There's nothing to build, except the small Swift tool for the lyrics, which the installer compiles.
 

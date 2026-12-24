@@ -16,7 +16,7 @@ About ten minutes, most of them waiting. You do this once.
 
 ## What you need
 
-- **A Mac.** With an Apple chip: macOS 15 or later. With an Intel chip: macOS 13 or later. To know which one you have, choose **Apple menu > About This Mac**: it says Intel, or Apple with a number, like M2.
+- **A Mac.** With an Apple chip: macOS 15 or later. With an Intel chip: macOS 12 or later. To know which one you have, choose **Apple menu > About This Mac**: it says Intel, or Apple with a number, like M2.
 - **Ableton Live 12.3 or later.** The template needs it; updates within Live 12 are free. jamkey is made with 12.4.17 Intro. Other versions and editions haven't been tried. Max for Live isn't needed.
 - **AutoTune, AutoTune Advanced or Auto-Tune Artist**, by Antares.
 - **Google Chrome**, on the same Mac, version 133 or later.
@@ -25,7 +25,7 @@ About ten minutes, most of them waiting. You do this once.
 
 You don't need Homebrew. If you have it, with the latest yt-dlp, deno and ffmpeg, jamkey uses those instead of downloading its own, and never changes them.
 
-jamkey hasn't been tried on a real Intel Mac yet. If you have one, [say how it went](https://github.com/dousherve/jamkey/issues).
+On Intel Macs with macOS 15 and 26, each version is installed and tested automatically, but nobody has said yet how it goes there with Live and Chrome. macOS 12 to 14 haven't been tried. If you have an Intel Mac, [say how it went](https://github.com/dousherve/jamkey/issues).
 
 ## 1. Install the files
 
@@ -74,16 +74,20 @@ Live remembers all this.
 
 ## 3. Add jamkey to Chrome
 
-1. Open `chrome://extensions` and turn on **Developer mode**, at the top right.
-2. Click **Load unpacked**.
-3. Press Cmd+Shift+G. Press Cmd+V: the installer has already copied the path. If it's gone, paste this one. Press Return. Then click the button to select the folder.
+At the end, the installer opens Chrome's extensions page, `chrome://extensions`, and jamkey's folder in Finder.
 
-   ```
-   ~/Library/Application Support/jamkey/extension
-   ```
+1. On the page, turn on **Developer mode**, at the top right.
+2. Drag the folder named `extension` from Finder onto the page. That folder itself, not a copy: Chrome reads it from there each time.
+3. Reload any YouTube tab that was already open.
+4. Click the puzzle piece in Chrome's toolbar, then the pin next to jamkey, to keep its icon in view.
 
-4. Reload any YouTube tab that was already open.
-5. Click the puzzle piece in Chrome's toolbar, then the pin next to jamkey, to keep its icon in view.
+If dragging doesn't work, click **Load unpacked** on the page, drag the folder into the window that opens, and click the button to select it.
+
+To see the folder again, paste this in Terminal:
+
+```sh
+open -R ~/Library/Application\ Support/jamkey/extension
+```
 
 ## 4. Check that it works
 
@@ -140,8 +144,9 @@ curl -fsSL https://jamkey.dousherve.fr/install.sh | bash
 It asks nothing, and your settings, jams and templates stay as they are. At the end, it says which of these are left to do:
 
 1. Quit Live and open it again.
-2. In `chrome://extensions`, click the reload arrow on jamkey.
-3. Reload your YouTube tabs.
+2. Reload your YouTube tabs. The extension starts again by itself once Live is open.
+
+From version 0.21.0 or older, there's one more step, for the last time: in `chrome://extensions`, click the reload arrow on jamkey before you reload the tabs.
 
 If you installed from a clone, run `git pull`, then `./install.sh`.
 

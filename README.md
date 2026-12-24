@@ -21,7 +21,7 @@ It's free, and it speaks English and French.
 
 ## What you need
 
-- a Mac: macOS 15 or later with an Apple chip, macOS 13 or later with an Intel one
+- a Mac: macOS 15 or later with an Apple chip, macOS 12 or later with an Intel one
 - Ableton Live 12.3 or later (Intro is enough)
 - AutoTune, AutoTune Advanced or Auto-Tune Artist
 - Google Chrome

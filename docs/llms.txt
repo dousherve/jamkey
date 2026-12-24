@@ -9,14 +9,14 @@ This file is for AI agents that help a person install jamkey or find out why som
 These commands only read:
 
 - `sysctl -n hw.optional.arm64` prints `1` on an Apple chip. An error or `0` means Intel. `uname -m` can be wrong under Rosetta.
-- `sw_vers -productVersion`: 15 or later on an Apple chip, 13 or later on Intel.
+- `sw_vers -productVersion`: 15 or later on an Apple chip, 12 or later on Intel.
 - `ls -d /Applications/Ableton\ Live*.app`: Ableton Live 12.3 or later (**Live > About Live** shows the version). Made with 12.4.17 Intro; other versions haven't been tried.
 - `ls /Library/Audio/Plug-Ins/Components | grep -i tune`: `AutoTune.component`, `AutoTune Advanced.component` or `Auto-Tune Artist.component`. At least one. Other versions, such as Auto-Tune Pro, haven't been tried.
 - `ls -d "/Applications/Google Chrome.app"`: Google Chrome, 133 or later.
 
 Optional: a sound card or a mic, to record. For the lyrics: macOS 26 or later, an Apple chip, and Apple's command line tools (`xcode-select -p` prints a path when they're there). Without them, everything else works.
 
-jamkey doesn't run on Windows or Linux, and doesn't work with another browser. Homebrew isn't needed. jamkey hasn't been tried on a real Intel Mac yet, and recording hasn't been tried with a real sound card, only with a stand-in.
+jamkey doesn't run on Windows or Linux, and doesn't work with another browser. Homebrew isn't needed. On Intel, each version is installed and tested automatically with macOS 15 and 26, but not with Live and Chrome, nor with macOS 12 to 14. Recording hasn't been tried with a real sound card, only with a stand-in.
 
 ### Installing
 
@@ -25,7 +25,7 @@ curl -fsSL https://jamkey.dousherve.fr/install.sh | bash
 ```
 
 - It downloads a script and runs it, so the person should agree first. The script can be read at the same address.
-- It takes a few minutes, downloads about 125 MB (55 MB if Homebrew already has the latest yt-dlp, with deno and ffmpeg), and needs no password and no `sudo`. When it has worked, it prints a line that starts with `Installed in`, or `Installé dans` in French, then what's left for the person to do. It speaks French if that's the Mac's first language, English otherwise; `--lang en` or `--lang fr` chooses.
+- It takes a few minutes, downloads about 125 MB (55 MB if Homebrew already has the latest yt-dlp, with deno and ffmpeg), and needs no password and no `sudo`. When it has worked, it prints a line that starts with `Installed in`, or `Installé dans` in French, then what's left for the person to do. It speaks French if that's the Mac's first language, English otherwise; `--lang en` or `--lang fr` chooses. In a terminal, it ends by opening Chrome's extensions page and jamkey's folder in Finder. Without one, it opens nothing.
 - On a first install, it can add a Live template with the person's AutoTune and one or two named singers. In a terminal, it asks. Without one, it takes the defaults: a template only if there are none yet, with tracks called Voice 1 and Voice 2. It never replaces a template. If AutoTune is only there as a VST3, it adds none: the template needs the Audio Unit. The person's own template can use the VST3.
 - The answers can be given in advance, after `bash -s --`: `--template autotune|advanced|artist|yes|no`, `--singers "A, B"` (one or two names), `--lang en|fr`, `--yes`. For instance: `curl -fsSL https://jamkey.dousherve.fr/install.sh | bash -s -- --template yes --singers "Nova, Juno"`. Worth asking the person first: which AutoTune they use if they have several, who sings, and whether they want a template if they already have some.
 - The same command updates jamkey. Then it asks nothing, and refuses to run during a recording.
@@ -40,10 +40,10 @@ These steps are in Live's and Chrome's own settings. They're for the person to d
 3. "In Settings > Tempo & MIDI, choose jamkey in the first free Control Surface menu. Leave Input and Output on None."
 4. "In Settings > Audio, choose your sound card."
 5. "In Live's browser, click Templates, right-click the one called jamkey, with your AutoTune's name after it, and choose Set Default Live Set. Then choose File > New Live Set."
-6. "In Chrome, open chrome://extensions, turn on Developer mode at the top right, and click Load unpacked. Press Cmd+Shift+G, paste ~/Library/Application Support/jamkey/extension and press Return, and click the button to select the folder."
+6. "In Chrome, open chrome://extensions and turn on Developer mode at the top right. Then drag the folder named extension from Finder onto the page." An agent can show the folder with `open -R "$HOME/Library/Application Support/jamkey/extension"`, but the person has to drag it. It must be that folder, not a copy. If dragging doesn't work: "Click Load unpacked, drag the folder into the window that opens, and click the button to select it."
 7. "Reload your YouTube tabs, and play a type beat."
 
-After an update, the installer says which of these are needed: "Quit Live and open it again. In chrome://extensions, click the reload arrow on jamkey. Reload your YouTube tabs."
+After an update, the installer says which of these are needed: "Quit Live and open it again. Reload your YouTube tabs." The extension starts again by itself. Only from 0.21.0 or older, the person first clicks the reload arrow on jamkey in `chrome://extensions`.
 
 If the person uses their own template: each singer needs an audio track with an AutoTune that shows Key and Scale in Live's panel, there must be an audio track without AutoTune for the beat, and no audio clips. See the install page.
 

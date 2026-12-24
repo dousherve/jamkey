@@ -25,7 +25,7 @@ The installer downloads these, or uses those that are already on your Mac. They 
 | [sounddevice](https://github.com/spatialaudio/python-sounddevice), with [PortAudio](https://www.portaudio.com) | records the sound card | MIT |
 | [Python](https://www.python.org) | runs the helper | PSF-2.0 |
 
-sounddevice and Essentia also bring [cffi](https://cffi.readthedocs.io) (MIT-0), [pycparser](https://github.com/eliben/pycparser) (BSD-3-Clause), [PyYAML](https://pyyaml.org) and [six](https://github.com/benjaminp/six) (MIT).
+sounddevice and Essentia also bring [cffi](https://cffi.readthedocs.io) (MIT-0), [pycparser](https://github.com/eliben/pycparser) (BSD-3-Clause), [PyYAML](https://pyyaml.org) and [six](https://github.com/benjaminp/six) (MIT). On Intel Macs with macOS 12 to 14, Essentia also needs [SDL2](https://www.libsdl.org) (Zlib).
 
 They all fit with the AGPL, version 3. Essentia is under the same license as jamkey. FFmpeg, yt-dlp and Deno run as separate programs.
 

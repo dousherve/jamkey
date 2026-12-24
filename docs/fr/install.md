@@ -16,7 +16,7 @@ Compte une dizaine de minutes, surtout de l'attente. C'est à faire une seule fo
 
 ## Ce qu'il te faut
 
-- **Un Mac.** Avec une puce Apple : macOS 15 ou plus récent. Avec un processeur Intel : macOS 13 ou plus récent. Pour savoir lequel tu as, choisis **menu Apple > À propos de ce Mac** : tu y verras Intel, ou Apple avec un numéro, comme M2.
+- **Un Mac.** Avec une puce Apple : macOS 15 ou plus récent. Avec un processeur Intel : macOS 12 ou plus récent. Pour savoir lequel tu as, choisis **menu Apple > À propos de ce Mac** : tu y verras Intel, ou Apple avec un numéro, comme M2.
 - **Ableton Live 12.3 ou plus récent.** Le template en a besoin, et les mises à jour de Live 12 sont gratuites. jamkey est fait avec la version 12.4.17 Intro. Les autres versions et éditions n'ont pas été essayées. Pas besoin de Max for Live.
 - **AutoTune, AutoTune Advanced ou Auto-Tune Artist**, d'Antares.
 - **Google Chrome**, sur le même Mac, version 133 ou plus récente.
@@ -25,7 +25,7 @@ Compte une dizaine de minutes, surtout de l'attente. C'est à faire une seule fo
 
 Pas besoin de Homebrew. Si tu l'as, avec les dernières versions de yt-dlp, deno et ffmpeg, jamkey s'en sert au lieu de télécharger les siens, et n'y touche jamais.
 
-jamkey n'a pas encore été essayé sur un vrai Mac Intel. Si tu en as un, [raconte comment ça s'est passé](https://github.com/dousherve/jamkey/issues), en français si tu veux.
+Sur les Mac Intel avec macOS 15 et 26, chaque version est installée et testée automatiquement, mais personne n'a encore dit comment ça se passe avec Live et Chrome. macOS 12 à 14 n'ont pas été essayés. Si tu as un Mac Intel, [raconte comment ça s'est passé](https://github.com/dousherve/jamkey/issues), en français si tu veux.
 
 ## 1. Installe les fichiers
 
@@ -74,16 +74,20 @@ Live retient tout ça.
 
 ## 3. Ajoute jamkey à Chrome
 
-1. Ouvre `chrome://extensions` et active le **Mode développeur**, en haut à droite.
-2. Clique sur **Charger l'extension non empaquetée**.
-3. Appuie sur Cmd+Maj+G, puis sur Cmd+V : l'installation a déjà copié le chemin. S'il n'y est plus, colle celui-ci. Appuie sur Entrée, puis clique sur le bouton pour sélectionner le dossier.
+À la fin, l'installation ouvre la page des extensions de Chrome, `chrome://extensions`, et le dossier de jamkey dans le Finder.
 
-   ```
-   ~/Library/Application Support/jamkey/extension
-   ```
+1. Sur la page, active le **Mode développeur**, en haut à droite.
+2. Fais glisser le dossier nommé `extension` du Finder sur la page. Ce dossier-là, pas une copie : Chrome le lit à cet endroit à chaque fois.
+3. Recharge les onglets YouTube qui étaient déjà ouverts.
+4. Clique sur la pièce de puzzle dans la barre d'outils de Chrome, puis sur la punaise à côté de jamkey, pour garder son icône sous les yeux.
 
-4. Recharge les onglets YouTube qui étaient déjà ouverts.
-5. Clique sur la pièce de puzzle dans la barre d'outils de Chrome, puis sur la punaise à côté de jamkey, pour garder son icône sous les yeux.
+Si ça ne marche pas en faisant glisser, clique sur **Charger l'extension non empaquetée** sur la page, fais glisser le dossier dans la fenêtre qui s'ouvre, et clique sur le bouton pour le sélectionner.
+
+Pour revoir le dossier, colle ça dans le Terminal :
+
+```sh
+open -R ~/Library/Application\ Support/jamkey/extension
+```
 
 ## 4. Vérifie que ça marche
 
@@ -145,8 +149,9 @@ curl -fsSL https://jamkey.dousherve.fr/install.sh | bash
 Elle ne demande rien, et tes réglages, tes jams et tes templates restent comme ils sont. À la fin, elle te dit ce qu'il reste à faire parmi ces étapes :
 
 1. Quitte Live et rouvre-le.
-2. Dans `chrome://extensions`, clique sur la flèche qui recharge jamkey.
-3. Recharge tes onglets YouTube.
+2. Recharge tes onglets YouTube. L'extension redémarre toute seule une fois Live ouvert.
+
+Depuis la version 0.21.0 ou une plus ancienne, il y a une étape de plus, pour la dernière fois : dans `chrome://extensions`, clique sur la flèche qui recharge jamkey avant de recharger les onglets.
 
 Si tu as installé depuis un clone, lance `git pull`, puis `./install.sh`.
 
