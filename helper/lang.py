@@ -70,7 +70,7 @@ class Text(str):
     def translated(self, language):
         if language != "fr" or self.words not in FRENCH:
             return str(self)
-        values = {k: note(v, language) if k == "note" else translate(v, language) for k, v in self.values.items()}
+        values = {k: note(v, language) if k == "note" else str(v).replace(".", ",") if isinstance(v, float) else translate(v, language) for k, v in self.values.items()}  # 142,5 BPM
         return french(FRENCH[self.words]).format(**values)
 
 

@@ -15,7 +15,7 @@ _CLUTTER = re.compile(r"""(?ix)
     ^\W*(?:(?:un)?sold|продан\w*)\W*$ | \bsold\s+as\b.* | \bvendido\b | \bsatildi\b | \bgratis\b | \bgratuite?\b | \b(?:musique\s+)?libre\s+de\s+droits?\b | \buso\s+libre\b | \bno\s+copyright\b |
     무료\s*비트 | フリー\s*(?:トラック|ビート) | \bбесплатн\w+ | \bflp\b |
     \bprod(?:uced|uction)?\b(?!\s+(?:qui|type))(?:\s*[.:]\s*|\s+)(?:by\b)?.* | \bprod(?:uced)?\s*by.* | ^\W*p\.\s.* | (?<!\w)@.* |
-    \b(?:19|20)\d\d(?:\s*[-/]\s*(?:19|20)?\d\d)?\b(?!'?s) | \#\w+ | \b\d{2,3}(?:[.,]\d+)?\s*bpm\b | \bbpm\s*:?\s*\d{2,3}\b |
+    \b(?:19|20)\d\d(?:\s*[-/]\s*(?:19|20)?\d\d)?\b(?!'?s) | \#\w+ | \b\d{2,3}(?:[.,]\d+)?\s*bpm\b | \bbpm\s*:?\s*\d{2,3}(?:[.,]\d+)?\b |
     (?<!\w)[A-G](?:[#♯♭b]|\s?(?:sharp|flat))?\s?(?:m|min|maj)(?!\w)(?=\W*$)""")
 # A part made only of these describes the beat, unless it's in quotes
 _GENRE = r"""hip|hop|hiphop|t?rap|trapsoul|drill|boom\s?bap|r\s?[&n]\s?b|jazz\w*|lo-?fi|afro\s?(?:beats?|trap|pop|swing)|amapiano|reggaeton|dancehall|jersey|plugg(?:nb)?|k-?pop|indie|g-?funk|

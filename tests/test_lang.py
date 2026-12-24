@@ -125,6 +125,7 @@ def test_translate():
     a = {"problem": lang.say("Can't write in {folder}", folder="~/{x}"), "n": 1, "list": [lang.say("Key: {key}", key=lang.say("{note} Minor", note="G#")), "Choose", None]}
     assert a["problem"] == "Can't write in ~/{x}" and lang.translate(a, "en") is a
     assert lang.translate(a, "fr") == {"problem": "Impossible d'écrire dans ~/{x}", "n": 1, "list": ["Tonalité\u00a0: Sol♯ mineur", "Choose", None]}  # only what jamkey says
+    assert [lang.translate(lang.say("BPM: {bpm}", bpm=x), y) for x in (142.5, 140) for y in ("en", "fr")] == ["BPM: 142.5", "BPM\u00a0: 142,5", "BPM: 140", "BPM\u00a0: 140"]
     assert lang.translate(lang.recognize("Plug in the Scarlett to record"), "fr") == "Branche la carte son pour enregistrer" and lang.recognize("?") == "?"
     assert [lang.wanted(x) for x in ({}, {"lang": "fr"}, {"lang": "en"}, {"lang": "de"}, {"lang": ["fr"]}, [])] == ["en", "fr", "en", "en", "en", "en"]
 

@@ -80,7 +80,7 @@ def test_no_name():
         ("[FREE FOR PROFIT] CHUCKYY TYPE BEAT | FREE FOR PROFIT BEATS | HARD TYPE BEAT", "CHUCKYY"),
         ("Luv Resval type beat (TRAP) [FREE FOR PROFIT]", "Luv Resval"),
         ("(FREE) Drake Type Beat - Boom Bap", "Drake"),
-        ("Drake Type Beat - 140", "Drake"),
+        ("Drake Type Beat - 140", "Drake"), ("Drake Type Beat BPM 142.5", "Drake"),
         ("[FREE] MOND TYPE BEAT | موند تايب بيت", "MOND"),
         ("[FREE] Marwan Moussa Type Beat (Trap Sha3by) | مروان موسى تايب بيت", "Marwan Moussa", "marwan"),
         ("BASE REGGAETON USO LIBRE 2024 - Pista Reggaeton Instrumental Beat Uso Libre", "REGGAETON"),
@@ -95,7 +95,9 @@ def test_never_empty():
         assert 0 < len(guess(title)) <= 80, title
 
 if __name__ == "__main__":
+    failed = []
     for n, f in list(globals().items()):
         if n.startswith("test_"):
             try: f(); print("ok  ", n)
-            except AssertionError as e: print("FAIL", n, e)
+            except AssertionError as e: failed.append(n); print("FAIL", n, e)
+    sys.exit(bool(failed))
