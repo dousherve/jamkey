@@ -139,7 +139,7 @@ def jams():
         try:
             if jam := view(folder):
                 out.append(jam)
-        except (OSError, KeyError, ValueError, StopIteration) as e:
+        except Exception as e:  # one odd jam doesn't hide the others
             print("jams:", folder.name, repr(e), flush=True)
     return sorted(out, key=lambda j: -j["start"])
 

@@ -28,7 +28,7 @@ class Sound:
         self.rate = next(e["rate"] for e in events if e["event"] == "start")
         self.parts = []  # (first frame, path, frames)
         for e in events:
-            if e["event"] == "files" and kind in e:
+            if e["event"] == "files" and e.get(kind):
                 path = Path(folder) / e[kind]
                 if path.exists():
                     self.parts.append((e["frame"], path, (path.stat().st_size - 44) // (3 * self.channels)))

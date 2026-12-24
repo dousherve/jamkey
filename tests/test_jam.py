@@ -104,6 +104,21 @@ def test_recorder_killed():
     assert s["recording"] is None and "unexpectedly" in s["recordProblem"], s
     assert len(read(r.jams()[0] / "voice.wav")) > 4 * 48000; r.p.terminate()
 
+def test_a_damaged_log():
+    """After a power cut, the log may be anything: the helper starts, and what was recorded stays."""
+    r = Rig(48200); start = json.dumps({"event": "start", "wall": time.time(), "device": "Fake", "rate": 48000}).encode()
+    def left(name, log, **files):
+        jam = r.tmp / "jams" / name; jam.mkdir(); log is None or (jam / "log.jsonl").write_bytes(log)
+        for n, size in files.items(): (jam / (n if n[0] == "." else n.replace("_", "."))).write_bytes(bytes(size))
+        (r.tmp / "recording.json").write_text(json.dumps({"folder": str(jam), "pid": 999999}))  # its recorder is gone
+        r.helper(); s = r.rec(); r.p.terminate(); r.p.wait(5); assert not (r.tmp / "recording.json").exists() and s["recording"] is None; return jam, s["recordProblem"]
+    for n, log in enumerate((bytes(500), start[:40], start[:-1], None, start + b"\n" + '{"event": "beat", "title": "\u00e9'.encode()[:-1], b'[]\n{}\n3\n{"event": "start"}\n{"event": "stop", "wall": NaN}\n')):
+        jam, problem = left(f"cut {n}", log, voice_wav=5000, notes_json=2); assert (jam / "voice.wav").stat().st_size == 5000 and "unexpectedly" in problem, (n, problem)
+    assert left("two", b"", voice_wav=44, **{"voice 2_wav": 45})[0].exists() and left("mine", b"", lyrics_txt=5)[0].exists() and left("gone", None)[0].exists() is False
+    assert not left("header only", b"", voice_wav=44, heard_wav=44, **{".DS_Store": 9})[0].exists() and not left("nothing", start[:40])[0].exists()  # nothing was recorded
+    for state in ("[]", "[oops", '{"folder": 3, "pid": 1}', '{"folder": "/", "pid": null}'): (r.tmp / "recording.json").write_text(state); r.helper(); assert r.rec()["recording"] is None; r.p.terminate(); r.p.wait(5)
+    jam = r.jams()[0]; jamlog.add(jam, "star"); jamlog.add(jam, "star"); assert (jam / "log.jsonl").read_bytes().count(b"\n") == 3 and len(jamlog.read(jam)) == 2  # what comes after a line cut short is still read
+
 def test_old_jams_are_kept():
     r = Rig(47970); old = r.tmp / "jams" / "2026-01-01 20.00.00"; old.mkdir(); (old / "voice.wav").write_text("x"); (old / "log.jsonl").write_text("{}")
     os.utime(old / "log.jsonl", (time.time() - 400 * 86400,) * 2)

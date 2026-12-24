@@ -77,6 +77,23 @@ def test_page():
     for bad in (dict(jam="../jams/three", id=A), dict(jam="nope", id=A), dict(jam="three", id="c" * 11)): assert "problem" in r.post("/wave", **bad), bad
     r.p.terminate()
 
+def test_odd_lines():
+    """No line in a jam's log can hide that jam, or the others."""
+    jam = fake_jam("odd"); before = library.describe(jam); fake_jam("odd's neighbour"); good = (jam / "log.jsonl").read_text().split("\n")[:-1]; odd = []; maybe = ("title", "author", "key", "bpm", "heard")
+    for event in {e["event"]: e for e in map(json.loads, good)}.values():
+        for k in event.keys() - {"device"}:
+            for v in (None, [], {}, "x", -1e300, float("nan"), float("inf"), True, [[1]], 10**400):
+                fine = k in maybe and v is None or type(v) is type(event[k]) is str or k == "playing" and v is True or k == "tracks" and v == []
+                if not fine: odd.append(json.dumps({**event, k: v}))
+            if k not in maybe: odd.append(json.dumps({x: y for x, y in event.items() if x != k}))
+    odd += ["", "3", "null", "[]", "{}", "[" * 100000, "\0\0", json.dumps({**json.loads(good[0]), "rate": 0}), *(json.dumps({"event": "beat", "wall": 1, "id": A, "key": key}) for key in ({"root": 12, "mode": "minor"}, {"root": 1}, {"root": 1, "mode": "x"}, {"root": 1, "mode": "major", "note": ""})), good[0][:-9]]
+    (jam / "log.jsonl").write_bytes("\n".join(x for i, o in enumerate(odd) for x in (o, *good[i:i + 1])).encode() + b"\n" + "{\u00e9".encode()[:-1])
+    left = [e for e in jamlog.read(jam) if e not in map(json.loads, good)]; assert not left, left[:5]
+    assert len(odd) > 100 and jamlog.read(jam) == [json.loads(x) for x in good] and library.describe(jam) == before
+    jamlog.write_summary(jam); names = lambda: {j["id"] for j in library.jams()}; assert {"odd", "odd's neighbour"} <= names()
+    (jam / "notes.json").write_text('{"beats": 3}'); assert "odd's neighbour" in names()  # nor anything else in its folder
+    jamlog.add(jam, "beat", id=A, title="One\u2028two\udc00", key=None); assert jamlog.read(jam)[-1]["title"] == "One\u2028two?"
+
 def test_share():
     fake_jam("five"); r = Rig(48140, JAMKEY_JAMS=str(TMP / "jams")).helper(); made = r.post("/share", jam="five", id=A, start=31, end=40); folder = TMP / "jams/Shared"
     assert made == {"name": "Dark type beat (five 0.31-0.40).m4a", "folder": str(folder)} and [p.name for p in folder.iterdir()] == [made["name"]], (made, list(folder.iterdir()))

@@ -17,6 +17,7 @@ from lang import say
 HERE = Path(__file__).resolve().parent
 STATE = Path(os.environ.get("JAMKEY_STATE", HERE.parent / "recording.json"))  # also the recorder's heartbeat
 WHY = {"unplugged": say("The sound card was unplugged. The jam is saved up to there."), "full": say("The disk is almost full. The jam is saved up to there.")}
+HEADER = 44  # bytes of a WAV file before its first sample
 
 lock = threading.RLock()
 folder = pid = since = problem = None
@@ -55,11 +56,26 @@ def follow():
     if not alive:
         if not any(e["event"] in ("stop", "error") for e in events):
             problem = say("The recorder stopped unexpectedly. The jam is saved up to there.")
-            jamlog.write_summary(folder)
+            try:
+                jamlog.write_summary(folder)
+            except Exception as e:  # the disk is full, or gone
+                print("jam:", repr(e), file=sys.stderr, flush=True)
         if since is None:
-            shutil.rmtree(folder, ignore_errors=True)  # nothing was recorded
+            discard(folder)
         folder = pid = since = None
         STATE.unlink(missing_ok=True)
+
+
+def discard(folder):
+    """Remove the folder of a recording that never began. If anything else is in there, sound above all, it stays."""
+    try:
+        files = list(folder.iterdir())
+        if all(f.name in ("log.jsonl", ".DS_Store") or f.name.startswith("._") or f.name in ("voice.wav", "heard.wav") and f.stat().st_size <= HEADER for f in files):
+            for f in files:
+                f.unlink(missing_ok=True)
+            folder.rmdir()
+    except OSError as e:
+        print("jam:", repr(e), file=sys.stderr, flush=True)
 
 
 def status():
@@ -133,7 +149,7 @@ def adopt():
         try:
             state = json.loads(STATE.read_text())
             folder, pid = Path(state["folder"]), int(state["pid"])
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError, TypeError):
             return
         follow()
 
