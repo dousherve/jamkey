@@ -1,5 +1,5 @@
 """The lyrics of made-up jams, where every word is a tone. A pretend transcriber, then the real one on a spoken line if this Mac has it. No internet, no Ableton."""
-import json, os, pathlib, subprocess, sys, tempfile, threading, time, wave
+import json, os, pathlib, subprocess, sys, tempfile, threading, time, types, wave
 TMP = pathlib.Path(tempfile.mkdtemp()); HERE = pathlib.Path(__file__).parent; TOOL, CALLS = TMP / "transcribe", TMP / "calls"
 TOOL.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{HERE}/fake_transcribe.py" "$@"\n'); TOOL.chmod(0o755)
 os.environ.update(JAMKEY_SETTINGS=str(TMP / "settings.json"), JAMKEY_JAMS=str(TMP / "jams"), JAMKEY_TRANSCRIBE=str(TOOL), FAKE_CALLS=str(CALLS))
@@ -101,6 +101,15 @@ def test_in_the_background():
     calls(); r.post("/settings", lyrics="es"); wait(lambda: len(CALLS.read_text().split("\n")) == 3 if CALLS.exists() else False); assert all(c.startswith("es-ES") for c in calls()); wait(lambda: all(j["lyricsState"] is None for j in get().values())); r.p.terminate()  # both saved, not just started
     r = Rig(48410, JAMKEY_JAMS=str(TMP / "server"), FAKE_TRANSCRIBE="fail").helper(); wait(lambda: {j["lyricsState"] for j in r.post("/jams")["jams"]} == {"failed"}); assert len(r.post("/jams")["jams"][0]["beats"][0]["lyrics"]) == 1; r.p.terminate()
     r = Rig(48420, JAMKEY_JAMS=str(TMP / "server"), JAMKEY_TRANSCRIBE="/nothing").helper(); a = r.post("/jams"); assert a["canWrite"] is False and len(a["jams"]) == 2; r.p.terminate()
+
+def test_little_work():
+    """The jams are only listed when there may be a new one to write, and it doesn't wait."""
+    jam = fake_jam("idle", 20, [(A, 1, 19, 0)], line(5, 0)); real, todo, looks, on = time, lyrics.todo, [], [True]
+    def rest(seconds): real.sleep(seconds / 10); on[0] or sys.exit()
+    lyrics.time = types.SimpleNamespace(monotonic=time.monotonic, sleep=rest); lyrics.todo = lambda language: looks.append(language) or todo(language); lyrics.tried.clear()
+    t = threading.Thread(target=lyrics.watch, daemon=True); t.start(); wait(lambda: lyrics.written(jam, "fr")); wait(lambda: not todo("fr")); time.sleep(.5); n = len(looks); time.sleep(2); assert len(looks) == n, looks  # 20 rounds
+    recorder.folder = new = fake_jam("just recorded", 20, [(A, 1, 19, 0)], line(5, 0)); time.sleep(.5); assert not lyrics.written(new, "fr") and len(looks) == n; recorder.folder = None; wait(lambda: lyrics.written(new, "fr"), 5)
+    settings.save(lyrics="en"); wait(lambda: lyrics.written(new, "en") and lyrics.written(jam, "en"), 15); settings.save(lyrics="fr"); on[0] = False; t.join(20); lyrics.time, lyrics.todo = real, todo; lyrics.tried.clear()
 
 def test_the_real_one():
     tool = TMP / "real"; line, voice = "La nuit descend et la ville s'allume", next((v for v in ("Jacques", "Thomas") if v in subprocess.run(["say", "-v", "?"], capture_output=True, text=True).stdout), None)

@@ -223,10 +223,17 @@ def todo(language):
 
 
 def watch():
+    looked = None, 0.0  # how things were when we last looked for a jam to write, and when that was
     while True:
         try:
             language = wanted()
+            now = language, jam.folder, settings.folder("jams"), len(tried)
+            if now == looked[0] and time.monotonic() - looked[1] < 60:  # nothing new. Listing every jam each second would be a lot of work
+                time.sleep(1)
+                continue
+            looked = now, time.monotonic()
             for folder in todo(language)[:1] if language and not jam.folder else []:
+                looked = None, 0.0  # look again after this one
                 try:
                     if write(folder, language):
                         tried[folder, language] = True
