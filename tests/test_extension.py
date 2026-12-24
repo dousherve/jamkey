@@ -47,7 +47,7 @@ function world(answer) {
     setTimeout: (f, ms) => later(f, ms), setInterval: (f, ms) => later(f, ms, ms), clearTimeout: drop, clearInterval: drop, requestAnimationFrame: (f) => later(f, 16), matchMedia: () => new El(), getComputedStyle: () => ({}), innerHeight: 900, devicePixelRatio: 1, screen: {}, localStorage: {},
     location: { pathname: "/", search: "", hash: "#secret", origin: "https://www.youtube.com", href: "https://www.youtube.com/" }, navigator: { language: "en" }, CustomEvent: class {},
     addEventListener: (t, f) => events.addEventListener(t, f), postMessage: (data) => { heard.push(data); events.fire("message", { source: vm.runInContext("globalThis", context), data }); }, importScripts: (f) => vm.runInContext(fs.readFileSync("extension/" + f, "utf8"), context),
-    fetch: (url, o) => request(new URL(url, "http://mac").pathname, JSON.parse(o.body)).then(reply),
+    fetch: (url, o) => url === "manifest.json" ? w.manifest() : request(new URL(url, "http://mac").pathname, JSON.parse(o.body)).then(reply),
     chrome: { i18n: { getUILanguage: () => "en" }, storage: { local: area(stored), session: area(session), onChanged: { addListener: (f) => changes.push(f) } },
       runtime: { sendMessage: ({ path, body }) => request(path, body).catch(() => ({ status: "offline" })), onMessage: { addListener: (f) => { w.message = f; } }, onStartup: { addListener() {} }, getURL: (x) => x },
       action: { setBadgeText: ({ text }) => { w.rec = text; }, setBadgeBackgroundColor() {}, setBadgeTextColor() {}, setIcon() {}, setTitle() {} }, commands: { onCommand: { addListener() {} } },
@@ -265,6 +265,18 @@ def test_rec_in_the_toolbar():
       const says = async (path) => { w.message({ path, body: { id: A } }, { tab: { id: 1 } }, () => {}); await settle(); return w.rec; }; await w.run("extension/background.js");
       assert.equal(w.rec, "REC"); assert.equal(await says("/player"), "REC"); assert.equal(await says("/make"), "REC"); assert(w.alarms.recording); h.recording = null; assert.equal(await says("/status"), ""); h.recording = 1; await says("/status"); h.up = false; assert.equal(await says("/status"), "");
       assert(w.alarms.recording); h.again(); h.recording = 1; w.alarm(); await settle(); assert.equal(w.rec, "REC"); h.recording = null; w.alarm(); await settle(); assert.equal(w.rec, ""); assert(!w.alarms.recording); // Live had only opened another set""")
+
+def test_starts_again_after_an_update():
+    """Chrome runs the files from before until the extension starts again. Never during a jam, nor under an open page."""
+    node(r"""
+      const h = helper(), w = world(h.answer), runtime = w.context.chrome.runtime; let disk = "1.0", pages = [], again = 0;
+      w.manifest = async () => { if (!disk) throw Error("being replaced"); return { json: async () => ({ version: disk }) }; };
+      Object.assign(runtime, { getManifest: () => ({ version: "1.0" }), getContexts: async () => pages, reload: () => { again++; } });
+      const later = async () => { await w.wait(11000); w.message({ path: "/status" }, {}, () => {}); await settle(); return again; };
+      await w.run("extension/background.js"); assert.equal(await later(), 0);
+      disk = null; assert.equal(await later(), 0); disk = "1.1"; h.recording = { seconds: 3 }; assert.equal(await later(), 0);
+      h.recording = null; pages = [{}]; assert.equal(await later(), 0); pages = []; h.up = false; assert.equal(await later(), 0); h.up = true; assert.equal(await later(), 1);
+    """)
 
 def test_orders_without_a_pause():
     node(r"""
