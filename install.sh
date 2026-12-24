@@ -232,8 +232,8 @@ Branche son disque, ou choisis un autre dossier dans les réglages de Live, sous
   { same helper "$APP/helper" && same live/jamkey "$SCRIPTS/jamkey" && [ "$(readlink "$APP/venv")" = "${env##*/}/venv" ]; } || new_script=yes
   if ! same extension "$APP/extension"; then
     new_page=yes
-    # It starts again when its version changes (background.js). One that can't do it yet takes a click.
-    if grep -qs runtime.reload "$APP/extension/background.js" && [ "$(version extension)" != "$(version "$APP/extension")" ]; then new_page=itself; fi
+    # It starts again when its version changes (background.js). The ones up to 0.23.2 often didn't notice: they take a click.
+    if grep -qs onFocusChanged "$APP/extension/background.js" && [ "$(version extension)" != "$(version "$APP/extension")" ]; then new_page=itself; fi
   fi
   trap '' INT TERM HUP
   for f in venv helper extension templates transcribe; do swap "$APP/$f"; done
@@ -466,7 +466,8 @@ after_update() { # after_update NEW_SCRIPT NEW_EXTENSION
   fi
   if [ "$2" = itself ]; then
     step "In Chrome, reload your YouTube tabs" "Dans Chrome, recharge tes onglets YouTube"
-    line "jamkey's extension starts again by itself, as soon as Live is open." "L'extension de jamkey redémarre toute seule, dès que Live est ouvert."
+    line "First, with Live open, come back to Chrome: jamkey's extension starts again by itself. The tabs then say \"jamkey: reload this page\"." \
+      "D'abord, avec Live ouvert, reviens dans Chrome : l'extension de jamkey redémarre toute seule. Les onglets affichent alors « jamkey : recharge la page »."
   elif [ "$2" ]; then
     step "In Chrome, open chrome://extensions and press the reload arrow on jamkey" "Dans Chrome, ouvre chrome://extensions et clique sur la flèche qui recharge jamkey"
     line "Then reload your YouTube tabs." "Puis recharge tes onglets YouTube."

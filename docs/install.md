@@ -144,9 +144,11 @@ curl -fsSL https://jamkey.dousherve.fr/install.sh | bash
 It asks nothing, and your settings, jams and templates stay as they are. At the end, it says which of these are left to do:
 
 1. Quit Live and open it again.
-2. Reload your YouTube tabs. The extension starts again by itself once Live is open.
+2. With Live open, come back to Chrome: the extension starts again by itself. Then reload your YouTube tabs.
 
-From version 0.21.0 or older, there's one more step, for the last time: in `chrome://extensions`, click the reload arrow on jamkey before you reload the tabs.
+The extension waits while you record, while its settings are open, and while you're typing, listening or choosing a passage in the Jams page. Otherwise that page comes back by itself, where you were.
+
+From version 0.23.2 or older, there's one more step, for the last time: in `chrome://extensions`, click the reload arrow on jamkey before you reload the tabs.
 
 If you installed from a clone, run `git pull`, then `./install.sh`.
 

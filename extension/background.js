@@ -4,7 +4,7 @@ importScripts("lang.js");
 const PATHS = new Set(["/play", "/beat", "/choose", "/stop", "/position", "/record", "/status", "/singer", "/star", "/open", "/player", "/make", "/download"]);
 const HELPER = "http://127.0.0.1:47810";
 
-const ask = async (path, body = {}) => {
+const ask = async (path, body = {}, updating = false) => {
   let answer;
   try {
     const r = await fetch(HELPER + path, {
@@ -21,23 +21,82 @@ const ask = async (path, body = {}) => {
   }
   const offline = answer.status === "offline";
   if ("recording" in answer || offline) showRecording(!!answer.recording, offline); // some answers don't say
-  if (answer.recording === null) update().catch(() => {}); // the installer is replacing the files right now: next time
+  if (answer.recording === null && !updating) look();
   return answer;
 };
 
-// The installer puts new files in the extension's folder, but Chrome still runs the old ones. Start again with the new ones,
-// unless a page of ours is open: it would close. The badge then asks to reload YouTube's page.
-let looked = 0;
-const update = async () => {
-  if (Date.now() - looked < 10000) return;
-  looked = Date.now();
-  const { version } = await (await fetch(chrome.runtime.getURL("manifest.json"))).json();
-  if (version === chrome.runtime.getManifest().version) return;
-  if (!(await chrome.runtime.getContexts({ contextTypes: ["TAB", "POPUP"] })).length) chrome.runtime.reload();
+// The installer puts new files in the extension's folder, but Chrome still runs the old ones: start again with the new ones.
+// Look when something happens in Chrome, at most every 10 seconds. What's in the way may be over in a moment: a page that's closing still counts as open.
+const RUNNING = chrome.runtime.getManifest().version;
+let looking = null, next = 0, tries = 0;
+const look = () => {
+  tries = 3;
+  looking ??= setTimeout(async function now() {
+    const blocked = await update().then(() => false, () => true);
+    next = Date.now() + (blocked ? 2000 : 10000);
+    looking = blocked && --tries > 0 ? setTimeout(now, 2000) : null;
+  }, Math.max(300, next - Date.now()));
 };
+chrome.runtime.onConnect.addListener((popup) => popup.onDisconnect.addListener(look)); // it's closed
+chrome.tabs.onActivated.addListener(look);
+chrome.tabs.onCreated.addListener(look);
+chrome.tabs.onRemoved.addListener(look);
+chrome.windows.onFocusChanged.addListener((id) => id !== chrome.windows.WINDOW_ID_NONE && look());
+
+const contexts = (type) => chrome.runtime.getContexts({ contextTypes: [type] });
+// Throws when it isn't the moment.
+const update = async () => {
+  const file = (path) => fetch(chrome.runtime.getURL(path)); // throws when it isn't there
+  const { version, background, action, content_scripts: scripts } = await (await file("manifest.json")).json();
+  if (version === RUNNING) return;
+  if ((await chrome.storage.local.get("tried")).tried === version) return; // it did start again, and Chrome kept the old one
+  for (const path of [background.service_worker, action.default_popup, "jams.html", ...scripts.flatMap((s) => s.js)]) await file(path);
+  const calm = async () => {
+    // Offline isn't enough: what records goes on while Live opens another set.
+    if (choosing || (await contexts("POPUP")).length || (await ask("/status", {}, true)).recording !== null) throw Error("busy");
+  };
+  await calm();
+  // The Jams pages would close. Each one says what it shows, or that it's busy: then it calls again when it's done (jams.js).
+  const pages = [];
+  for (const { tabId: tab } of await contexts("TAB")) {
+    const shows = await chrome.tabs.sendMessage(tab, { order: "leave" });
+    if (!shows) throw Error("busy");
+    pages.push({ tab, shows });
+  }
+  await chrome.storage.local.set({ tried: version, parked: { at: Date.now(), pages } });
+  try {
+    // Their tabs stay where they are if they show something else meanwhile. Not about:blank: from here, it would still be ours.
+    for (const { tab } of pages) {
+      if (!(await chrome.tabs.sendMessage(tab, { order: "leave" }))) throw Error("busy");
+      await chrome.tabs.update(tab, { url: "chrome://newtab/" });
+    }
+    for (let n = 0; (await contexts("TAB")).length; n++) {
+      if (n > 20) throw Error("open");
+      await new Promise((done) => setTimeout(done, 100));
+    }
+    await calm();
+  } catch (e) {
+    await new Promise((done) => setTimeout(done, 500)); // the last one may still be leaving
+    await chrome.storage.local.remove("tried");
+    await comeBack();
+    throw e;
+  }
+  chrome.runtime.reload();
+};
+const comeBack = async () => {
+  const { parked, tried } = await chrome.storage.local.get({ parked: null, tried: null });
+  if (tried === RUNNING) await chrome.storage.local.remove("tried");
+  if (!parked) return;
+  await chrome.storage.local.remove("parked");
+  if (Date.now() - parked.at > 60000) return; // that tab may be another one by now
+  const open = (await contexts("TAB")).map((c) => c.tabId);
+  for (const { tab, shows } of parked.pages) if (!open.includes(tab)) chrome.tabs.update(tab, { url: `${chrome.runtime.getURL("jams.html")}#${encodeURIComponent(JSON.stringify(shows))}` }).catch(() => {}); // closed meanwhile
+};
+comeBack();
 
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (msg.path === "/folder" && sender.origin === location.origin) return void chooseFolder(msg.body);
+  if (msg.path === "/look") return void look(); // the Jams page is no longer busy
   if (msg.path === "/live") {
     openLive().then(() => ask("/status")).then(respond);
     return true;
@@ -105,13 +164,16 @@ const openLive = async () => {
 };
 
 // The Mac's folder dialog closes the settings sheet: bring it back afterwards, with the answer.
+let choosing = false;
 const chooseFolder = async (body) => {
+  choosing = true;
   let answer = await ask("/folder", body);
   while (answer.choosing) {
     await new Promise((done) => setTimeout(done, 500));
     answer = await ask("/settings");
   }
-  chrome.action.openPopup().catch(() => {}); // still open, or Chrome isn't in front any more
+  await chrome.action.openPopup().catch(() => {}); // still open, or Chrome isn't in front any more
+  choosing = false;
 };
 
 // "REC" on the toolbar icon, wherever you are in Chrome. The alarm notices when Live is closed meanwhile, or back with another set: the recording may still be going on.

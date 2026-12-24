@@ -2,6 +2,9 @@ const $ = (s) => document.querySelector(s);
 const on = $("#on"), keep = $("#keep"), quality = $("#quality"), forget = $("#forget"), switches = [$("#tempo"), $("#jamBeats")], folders = document.querySelectorAll("[data-folder]");
 let recording = null; // when the recording started
 speak(document);
+// An update waits until this is closed (background.js). Chrome may put that script to sleep meanwhile.
+const stay = () => chrome.runtime.connect().onDisconnect.addListener(stay);
+stay();
 
 // The switch is Chrome's. Everything else belongs to the helper, which runs while Ableton is open.
 async function ask(path, body = {}) {

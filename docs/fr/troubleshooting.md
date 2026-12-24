@@ -26,6 +26,7 @@ Pour Live, le nom français vient en premier, et le nom anglais entre parenthès
 | “« … » est ouvert dans Ableton : sa tonalité reste”, avec le nom de ton projet | Ouvre un nouveau set dans Live pour refaire une jam. Si c'est déjà un nouveau set, il y a un clip audio dans ton template : enlève-le et enregistre à nouveau le template. |
 | « Pas trouvée, choisis-la ici » | YouTube refuse parfois le téléchargement. Clique sur **Réessayer**, ou choisis la tonalité toi-même. Si ça continue, attends quelques minutes : jamkey récupère une version plus récente de l'outil qui télécharge. Ensuite, [mets jamkey à jour](install.md#mettre-à-jour). |
 | « jamkey : recharge la page » | L'extension a été mise à jour ou rechargée. Recharge l'onglet YouTube. |
+| Chrome a encore la version d'avant après une mise à jour | Avec Live ouvert et sans enregistrement en cours, ferme les réglages de jamkey et la page Jams, puis change d'onglet : l'extension redémarre en 10 secondes environ. Sinon, clique sur la flèche qui recharge jamkey dans `chrome://extensions`. |
 | « Redémarre Ableton Live pour finir la mise à jour de jamkey. » | Quitte Live et rouvre-le : il utilise encore la version d'avant. |
 | « Pas de micro dans Ableton. Carte son branchée ? » | Live ne peut pas armer une piste sans carte son. Branche-la, et choisis-la dans **Réglages > Audio** (**Settings > Audio**), dans Live. |
 

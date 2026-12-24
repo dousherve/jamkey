@@ -149,9 +149,11 @@ curl -fsSL https://jamkey.dousherve.fr/install.sh | bash
 Elle ne demande rien, et tes réglages, tes jams et tes templates restent comme ils sont. À la fin, elle te dit ce qu'il reste à faire parmi ces étapes :
 
 1. Quitte Live et rouvre-le.
-2. Recharge tes onglets YouTube. L'extension redémarre toute seule une fois Live ouvert.
+2. Avec Live ouvert, reviens dans Chrome : l'extension redémarre toute seule. Puis recharge tes onglets YouTube.
 
-Depuis la version 0.21.0 ou une plus ancienne, il y a une étape de plus, pour la dernière fois : dans `chrome://extensions`, clique sur la flèche qui recharge jamkey avant de recharger les onglets.
+L'extension attend pendant un enregistrement, quand ses réglages sont ouverts, et quand tu écris, écoutes ou choisis un passage dans la page Jams. Sinon, cette page revient toute seule, là où tu en étais.
+
+Depuis la version 0.23.2 ou une plus ancienne, il y a une étape de plus, pour la dernière fois : dans `chrome://extensions`, clique sur la flèche qui recharge jamkey avant de recharger les onglets.
 
 Si tu as installé depuis un clone, lance `git pull`, puis `./install.sh`.
 
