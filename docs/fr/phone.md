@@ -8,7 +8,7 @@ Tu peux enregistrer, mettre une étoile, choisir qui chante et la tonalité, lan
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/phone-dark.webp">
-  <img alt="La page du téléphone : un champ de recherche, la prod avec sa tonalité et son BPM, la position, recommencer, pause et suivante, le volume, un grand bouton pour Nova, dont le micro est allumé, et un pour Juno en dessous, une étoile, et le bouton rouge d'enregistrement qui dit Maintiens pour arrêter." src="images/phone-light.webp" width="320">
+  <img alt="La page du téléphone : un champ de recherche, la prod avec sa tonalité et son BPM, la position, recommencer, pause et suivante, le volume, un grand bouton pour Nova, dont le micro est allumé, et un pour Juno en dessous, avec un petit micro barré dans le coin, une étoile, et le bouton rouge d'enregistrement qui dit Maintiens pour arrêter." src="images/phone-light.webp" width="320">
 </picture>
 
 1. Sur le Mac, clique sur l'icône de jamkey dans la barre d'outils de Chrome, puis sur **Contrôle par téléphone**, et active-le. Live doit être ouvert. Si le Mac demande d'accepter les connexions entrantes, autorise-les.
@@ -20,7 +20,7 @@ Plusieurs téléphones peuvent s'en servir en même temps : chacun scanne le cod
 ## Ce qu'il y a sur la page
 
 - **Enregistrer :** touche une fois pour commencer. Pour arrêter, garde le doigt sur le bouton rouge un instant : comme ça, un doigt qui traîne ne coupe pas une jam en deux.
-- **Micro :** il ne s'allume que si tu touches un nom. Jamais en ouvrant la page, ni en enregistrant.
+- **Micro :** il ne s'allume que si tu touches un nom. Jamais en ouvrant la page, ni en enregistrant. Un petit micro barré dans le coin veut dire qu'il est coupé.
 - **Position :** glisse sur la barre au-dessus des boutons pour aller ailleurs dans la prod. Elle saute quand tu lâches.
 - **Volume :** glisse pour régler le volume de la vidéo YouTube, le même que celui de YouTube. Le haut-parleur coupe le son, et le remet. Sur les deux barres, toucher sans glisser ne fait rien.
 - **Chercher une prod :** tape un artiste, une ambiance ou un style ; jamkey ajoute « type beat ». Touche une prod pour la lancer tout de suite, ou **Lire ensuite** pour la mettre en attente : elle part quand celle-ci se termine, ou quand tu touches le bouton suivant. Avant de taper, tu vois les dernières prods que tu as jouées.
@@ -33,7 +33,7 @@ Plusieurs téléphones peuvent s'en servir en même temps : chacun scanne le cod
 - **L'écran reste allumé** dès que tu as touché la page une fois, tant qu'elle est ouverte.
 - **À l'horizontale :** tourne le téléphone. Les micros et Enregistrer passent d'un côté, la prod de l'autre.
 - **Français ou anglais :** la page suit la langue du téléphone. Pour la changer, touche le logo de jamkey. Chaque téléphone garde la sienne.
-- **Sur l'écran d'accueil d'un iPhone :** avec la page ouverte dans Safari, touche Partager, puis **Sur l'écran d'accueil**. jamkey s'ouvre alors en plein écran, comme une app, tant que Live est ouvert. Si tu cliques sur **Déconnecter** sur le Mac, scanne le nouveau code, ajoute à nouveau la page, et supprime l'ancienne icône. S'il y a un vide dans la page quand tu tournes le téléphone, c'est que l'icône est une ancienne : supprime-la et ajoute-la à nouveau.
+- **Sur l'écran d'accueil d'un iPhone :** avec la page ouverte dans Safari, touche Partager, puis **Sur l'écran d'accueil**. jamkey s'ouvre alors en plein écran, comme une app, tant que Live est ouvert. Si tu cliques sur **Déconnecter** sur le Mac, scanne le nouveau code, ajoute à nouveau la page, et supprime l'ancienne icône. Si Enregistrer est coupé quand tu ouvres jamkey avec le téléphone à l'horizontale, remets-le droit. Si ça revient à chaque fois, c'est que l'icône est une ancienne : supprime-la et ajoute-la à nouveau.
 
 ## Est-ce que c'est sûr ?
 
