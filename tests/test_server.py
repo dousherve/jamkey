@@ -81,6 +81,7 @@ def test_odd_requests():
     assert raw(r, "/status", b"{}", **{"Content-Length": "-1"}) == raw(r, "/status", b"{}", **{"Content-Length": "x"}) == raw(r, "/player", b'{"tab": 1, "next": [1]}') == 400 and refused(r, "/play", id="é" * 11, title="x") == 400 and raw(r, "/status", b"{}") == 200; stop(r)
 
 def test_a_real_beat():
+    if os.environ.get("JAMKEY_NO_YOUTUBE"): return print("skipped: YouTube refuses the servers that run these tests")
     threading.Thread(target=fake_live, args=(47911,), daemon=True).start()
     tmp = tempfile.mkdtemp(); env = {**os.environ, "JAMKEY_PORT": "47910", "JAMKEY_LIVE_PORT": "47911", "JAMKEY_CACHE": tmp + "/b.json", "JAMKEY_JAMS": tmp + "/jams", "JAMKEY_STATE": tmp + "/recording.json", "JAMKEY_SETTINGS": tmp + "/settings.json"}
     p = subprocess.Popen([sys.executable, str(ROOT / "helper/server.py")], env=env, stdout=subprocess.PIPE)
