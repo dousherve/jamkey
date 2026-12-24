@@ -66,6 +66,7 @@
   .several .line { grid-template-columns: 34px var(--who) 1fr }
   .line .soft { font-variant-numeric: tabular-nums }
   .who { overflow: hidden; color: var(--soft); font-size: 13px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis }
+  .who.same { margin: -4px 0; background: linear-gradient(color-mix(in srgb, currentColor 50%, transparent) 0 0) 4px / 2px 100% no-repeat }
   .line[aria-current="true"], .line[aria-current="true"]:hover { background: color-mix(in srgb, var(--green) 22%, transparent) }
   .tools { display: flex; align-items: center; gap: 4px; min-height: 28px }
   .tools button { height: 28px; padding: 0 8px; background: transparent; color: var(--soft) }

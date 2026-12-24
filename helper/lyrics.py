@@ -16,7 +16,6 @@ import jam
 import jamlog
 import settings
 import sound
-from lang import say
 
 TOOL = Path(os.environ.get("JAMKEY_TRANSCRIBE", Path(__file__).resolve().parent.parent / "transcribe"))
 LANGUAGES = {"fr": "fr-FR", "en": "en-US", "es": "es-ES", "de": "de-DE", "it": "it-IT", "pt": "pt-PT"}
@@ -73,14 +72,22 @@ def view(folder):
 
 
 def phrases(folder, voice):
-    """Where somebody sang on a beat, in pieces that aren't too long. What you say between two beats isn't lyrics."""
+    """Where somebody sang on a beat, in pieces that aren't too long. What you say between two beats isn't lyrics, nor with every mic off."""
     beats = []
     for a, b in sorted((s["start"], s["end"]) for b in jamlog.beats(folder) if b["title"] for s in b["spans"]):
         if beats and a - beats[-1][1] < 0.1:  # you jumped in the beat, maybe in the middle of a word
             beats[-1][1] = max(b, beats[-1][1])
         else:
             beats.append([a, b])
-    left = [(max(a, x), min(b, y)) for a, b in sound.singing(voice) for x, y in beats]
+    turns = []
+    for a, b, who in jamlog.singers(folder):
+        if who == "":
+            continue
+        if turns and turns[-1][1] == a:  # from one singer to the other, maybe in the middle of a phrase
+            turns[-1][1] = b
+        else:
+            turns.append([a, b])
+    left = [(max(a, x, i), min(b, y, j)) for a, b in sound.singing(voice) for x, y in beats for i, j in turns]
     left = sorted(((a, b) for a, b in left if b - a > 0.4), reverse=True)
     out = []
     while left:
@@ -235,13 +242,15 @@ def readable(lines):
     for x in lines:
         if x["singer"] != who:
             who = x["singer"]
-            out.append(f"{who or say('Mic off').translated(settings.mac_language())}:")
+            out.append(f"{who}:")
         out.append(f"{jamlog.clock(x['at'])}  {x['text']}")
     return out
 
 
 def with_singers(found, turns):
-    return [{"at": a, "end": b, "text": text, "singer": next((who for x, y, who in turns if x <= (a + b) / 2 < y), None)} for a, b, text in found]
+    """Without what was said while every mic was off: jamkey used to write that too."""
+    lines = [{"at": a, "end": b, "text": text, "singer": next((who for x, y, who in turns if x <= (a + b) / 2 < y), None)} for a, b, text in found]
+    return [x for x in lines if x["singer"] != ""]
 
 
 def todo(language):

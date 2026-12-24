@@ -404,9 +404,9 @@ function drawBeat(jam, beat, words) {
     playing?.show();
   };
 
-  // The lyrics: a few lines, which follow what you hear, or all of them. "": said while every mic was off.
-  const whose = (l) => (l.singer === "" ? t("Mic off") : plain(l.singer ?? ""));
-  const lines = beat.lyrics ?? [], several = new Set(jam.beats.flatMap((b) => b.singers)).size > 1 || lines.some((l) => l.singer === ""), more = $(".more", el), copy = $(".copy", el);
+  // The lyrics: a few lines, which follow what you hear, or all of them.
+  const whose = (l) => plain(l.singer ?? "");
+  const lines = beat.lyrics ?? [], several = new Set(jam.beats.flatMap((b) => b.singers)).size > 1, more = $(".more", el), copy = $(".copy", el);
   const rows = lines.map((l) => {
     const row = document.createElement("button"), [at, name, text] = ["soft", "who", "words"].map((c) => { const s = document.createElement("span"); s.className = c; return s; });
     row.className = "line";
@@ -429,7 +429,12 @@ function drawBeat(jam, beat, words) {
       row.ariaCurrent = i === current ? "true" : null;
       row.hidden = !(all || (hits.size ? hits.has(i) : i >= first && i < first + FEW));
       if (row.hidden) return;
-      if (several) $(".who", row).textContent = lines[i].singer === before ? "" : whose(lines[i]);
+      if (several) { // a line down from the name while it's the same singer
+        const name = $(".who", row), same = !!before && lines[i].singer === before;
+        name.textContent = same ? "" : whose(lines[i]);
+        name.title = whose(lines[i]);
+        name.classList.toggle("same", same);
+      }
       before = lines[i].singer;
     });
     more.hidden = few;
