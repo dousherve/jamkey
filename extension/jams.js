@@ -1,6 +1,10 @@
 const $ = (s, from = document) => from.querySelector(s);
 const PLAY = "M4 2.2v11.6L13.5 8z", PAUSE = "M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z";
 const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":").replace(/^0:0?/, "");
+const duration = (s) => { // clock is for a moment, this for how long: "1 h 5 min", "6 min 12 s", "37 s"
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return [h && `${h}\u00a0h`, m && `${m}\u00a0min`, !h && (s % 60 >= 1 || !m) && `${Math.floor(s % 60)}\u00a0s`].filter(Boolean).join("\u00a0");
+};
 const plain = (track) => track.replace(/^\d+\s+/, ""); // Live shows "2 Nova" for the second track
 speak(document);
 
@@ -134,7 +138,7 @@ function askDelete(jam, beat) {
   asked = { jam: jam.id, id: beat?.id, whole: !beat || last };
   say($("h2", question), () => t("Delete “{name}”?", { name: beat?.title ?? (jam.name || day(new Date(jam.start))) }));
   say($(".what", question), () => (last ? t("It's the last beat of this jam, so the whole jam goes to the Trash, with its lyrics and notes.") : !beat ? t("The whole jam goes to the Trash, with its lyrics and notes.")
-    : t("Everything recorded over this beat ({time} in all) is erased from the jam, with its lyrics, star and note. A copy goes to the Trash first.", { time: clock(beat.length) })));
+    : t("Everything recorded over this beat ({time} in all) is erased from the jam, with its lyrics, star and note. A copy goes to the Trash first.", { time: duration(beat.length) })));
   wrongDelete();
   question.showModal();
 }
@@ -274,7 +278,7 @@ function drawJam(jam, words) {
   name.addEventListener("change", () => { jam.name = name.value.trim(); keep(jam, { name: jam.name }); });
   name.addEventListener("keydown", (e) => e.key === "Enter" && name.blur());
   const singers = [...new Set(jam.beats.flatMap((b) => b.singers))].map(plain);
-  const sayAbout = say($(".soft", el), () => [(jam.name ? `${day(date)}, ` : "") + hour(date), t("{time} long", { time: clock(jam.length) }), listed(singers), el.classList.contains("shut") && count(jam.beats.length, "{n} beat", "{n} beats")].filter(Boolean).join(" · "));
+  const sayAbout = say($(".soft", el), () => [(jam.name ? `${day(date)}, ` : "") + hour(date), t("{time} long", { time: duration(jam.length) }), listed(singers), el.classList.contains("shut") && count(jam.beats.length, "{n} beat", "{n} beats")].filter(Boolean).join(" · "));
   $(".show", el).addEventListener("click", () => post("/show", { jam: jam.id }));
   // Folded, it's only hidden: what's playing or being made goes on. Waveforms load when they can be seen.
   const arrow = $(".arrow", el), sayArrow = say(arrow, () => (shut.has(jam.id) ? t("Unfold (Option-click: all jams)") : t("Fold (Option-click: all jams)")), "title");
@@ -317,7 +321,7 @@ function drawBeat(jam, beat, words) {
   translate(el);
   write($(".title", el), $(".title", el).title = beat.title, words);
   const about = document.createTextNode("");
-  say(about, () => [beat.key ? keyName(beat.key) : t("Chromatic"), beat.bpm && `${bpmText(beat.bpm)} BPM`, beat.sung >= 1 ? t("{who} for {time}", { who: listed(beat.singers.map(plain)) || t("Voice"), time: clock(beat.sung) }) : ""].filter(Boolean).join(" · "), "data");
+  say(about, () => [beat.key ? keyName(beat.key) : t("Chromatic"), beat.bpm && `${bpmText(beat.bpm)} BPM`, beat.sung >= 1 ? t("{who} for {time}", { who: listed(beat.singers.map(plain)) || t("Voice"), time: duration(beat.sung) }) : ""].filter(Boolean).join(" · "), "data");
   const author = document.createElement("span");
   write(author, beat.author ? ` · ${beat.author}` : "", words);
   $(".soft", el).append(about, author);

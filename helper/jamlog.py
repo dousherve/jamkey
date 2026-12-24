@@ -201,13 +201,19 @@ def clock(s):
     return f"{s // 3600}:{s // 60 % 60:02}:{s % 60:02}" if s >= 3600 else f"{s // 60}:{s % 60:02}"
 
 
+def duration(s):
+    """clock is for a moment, this for how long: "1 h 5 min", "6 min 12 s", "37 s"."""
+    h, m, s = int(s) // 3600, int(s) // 60 % 60, int(s) % 60
+    return " ".join([f"{h} h"] * (h > 0) + [f"{m} min"] * (m > 0) + [f"{s} s"] * (not h and (s > 0 or not m)))
+
+
 def write_summary(folder, without=None):
     """prods.txt, for people. without: a beat that's being deleted."""
     events = read(folder)
     start, stop = (next((e for e in events if e["event"] == n), None) for n in ("start", "stop"))
     if not start:
         return
-    length = f", {clock(stop['frame'] / start['rate'])} long" if stop else ""
+    length = f", {duration(stop['frame'] / start['rate'])} long" if stop else ""
     lines = [f"Jam of {time.strftime('%Y-%m-%d, %H:%M', time.localtime(start['wall']))}{length}", ""]
     for b in beats(folder):
         if b["id"] == without:
