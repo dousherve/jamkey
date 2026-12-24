@@ -37,10 +37,10 @@ curl -fsSL https://jamkey.dousherve.fr/install.sh | bash
 
 Cette ligne télécharge un script et le lance. Tu peux [le lire avant](https://github.com/dousherve/jamkey/blob/main/install.sh).
 
-Il télécharge ce dont jamkey a besoin, environ 125 Mo, en quelques minutes. Il ne demande aucun mot de passe. La première fois, il te propose aussi un **template**, le set d'où partent tes jams :
+Il télécharge ce dont jamkey a besoin, environ 125 Mo, en quelques minutes. Il ne demande aucun mot de passe, et parle français si c'est la première langue de ton Mac, anglais sinon. La première fois, il te propose aussi un **template**, le set d'où partent tes jams :
 
 - Si tu as déjà des templates dans Live, il demande avant d'en ajouter un, et n'ajoute rien si tu ne dis pas oui. Il ne remplace jamais un des tiens.
-- Il trouve quel AutoTune tu as. Si tu en as plusieurs, il demande lequel tu utilises.
+- Il trouve quel AutoTune tu as. Si tu en as plusieurs, il demande lequel tu utilises. Si AutoTune n'est là qu'en VST3, il ne peut pas ajouter de template, parce qu'il lui faut l'Audio Unit. Prends alors [un set à toi](#utiliser-ton-propre-template), où le VST3 marche aussi. Ou rouvre l'installateur d'AutoTune, choisis l'Audio Unit (AU), et relance la commande avec [`--template yes`](#répondre-à-lavance).
 - Il demande qui chante : un ou deux noms. Les pistes prennent ces noms, et les prises aussi. Si tu appuies juste sur Entrée, elles s'appellent Voice 1 et Voice 2.
 
 Le template s'appelle `jamkey (AutoTune)`, `jamkey (AutoTune Advanced)` ou `jamkey (Auto-Tune Artist)`. Il a une piste pour la prod et une pour chaque voix, avec AutoTune et uniquement des effets de Live.
@@ -57,6 +57,7 @@ curl -fsSL https://jamkey.dousherve.fr/install.sh | bash -s -- --template advanc
 
 - `--template` suivi de `autotune`, `advanced`, `artist`, `yes` (le meilleur pour ce Mac) ou `no` (aucun). Ça marche aussi plus tard, pour ajouter un template après une mise à jour ou une fois AutoTune installé.
 - `--singers` suivi d'un ou deux noms, entre guillemets droits, séparés par une virgule.
+- `--lang` suivi de `en` ou `fr` : la langue à parler, au lieu de celle du Mac.
 - `--yes` ne demande rien et prend les réponses habituelles : un template si tu n'en as pas, avec le meilleur AutoTune de ce Mac.
 
 ## 2. Règle Live
