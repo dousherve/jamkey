@@ -188,6 +188,7 @@ let recording = null; // when the recording started
 let singers = []; // the voice tracks in Live, and who is armed
 let project = null; // the saved set open in Live, if any: jamkey changes nothing in it
 let helper = {}; // which one answered last, and the beat it was following: { run, current }
+let opened = null; // the same for the project that's ready in Live: "run beat", or null before the first answer
 let changed = -Infinity; // when the language did
 let notice = { say: () => "", until: 0 }; // problem: what the helper said, if it's from there
 
@@ -205,6 +206,12 @@ function hearRecording(b, asked = false, before = recording) {
   if (b.run) helper = { run: b.run, current: b.current };
   if (b.singers) [singers, project] = [b.singers, b.project];
   if (notice.problem && b.recordProblem && Date.now() < changed + 1500) notice.problem = b.recordProblem; // the same one, in the other language
+  // The project of the beat you're hearing is ready in Live: over to you. Not while Live asks whether to save the open set: that one is still there.
+  if (b.run) {
+    const ready = `${b.run} ${b.open ?? ""}`, before = opened;
+    opened = ready;
+    if (before && before !== ready && b.open && b.open === here()?.id && !b.recording && heard()) video().pause();
+  }
   const problem = b.recordProblem && (asked || (recording && b.recordProblem !== notice.problem));
   if (problem) notice = { say: () => notice.problem, problem: b.recordProblem, until: Date.now() + 10000 };
   else if (asked && before && !b.recording) notice = { say: () => (b.jams ? t("Saved in {folder}", { folder: b.jams }) : t("Jam saved")), until: Date.now() + 10000 };

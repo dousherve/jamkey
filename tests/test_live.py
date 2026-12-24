@@ -90,7 +90,7 @@ def test_new_set():
 def test_saved_set():
     song, live = opened("/Users/me/Music/My song Project/My song.als"); before = state(song)
     assert all(a["voices"] == a["tempo"] == 0 and a["project"] == "My song" for a in everything(live))
-    assert state(song) == before and ask(live, ask="singers") == {"singers": [{"name": "LH", "armed": True}, {"name": "Napp", "armed": False}], "project": "My song"}
+    assert state(song) == before and ask(live, ask="singers") == {"singers": [{"name": "LH", "armed": True}, {"name": "Napp", "armed": False}], "project": "My song", "open": None}
     live.disconnect()
 
 
@@ -180,6 +180,17 @@ def test_slow_plug_ins():
     for _ in range(80): live.update_display()
     assert late[1].sets == 0 and song.tracks[1].devices[0].parameters[0].value == 5; live.disconnect()  # saved meanwhile: it's theirs
     song, live = project(plan={"clips": []}, ticks=12); Path(song.file_path).write_bytes(b"saved by hand"); [live.update_display() for _ in range(100)]; assert not song.tracks[0].arrangement_clips and song.root_note == 7; live.disconnect()  # or even before the beat was there
+
+
+def test_ready():
+    """Which beat's project is open, once there's nothing left to add. YouTube pauses then, not before."""
+    beat = lambda live: ask(live, ask="singers")["open"]
+    song, live = project(plan={"id": "a" * 11}, ticks=12); assert beat(live) is None and not song.tracks[0].arrangement_clips
+    while not any("filled" in w for w in song.log): assert beat(live) is None or "filled" in song.log[-1]
+    assert beat(live) == "a" * 11 and song.tracks[0].arrangement_clips; live.disconnect()
+    song, live = project(plan={"id": "a" * 11, "size": 9}); assert beat(live) == "a" * 11 and not song.tracks[0].arrangement_clips; live.disconnect()  # yours by now, and open again
+    for path in ("", "/Users/me/My song.als"): song, live = opened(path); assert beat(live) is None; live.disconnect()
+    broken = Track("Beat", tuned=False); broken.create_audio_clip = lambda *a: 1 / 0; song, live = project([broken, voice("LH")], {"id": "a" * 11}); assert beat(live) is None and "couldn't finish" in song.shown[-1]; live.disconnect()
 
 
 if __name__ == "__main__":

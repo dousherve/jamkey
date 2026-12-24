@@ -88,6 +88,7 @@ jamkey only changes a new set, one that was never saved. Once a set is saved, it
 You don't need to record a jam to work on a beat. Click the arrow next to the BPM, on YouTube:
 
 - **Open in Ableton:** downloads the beat, makes a project from your template and opens it. The beat is on the first track without AutoTune, and Live's tempo and key are set. The audio is in the project's own `Samples` folder, and `Beat.txt` has the producer's name and link.
+  When the project is ready in Live, the beat pauses on YouTube. If Live asks whether to save the open set, it keeps playing until you answer.
 - **Download the beat:** saves only the beat, as a WAV file. Click the folder in the message to see it in the Finder.
 
 Good to know:

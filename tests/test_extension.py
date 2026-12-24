@@ -57,9 +57,9 @@ function world(answer) {
 // The helper, as far as the extension can tell. Live starts another one with every set: again().
 function helper(more = {}) {
   let runs = 1;
-  const h = { up: true, run: "run1", current: null, voices: 2, project: null, recording: null, beats: {}, ...more,
-    again: () => { Object.assign(h, { up: true, run: `run${++runs}`, current: null, beats: {}, project: null, voices: 2 }); },
-    status: () => ({ recording: h.recording, recordProblem: null, singers: [{ name: "LH", armed: false }], project: h.project, run: h.run, current: h.current }),
+  const h = { up: true, run: "run1", current: null, voices: 2, project: null, open: null, recording: null, beats: {}, ...more,
+    again: () => { Object.assign(h, { up: true, run: `run${++runs}`, current: null, beats: {}, project: null, open: null, voices: 2 }); },
+    status: () => ({ recording: h.recording, recordProblem: null, singers: [{ name: "LH", armed: false }], project: h.project, open: h.open, run: h.run, current: h.current }),
     answer: (path, body) => { if (!h.up) throw Error("closed"); if (path === "/play") { h.current = body.id; h.beats[body.id] = { status: "ready", key: { root: 5, mode: "minor" }, bpm: 142.5, source: "description", voices: h.voices }; }
       return body.id && path !== "/position" ? { status: "unknown", ...h.beats[body.id], id: body.id, making: null, download: null, ...h.more?.(path, body), ...h.status() } : h.status(); } };
   return h;
@@ -218,6 +218,17 @@ def test_the_checkmark():
       more.download = { state: "saved", folder: "~/Prods" }; await w.wait(1100); assert.equal(icon(), "check"); w.forget(); await w.wait(20000); assert.equal(w.of("/beat").length, 0); // and that's it
       more.download = null; more.making = { state: "making" }; await w.starts(A); assert.equal(icon(), "arrow, blinking"); more.making = null; more.made = true; await w.wait(1100); assert.deepEqual([icon(), get.title], ["check", "Get this beat"]); // a project
       more.made = false; more.download = { state: "downloading" }; await w.starts(B); more.download = { state: "failed", problem: "No" }; await w.wait(1100); assert.equal(icon(), "arrow");""")
+
+def test_it_pauses_when_the_project_is_ready():
+    node(r"""
+      const h = helper(), w = await tab(h), paused = () => w.video.paused; await w.starts(A); await w.wait(60000); assert(!paused()); // Live asks whether to save: the old set is still there, and so is its helper
+      h.up = false; await w.wait(5000); h.again(); h.project = "Dark"; await w.wait(10000); assert(!paused()); // opened, but the beat isn't in it yet
+      h.open = A; await w.wait(2100); assert(paused()); w.video.paused = false; await w.does("play"); await w.wait(30000); assert(!paused()); // once: you may play it again
+      await w.starts(B); await w.wait(5000); await w.starts(A); await w.wait(5000); assert(!paused()); // or come back to it
+      h.again(); h.project = "Dark 2"; await w.wait(3000); h.open = A; await w.wait(2100); assert(paused()); // a new one, from the same beat
+      await w.starts(B); h.again(); h.project = "Dark"; h.open = A; await w.wait(9000); assert(!paused()); // you went on to another beat
+      const late = await tab(h); await late.starts(A); await late.wait(9000); assert(!late.video.paused); // a page opened after the project
+      h.again(); h.open = B; h.recording = 5; await w.wait(9000); assert(!paused()); h.recording = null; await w.wait(9000); assert(!paused());""")
 
 def test_rec_in_the_toolbar():
     node(r"""

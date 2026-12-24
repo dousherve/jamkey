@@ -96,6 +96,7 @@ def menus(device, root, mode):
 class jamkey(ControlSurface):
     _key = None  # the last one set: (root, mode)
     _recovered = False  # no file, but there was sound in it when it opened
+    _beat = None  # the beat of the open project, if jamkey made it and it's ready: nothing left to add
 
     def __init__(self, c_instance):
         super().__init__(c_instance)
@@ -128,6 +129,7 @@ class jamkey(ControlSurface):
                 next(self._filling)
             except StopIteration:
                 self._filling = None
+                self._ready_for_you()  # there was nothing to add
             except Exception:
                 self._filling = None
                 self.log_message("jamkey couldn't fill the project: " + traceback.format_exc())
@@ -140,7 +142,7 @@ class jamkey(ControlSurface):
             try:
                 request = json.loads(data)
                 if request.get("ask") == "singers":
-                    answer = {"singers": self._singers(), "project": self._saved()}
+                    answer = {"singers": self._singers(), "project": self._saved(), "open": self._beat}
                 elif self._saved():  # it has its own key and tempo, and its own tracks to record on
                     answer = {"singers": self._singers(), "voices": 0, "tempo": 0, "project": self._saved()}
                 elif "arm" in request:
@@ -190,6 +192,10 @@ class jamkey(ControlSurface):
             return plan if path and plan["title"] else None
         except (OSError, ValueError, KeyError):
             return None
+
+    def _ready_for_you(self):
+        """YouTube pauses the beat then."""
+        self._beat = (self._project() or {}).get("id")
 
     def _project_language(self):
         return (self._project() or {}).get("lang") or mac_language()  # an older jamkey made it
@@ -267,6 +273,7 @@ class jamkey(ControlSurface):
         self.show_message(say(language, "jamkey: {title}, {count} clips. Save the set to keep it." if plan["clips"] else "jamkey: {title}. Save the set to keep it.",
                               title=plan["title"], count=len(plan["clips"]) + 1))
         self.log_message("jamkey filled %s" % song.file_path)
+        self._ready_for_you()
         for _ in range(left):  # an AutoTune that took even longer
             yield
             if not ours():

@@ -32,7 +32,7 @@ class Rig:
         r = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", json.dumps(body).encode(), {"Origin": ORIGIN})
         return json.load(urllib.request.urlopen(r, timeout=15))
 
-    def rec(self, path="/status", **body): return {k: v for k, v in self.post(path, **body).items() if k not in ("singers", "project", "run", "current")}
+    def rec(self, path="/status", **body): return {k: v for k, v in self.post(path, **body).items() if k not in ("singers", "project", "open", "run", "current")}
     def pos(self, video, t, playing=True): return self.post("/position", id=video, at=time.time() * 1000, t=t, rate=1, playing=playing)
     def jams(self): return sorted((self.tmp / "jams").iterdir())
 

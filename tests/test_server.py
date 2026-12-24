@@ -27,7 +27,7 @@ class Set(Rig):
     def answer(self):
         while True:
             d, a = self.live.recvfrom(1024); d = json.loads(d); self.got.append(d)
-            self.live.sendto(json.dumps({"singers": [], "project": self.reply.get("project")} if "ask" in d else d if "tempo" in d else self.reply).encode(), a)
+            self.live.sendto(json.dumps({"singers": [], "project": self.reply.get("project"), "open": self.reply.get("open")} if "ask" in d else d if "tempo" in d else self.reply).encode(), a)
 
 def raw(r, path, body, **headers):
     c = http.client.HTTPConnection("127.0.0.1", r.port, timeout=5); c.request("POST", path, body, {"Origin": ORIGIN, **headers}); return c.getresponse().status
@@ -43,6 +43,7 @@ def test_trying_again():
     for _ in range(3): assert r.post("/play", id=A, **F)["voices"] == 0
     assert ((r.tmp / "b.json").stat().st_mtime_ns, len(log()), len(keys(r))) == (before[0], before[1], before[2] + 3)  # Live is asked again, and nothing else
     r.reply = {"voices": 0, "singers": [], "project": None}; r.post("/status"); r.reply = {"voices": 0, "tempo": 0, "singers": [], "project": "Song"}; s = r.post("/play", id=A, **F); assert s["project"] == "Song", s  # the set was saved just now
+    assert s["open"] is None; r.reply["open"] = A; time.sleep(1.1); assert r.post("/status")["open"] == A; r.reply["open"] = None; time.sleep(1.1); assert r.post("/status")["open"] is None  # its project is ready in Live
     r.reply = {"voices": 2}; r.post("/play", id=B, title="Sad type beat", description="90 / Am"); assert len(log()) == before[1] + 1 and log()[-1]["bpm"] == 90; r.post("/record", on=False); stop(r)
 
 def test_a_new_helper():

@@ -105,18 +105,18 @@ def tell_tempo(again=False):
             tempo = now
 
 
-mic = {"at": 0, "singers": [], "project": None}  # who can sing and who does, and the saved set that's open, if any: jamkey leaves it alone
+mic = {"at": 0, "singers": [], "project": None, "open": None}  # who can sing and who does, the saved set that's open, if any: jamkey leaves it alone. And its beat, once a project that jamkey made is ready
 
 
 def status():
     """What every answer tells: the recording, the singers, the project, and which helper this is, following which beat. Live starts a new one with every set."""
     if time.monotonic() - mic["at"] > 1:
         hear_mic(ask_live({"ask": "singers"}))
-    return {**jam.status(), "singers": mic["singers"], "project": mic["project"], "run": phone.RUN, "current": current}
+    return {**jam.status(), "singers": mic["singers"], "project": mic["project"], "open": mic["open"], "run": phone.RUN, "current": current}
 
 
 def hear_mic(answer):
-    mic.update(at=time.monotonic(), singers=answer.get("singers", []), project=answer.get("project", mic["project"] if answer else None))
+    mic.update(at=time.monotonic(), singers=answer.get("singers", []), project=answer.get("project", mic["project"] if answer else None), open=answer.get("open", mic["open"]))
 
 
 def give_mic(name):
