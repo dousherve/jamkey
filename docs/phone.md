@@ -6,7 +6,7 @@ You're at the mic, the Mac isn't. A page on your phone has the buttons you need:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/phone-dark.webp">
-  <img alt="The phone page: a search field, the beat with its key and BPM, the position, restart, pause and next, the volume, a wide button for Nova, whose mic is on, and one for Juno under it, a star, and the red recording button that says Hold to stop." src="images/phone-light.webp" width="320">
+  <img alt="The phone page: a search field, the beat with its key and BPM, the position, restart, pause and next, the volume, a wide button for Nova, whose mic is on, and one for Juno under it, with a small crossed mic in its corner, a star, and the red recording button that says Hold to stop." src="images/phone-light.webp" width="320">
 </picture>
 
 1. On the Mac, click the jamkey icon in Chrome's toolbar and then **Control from a phone**, and turn it on. Live must be open. If the Mac asks to accept incoming connections, allow it.
@@ -18,7 +18,7 @@ Several phones can use it at the same time: each one scans the code, which stays
 ## What's on the page
 
 - **Record:** one tap starts it. To stop, hold the red button for a moment, so a stray tap can't cut a jam in two.
-- **Mic:** only a tap on a name turns it on. Opening the page or recording never does.
+- **Mic:** only a tap on a name turns it on. Opening the page or recording never does. A small crossed mic in the corner means it's off.
 - **Position:** slide the bar above the buttons to go somewhere else in the beat. It jumps when you let go.
 - **Volume:** slide to set the volume of the YouTube video, the same as YouTube's own. The speaker mutes it, and brings it back. On both bars, a tap alone does nothing.
 - **Search beats:** type an artist, a mood or a style; jamkey adds "type beat". Tap a beat to play it now, or **Play next** to line it up: it starts when this one ends, or when you tap the next button. Before you type, you see the beats you played last.
