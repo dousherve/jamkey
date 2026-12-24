@@ -21,8 +21,21 @@ const ask = async (path, body = {}) => {
   }
   const offline = answer.status === "offline";
   if ("recording" in answer || offline) showRecording(!!answer.recording, offline); // some answers don't say
+  if (answer.recording === null) update().catch(() => {}); // the installer is replacing the files right now: next time
   return answer;
 };
+
+// The installer puts new files in the extension's folder, but Chrome still runs the old ones. Start again with the new ones,
+// unless a page of ours is open: it would close. The badge then asks to reload YouTube's page.
+let looked = 0;
+const update = async () => {
+  if (Date.now() - looked < 10000) return;
+  looked = Date.now();
+  const { version } = await (await fetch(chrome.runtime.getURL("manifest.json"))).json();
+  if (version === chrome.runtime.getManifest().version) return;
+  if (!(await chrome.runtime.getContexts({ contextTypes: ["TAB", "POPUP"] })).length) chrome.runtime.reload();
+};
+
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (msg.path === "/folder" && sender.origin === location.origin) return void chooseFolder(msg.body);
   if (msg.path === "/live") {
