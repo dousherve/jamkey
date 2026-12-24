@@ -14,7 +14,7 @@ FRENCH = {
     "The disk is almost full. The jam is saved up to there.": "Le disque est presque plein. La jam est enregistrée jusque-là.",
     "Ableton Live was closed, or stopped answering. The jam is saved up to there.": "Ableton Live a été fermé, ou ne répondait plus. La jam est enregistrée jusque-là.",
     "The recorder stopped unexpectedly. The jam is saved up to there.": "L'enregistrement s'est arrêté tout seul. La jam est enregistrée jusque-là.",
-    "The mic is silent. Allow Ableton Live in System Settings > Privacy & Security > Microphone.": "Le micro ne capte rien. Autorise Ableton Live dans Réglages Système > Confidentialité et sécurité > Microphone.",
+    "The mic is silent. Allow Ableton Live in System Settings > Privacy & Security > Microphone.": "Le micro ne capte rien. Autorise Ableton Live dans Réglages Système > Confidentialité et sécurité > Micro.",
     "Not enough free space on the disk to record": "Pas assez de place sur le disque pour enregistrer",
     "Couldn't write in {folder}": "Impossible d'écrire dans {folder}",
     "The sound card isn't answering": "La carte son ne répond pas",
