@@ -1,6 +1,6 @@
 """Record the sound card until told to stop. Run as: record.py FOLDER HEARTBEAT
 
-Writes voice.wav (the mic, dry) and heard.wav (what the headphones play, through the Scarlett's loopback),
+Writes voice.wav (the mic, dry) and heard.wav (what the headphones play, if the card has a loopback),
 and adds to log.jsonl. Runs on its own, so opening another set in Live doesn't interrupt the jam; it stops by
 itself when nobody has touched the HEARTBEAT file for a minute (Live was closed), not counting the time the Mac sleeps.
 """
@@ -16,11 +16,10 @@ from pathlib import Path
 
 import numpy as np
 
+import cards
 import jamlog
 from lang import say
 
-DEVICE = os.environ.get("JAMKEY_DEVICE", "Scarlett")
-VOICE, HEARD = [0], [2, 3]  # Scarlett 4th Gen: 1-2 are the inputs, 3-4 the loopback
 STALE = float(os.environ.get("JAMKEY_STALE", 60))
 MAX_BYTES = int(os.environ.get("JAMKEY_MAX_BYTES", 3_500_000_000))  # a WAV file can't pass 4 GB
 MIN_FREE = 2_000_000_000
@@ -51,13 +50,10 @@ class Wav:
         self.file.close()
 
 
-def sound_card(put):
-    """Start listening to the Scarlett. put(bytes, wall time of the first sample, samples were lost)"""
+def sound_card(name, channels, put):
+    """Start listening to the first channels of this card. put(bytes, wall time of the first sample, samples were lost)"""
     import sounddevice as sd
-    found = [d for d in sd.query_devices() if DEVICE.lower() in d["name"].lower() and d["max_input_channels"]]
-    if not found:
-        raise LookupError(say("Plug in the {device} to record", device=DEVICE))
-    device, channels = found[0], min(found[0]["max_input_channels"], 4)
+    device = next(d for d in sd.query_devices() if d["name"] == name and d["max_input_channels"])
 
     def callback(data, _frames, at, status):
         put(bytes(data), time.time() - (at.currentTime - at.inputBufferAdcTime), bool(status.input_overflow))
@@ -66,7 +62,7 @@ def sound_card(put):
     stream = sd.RawInputStream(device=device["index"], channels=channels, dtype="int24", latency="high",
                                samplerate=device["default_samplerate"], callback=callback)
     stream.start()
-    return stream, device["name"], channels, int(device["default_samplerate"])
+    return stream, int(device["default_samplerate"])
 
 
 def main(folder, heartbeat):
@@ -80,14 +76,17 @@ def main(folder, heartbeat):
             from fake_card import sound_card as open_card
         else:
             open_card = sound_card
-        stream, name, channels, rate = open_card(lambda *block: blocks.put(block))
-    except LookupError as e:
-        return jamlog.add(folder, "error", message=str(e))
+        card = cards.pick(cards.connected())
+        if not card:
+            return jamlog.add(folder, "error", message=cards.missing())
+        mic, loopback = cards.layout(card)
+        wanted = {"voice": [mic - 1]} | ({"heard": [loopback - 1, loopback]} if loopback else {})
+        channels = max(map(max, wanted.values())) + 1
+        stream, rate = open_card(card["name"], channels, lambda *block: blocks.put(block))
     except Exception as e:
         print("recorder:", repr(e), file=sys.stderr, flush=True)
         return jamlog.add(folder, "error", message=say("The sound card couldn't be opened"))
 
-    wanted = {"voice": VOICE, "heard": HEARD} if channels >= 4 else {"voice": VOICE}
     files, part, frame, saved, heard_mic = {}, 0, 0, 0.0, False
     touched, alive = None, 0.0  # the heartbeat's time, and when it last changed: monotonic() stops while the Mac sleeps
     while not stop:
@@ -103,12 +102,12 @@ def main(folder, heartbeat):
             names = {k: f"{k}.wav" if part == 1 else f"{k} {part}.wav" for k in wanted}
             files = {k: Wav(folder / n, len(wanted[k]), rate) for k, n in names.items()}
             if part == 1:
-                jamlog.add(folder, "start", wall=wall, device=name, rate=rate)
+                jamlog.add(folder, "start", wall=wall, device=card["name"], rate=rate)
             jamlog.add(folder, "files", frame=frame, **names)
         samples = np.frombuffer(data, np.uint8).reshape(-1, channels, 3)
         for k, f in files.items():
             f.write(samples[:, wanted[k]].tobytes())
-        heard_mic = heard_mic or bool(samples[:, VOICE].any())
+        heard_mic = heard_mic or bool(samples[:, wanted["voice"]].any())
         now = time.monotonic()
         if lost or now - saved > 5:
             # Ties samples to clock time, which is how the beat's position is known.

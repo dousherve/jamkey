@@ -18,7 +18,7 @@ You need:
 - Ableton Live 12 (tested with 12.4.17 Intro; Max for Live isn't needed)
 - AutoTune or AutoTune Advanced
 - Google Chrome on the same Mac
-- to record: a Focusrite Scarlett 2i2 4th Gen, with the mic in input 1
+- to record: a sound card. Any will do; one with a loopback also records the beat and AutoTune (see [Which sound card](#which-sound-card)). Made with a Focusrite Scarlett 2i2 4th Gen.
 - [Homebrew](https://brew.sh)
 - for the lyrics: macOS 26 or later, and Apple's command line tools (Homebrew installs them). Without them, everything else works.
 
@@ -135,6 +135,9 @@ Click the jamkey icon in Chrome's toolbar. Except for the switch and the languag
 - **Language** (at the bottom)**:** English or Français. At first, it's Chrome's own language if that's French, and English otherwise. The YouTube tabs and the Jams page follow at once, and so do the messages in Live, from the next beat or project. It has nothing to do with the language you sing in, which is on the Jams page. Folder and file names stay the same in both. In French, notes are too: G♯ Minor is Sol♯ mineur. AutoTune itself still shows G#.
 - **Set Live's tempo:** off at first. When it's on, each new beat sets Live's tempo to its BPM, so synced delays follow. If you change the tempo in Live, it stays until the next beat. An estimated BPM can be wrong.
 - **Remembered keys:** how many beats jamkey knows the key of. **Forget all** also forgets the keys you picked by hand. The beat being played keeps its key until you open another one.
+- **Recording, Sound card or mic:** what records your jams. **Automatic** takes a Scarlett if there's one, otherwise the connected sound card with the most inputs. It never takes the Mac's own mic, an iPhone's, a headset's or a webcam's: choose one here if that's what you want. If the one you chose isn't connected, jamkey says so and records nothing else.
+- **Recording, Mic plugged into:** the card's input your mic is in, 1 at first (2 on a Scarlett Solo 4th Gen, 5 on a Vocaster: that's where their mic is). jamkey remembers it for each card.
+- **Recording, What you hear:** only for cards jamkey doesn't know, with more than two inputs. If yours has a loopback, choose the inputs it's on: the card's manual says which. A change made during a recording is for the next one.
 - **Jams, Save in:** where new jams go, `~/Music/jamkey` at first. Jams you already have stay where they are.
 - **Jams, Ableton projects in:** where **Open in Ableton** makes its projects, from a jam or from YouTube, `~/Music/jamkey/Projects` at first.
 - **Jams, Save the beats too:** on at first. Every beat that plays for 10 seconds or more while you record is saved in the jam's folder. jamkey never deletes these.
@@ -192,8 +195,8 @@ Click the red dot once, then change beats as much as you like: it's one continuo
 
 Each jam is a folder in `~/Music/jamkey` (or the folder you chose), named after the date and time:
 
-- `voice.wav`: the mic on input 1, without AutoTune
-- `heard.wav`: what the Mac plays through the Scarlett: the beat, and your voice with AutoTune when its track is armed
+- `voice.wav`: the mic, without AutoTune
+- `heard.wav`: what the Mac plays through the sound card: the beat, and your voice with AutoTune when its track is armed. Only if the card has a loopback
 - `prods.txt`: the beats in order, with their time, key, BPM, link and who was armed in Live
 - `Prods`: the beats themselves, as WAV files (you can turn this off)
 - `lyrics.txt`: what was sung on each beat, with the time and the singer (`lyrics.json` is the same for the Jams page)
@@ -201,12 +204,22 @@ Each jam is a folder in `~/Music/jamkey` (or the folder you chose), named after 
 
 Good to know:
 
-- To hear and record the beat, the Mac's sound output must be the Scarlett.
-- It takes about 1.5 GB per hour, plus about 30 MB for each beat (70 in the highest quality). jamkey never deletes a jam: remove the folders you don't want yourself. You can rename them too.
+- To hear and record the beat, the Mac's sound output must be the sound card.
+- It takes about 1.5 GB per hour at 48 kHz (0.5 without a loopback), plus about 30 MB for each beat (70 in the highest quality). jamkey never deletes a jam: remove the folders you don't want yourself. You can rename them too.
 - Opening another set in Live doesn't interrupt the recording. Closing Live stops it within about a minute, and the badge says so once Live is open again, if you left the YouTube page open. Putting the Mac to sleep doesn't count as closing Live. Turning jamkey off in Chrome stops it at once.
 - Beats are saved in the background, about 10 seconds each. If you close Live before it's done, jamkey finishes when you open Live again within a day.
 - On a video that isn't a beat there's no badge. To stop recording from there, click the jamkey icon, then **Stop**.
-- If the Scarlett is unplugged or something crashes, what was recorded until then is saved. If the recorder is stuck when you stop, jamkey ends it after about 10 seconds and keeps the jam.
+- If the sound card is unplugged or something crashes, what was recorded until then is saved. If the recorder is stuck when you stop, jamkey ends it after about 10 seconds and keeps the jam.
+
+### Which sound card
+
+jamkey records any sound card or mic that macOS sees, at the sample rate it's set to: it never changes it. Plug the card in, and that's it. To choose another one, or say which input the mic is in, see **Recording** in the [settings](#settings).
+
+A **loopback** is a pair of inputs that aren't on the card itself: they carry what the Mac plays, so that it can be recorded too. That's how jamkey gets `heard.wav`.
+
+- **Nothing to set up:** Scarlett 4th Gen (all of them), Scarlett 3rd Gen 4i4, 8i6, 18i8 and 18i20, and Vocaster One and Two. At 88.2 and 96 kHz, a 3rd Gen 18i8 or 18i20 looks like an older one: choose the inputs in the settings, 11 and 12 on the 18i8, 9 and 10 on the 18i20. Above that, 3rd Gen cards may have no loopback.
+- **Other cards with a loopback:** choose its inputs in the settings, once. Some cards mix the loopback into the mic's own input instead: turn that off, or the beat ends up in `voice.wav`.
+- **No loopback** (Scarlett Solo and 2i2 3rd Gen and older, most small cards, any mic)**:** there's no `heard.wav`, and the rest works. On the Jams page and in shared files, you hear the voice alone, without the beat or AutoTune. In an Ableton project, the voices are placed where Chrome said the beat was, which can be a few hundredths of a second off: move them if you hear it.
 
 ## Update
 
@@ -234,8 +247,10 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | "There's no template…" | In Live, save your set with **File > Save Live Set As Template**. |
 | "The beat couldn't be downloaded…" | YouTube sometimes refuses, then accepts a moment later. If it keeps happening, run `brew upgrade yt-dlp`. |
 | "The disk is full…" | Make some room, then try again. Nothing half-made is left behind. |
-| "Plug in the Scarlett to record" | Connect it, then click the red dot again. |
-| "The mic is silent" | macOS is blocking the mic. Allow Ableton Live in System Settings > Privacy & Security > Microphone, then restart Live. |
+| "Plug in a sound card to record" | Connect it, then click the red dot again. To use the Mac's own mic, or a headset's, choose it in the settings, under **Recording**. |
+| "Connect … to record", with a card's or a mic's name | That's the one chosen in the settings. Connect it, or choose **Automatic**. |
+| "The sound card couldn't be opened" | Unplug it and plug it in again. In the settings, check the input your mic is in: at high sample rates, some cards have fewer. |
+| "The mic is silent" | macOS is blocking the mic. Allow Ableton Live in System Settings > Privacy & Security > Microphone, then restart Live. If it's already allowed, check the input your mic is in, in the settings. |
 | "It couldn't be opened from here" | Run `./install.sh` again. Live must be in the Applications folder, or have run jamkey once. |
 | "Restart Ableton Live to finish updating jamkey" | Quit Live and open it again: it's still running the previous version. |
 | "Can't write in…" | Choose another folder, or connect the disk it's on. If macOS asks to let Live use the folder, allow it. |
@@ -246,7 +261,8 @@ Then restart Live, press the reload arrow on jamkey in `chrome://extensions`, an
 | "Waiting for Ableton" on the phone | Live is closed or opening a set, or the phone left the Wi-Fi. The page comes back by itself. |
 | "Chrome wants a click first" on the phone | Chrome doesn't let a tab play sound until you've clicked in it. Click anywhere on the YouTube page, once. |
 | "Not connected" on the phone | The code changed. Scan the new one. |
-| `heard.wav` is silent | Choose the Scarlett as the Mac's sound output. In Focusrite Control 2, check that Loopback is in its default mode, Audio Capture. |
+| There's no `heard.wav` | Your card has no loopback, or jamkey doesn't know it: see [Which sound card](#which-sound-card). |
+| `heard.wav` is silent | Choose the sound card as the Mac's sound output. With a Scarlett 4th Gen, in Focusrite Control 2, check that Loopback is in its default mode, Audio Capture. |
 | "Couldn't find the key, pick it here" | YouTube sometimes refuses the download. Click **Try again**, or pick the key yourself. If it keeps happening, run `brew upgrade yt-dlp`. |
 
 Logs: `~/Library/Application Support/jamkey/helper.log`, and Live's own log in `~/Library/Preferences/Ableton/Live <version>/Log.txt` (search for jamkey).
@@ -265,18 +281,19 @@ rm ~/Library/"Application Support"/Google/Chrome/NativeMessagingHosts/com.jamkey
 ## How it works
 
 - `extension/`: the Chrome badge, and the settings sheet (`popup.html`) and the Jams page (`jams.html`). Reads the title and description, shows the key, lets you correct it. `lang.js` has every text in French; the English is in the code. The two texts Chrome shows itself are in `_locales`.
-- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatname.py` finds a beat's own name in its title, `beatfiles.py` downloads, keeps and deletes beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, `project.py` makes the Ableton project, from a jam or from a beat alone, and `share.py` the files to send. `home-icon.png` is the phone page's icon, drawn in `home-icon.svg`. `lyrics.py` writes the lyrics: it sends the sung parts to `transcribe.swift`, a small tool around the transcriber built into macOS, and cuts the words into lines where the singer breathes. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `phone.py` serves the page for phones (`phone.html`) on port 47812 of the local network, only while it's turned on, with its own short list of actions; every request is signed with the secret from the QR code (`qr.py`), which is never sent. What it wants done on YouTube goes through the extension. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, and `jamlog.py` reads the log. `lang.py` has the helper's messages in French: each request says which language it wants, so the Mac and each phone can have their own.
+- `helper/`: finds the key (`keyparse.py` from the text, `analyze.py` from the audio) and tells Live. Listens on 127.0.0.1:47810 and accepts only the extension. `settings.py` holds the settings and asks for folders, `beatname.py` finds a beat's own name in its title, `beatfiles.py` downloads, keeps and deletes beats, `jambeats.py` saves the beats of a jam. `library.py` lists the jams for the page, `sound.py` finds the voice and lines it up with the beat, `project.py` makes the Ableton project, from a jam or from a beat alone, and `share.py` the files to send. `home-icon.png` is the phone page's icon, drawn in `home-icon.svg`. `lyrics.py` writes the lyrics: it sends the sung parts to `transcribe.swift`, a small tool around the transcriber built into macOS, and cuts the words into lines where the singer breathes. All of it runs only while Live is open, except `open_live.sh`, which Chrome starts to open Live. `phone.py` serves the page for phones (`phone.html`) on port 47812 of the local network, only while it's turned on, with its own short list of actions; every request is signed with the secret from the QR code (`qr.py`), which is never sent. What it wants done on YouTube goes through the extension. `jam.py` starts and stops recordings, `record.py` records the sound card in its own process, `cards.py` finds the right card and its inputs, and `jamlog.py` reads the log. `lang.py` has the helper's messages in French: each request says which language it wants, so the Mac and each phone can have their own.
 - `live/jamkey/`: the Ableton control script. Starts and stops the helper, and fills the projects, arms the singer's track, and sets Live's tempo and the Key and Scale of every AutoTune that shows them in its panel (UDP 47811).
 
 Remembered keys are in `~/Library/Application Support/jamkey/beats.json`, and settings in `settings.json` beside it. `phone.json` holds the phones' secret, and `phone-list.json` the beats their page showed last.
 
-Tests, after installing (`test_server.py` needs internet, `test_jam.py` uses a pretend sound card, `test_settings.py` a pretend folder dialog, `test_project.py` a pretend YouTube, `test_phone.py` a pretend phone, `test_lyrics.py` a pretend transcriber, then the real one on a spoken line, `test_live.py` a pretend Live, `test_extension.py` a pretend Chrome, in Node, `test_lang.py` checks that every text has its French):
+Tests, after installing (`test_server.py` needs internet, `test_jam.py` and `test_cards.py` use pretend sound cards, `test_settings.py` a pretend folder dialog, `test_project.py` a pretend YouTube, `test_phone.py` a pretend phone, `test_lyrics.py` a pretend transcriber, then the real one on a spoken line, `test_live.py` a pretend Live, `test_extension.py` a pretend Chrome, in Node, `test_lang.py` checks that every text has its French):
 
 ```sh
 python3.14 tests/test_keyparse.py
 python3.14 tests/test_beatname.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_server.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_jam.py
+~/Library/"Application Support"/jamkey/venv/bin/python tests/test_cards.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_settings.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_library.py
 ~/Library/"Application Support"/jamkey/venv/bin/python tests/test_project.py

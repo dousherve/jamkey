@@ -1,9 +1,11 @@
-"""Stands in for the Scarlett: four channels in real time. The sound at any moment is known, so tests can check timing.
+"""Stands in for the sound cards, in real time. The sound at any moment is known, so tests can check timing.
 
-Input 1 is a quiet noise. The loopback plays NOISE from the start of every ten-second period of the clock.
+A loopback plays NOISE from the start of every ten-second period of the clock. Any other input is a quieter one: NOISE // (100 x its number).
+JAMKEY_FAKE_CARDS is a file with the ones connected, like SCARLETT below. Without it, that's the only one.
 JAMKEY_FAKE_UNPLUG=seconds makes it stop, JAMKEY_FAKE_MISSING=1 makes it absent.
 JAMKEY_FAKE_STUCK is a file that says where it hangs: "open", "close", or "deaf" for a recorder that won't stop.
 """
+import json
 import os
 import signal
 import threading
@@ -14,6 +16,16 @@ import numpy as np
 RATE, BLOCK = 48000, 1024
 PERIOD = 10 * RATE
 NOISE = (np.random.default_rng(1).uniform(-0.4, 0.4, PERIOD) * 2**23).astype("<i4")
+SCARLETT = {"name": "Scarlett 2i2 4th Gen", "inputs": 4, "card": True, "rate": RATE, "loopback": 3}
+
+
+def connected():
+    if os.environ.get("JAMKEY_FAKE_MISSING"):
+        return []
+    try:
+        return json.load(open(os.environ["JAMKEY_FAKE_CARDS"]))
+    except (KeyError, OSError):
+        return [SCARLETT]
 
 
 def pack(channels):
@@ -21,9 +33,11 @@ def pack(channels):
     return np.stack(channels, 1).astype("<i4").view(np.uint8).reshape(len(channels[0]), -1, 4)[:, :, :3].tobytes()
 
 
-def sound_card(put):
-    if os.environ.get("JAMKEY_FAKE_MISSING"):
-        raise LookupError("Plug in the Scarlett to record")
+def sound_card(name, channels, put):
+    card = next(c for c in connected() if c["name"] == name)
+    if channels > card["inputs"]:
+        raise ValueError("Invalid number of channels")
+    rate, loopback = card.get("rate", RATE), card.get("loopback", -1)
     try:
         stuck = open(os.environ["JAMKEY_FAKE_STUCK"]).read()
     except (KeyError, OSError):
@@ -37,11 +51,11 @@ def sound_card(put):
 
     def play():
         n = 0
-        while running[0] and n / RATE < unplug:
-            wall = began + n / RATE
-            time.sleep(max(0, wall + BLOCK / RATE - time.time()))
-            beat = NOISE[(round(wall * RATE) + np.arange(BLOCK)) % PERIOD]
-            put(pack([beat // 100, beat * 0, beat, beat]), wall, False)
+        while running[0] and n / rate < unplug:
+            wall = began + n / rate
+            time.sleep(max(0, wall + BLOCK / rate - time.time()))
+            beat = NOISE[(round(wall * rate) + np.arange(BLOCK)) % PERIOD]
+            put(pack([beat if k in (loopback, loopback + 1) else beat // (100 * k) for k in range(1, channels + 1)]), wall, False)
             n += BLOCK
 
     threading.Thread(target=play, daemon=True).start()
@@ -54,4 +68,4 @@ def sound_card(put):
 
         def close(self):
             pass
-    return Stream(), "Fake 2i2", 4, RATE
+    return Stream(), rate

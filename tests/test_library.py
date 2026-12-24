@@ -4,7 +4,7 @@ TMP = pathlib.Path(tempfile.mkdtemp())
 os.environ.update(JAMKEY_SETTINGS=str(TMP / "settings.json"), JAMKEY_JAMS=str(TMP / "jams"), JAMKEY_PROJECTS=str(TMP / "projects"), JAMKEY_BEATS=str(TMP / "beats"))
 from test_jam import Rig, A, B, ORIGIN, read
 import numpy as np
-import jamlog, library, project, record, sound
+import jamlog, library, project, record, settings, share, sound
 RATE, LATE = 48000, 0.047  # the beat was really this much further than Chrome said
 rng = np.random.default_rng(3)
 
@@ -21,11 +21,11 @@ def music(seconds, bpm=120):
 
 BEAT = music(60)
 
-def fake_jam(name, tracks=("2 LH", "3 Napp")):
+def fake_jam(name, tracks=("2 LH", "3 Napp"), loopback=True):
     """A plays 5-35 s from its start (sung at 12), then 40-60 s from 0:05 (sung at 47: the same place). Napp: 65-80 s from 0:20 (sung at 70). B: 82-90 s."""
     jam = TMP / "jams" / name; (jam / "beats").mkdir(parents=True); n, t0 = 95 * RATE, time.time() - 500; put = lambda e, at, **d: jamlog.add(jam, e, wall=t0 + at, **d)
     voice, heard = rng.normal(0, .0003, n), rng.normal(0, .001, n)
-    put("start", 0, device="Fake", rate=RATE); put("files", 0, frame=0, voice="voice.wav", heard="heard.wav")
+    put("start", 0, device="Fake", rate=RATE); put("files", 0, frame=0, voice="voice.wav", **({"heard": "heard.wav"} if loopback else {}))
     for k in range(0, 95, 5): put("clock", k, frame=k * RATE)
     put("armed", .1, tracks=[tracks[0]] if tracks else [])
     put("beat", 1, id=A, title="Dark / type beat", author="Someone", key={"root": 5, "mode": "minor"}, bpm=120); put("beat", 81, id=B, title="Skipped type beat", key=None, bpm=None)
@@ -39,7 +39,7 @@ def fake_jam(name, tracks=("2 LH", "3 Napp")):
     play(A, 5, 0, 30); sing(12); play(A, 40, 5, 20); sing(47)
     if tracks: put("armed", 62, tracks=[tracks[1]])
     play(A, 65, 20, 15); sing(70); play(B, 82, 0, 8); put("star", 48.5)
-    write(jam / "voice.wav", voice, 1); write(jam / "heard.wav", heard, 2); write(jam / "beats/a.wav", BEAT, 2)
+    write(jam / "voice.wav", voice, 1); loopback and write(jam / "heard.wav", heard, 2); write(jam / "beats/a.wav", BEAT, 2)
     put("stop", 95, frame=n, reason="stopped"); jamlog.add(jam, "audio", id=A, file="beats/a.wav"); return jam
 
 def test_takes_and_project():
@@ -129,6 +129,21 @@ def test_share():
 def test_nobody_armed():
     jam = fake_jam("four", ()); assert library.describe(jam)["beats"][0]["singers"] == [] and {t["singer"] for t in project.takes(jam, A)} == {None}
     length, chunks = library.audio(jam, A); data = b"".join(chunks); x = np.frombuffer(data[44:], "<i2")[::2] / 32768; assert len(data) == length and abs(x[8 * RATE:9 * RATE]).max() > .15  # the voice wasn't in Live: added
+
+def test_other_cards():
+    """Other sample rates, and a card without a loopback: then you hear the voice alone, and the takes go where Chrome said."""
+    global RATE, BEAT
+    was = RATE, BEAT; template = TMP / "t.als"; template.write_bytes(b"live set"); project.template = lambda: template
+    try:
+        for RATE, loopback in ((44100, True), (192000, True), (96000, False)):
+            BEAT = music(60); jam = fake_jam(name := f"at {RATE}", loopback=loopback); w = library.wave(jam, A); at = [i * 65 / 600 for i, s in enumerate(w["sung"]) if s]
+            assert abs(at[0] - 6.5) < .3 and abs(at[-1] - 58.5) < .3 and max(w["voice"]) == 100 and max(w["heard"]) == (100 if loopback else 0), (RATE, at[0], at[-1])
+            size, chunks = library.audio(jam, A); data = b"".join(chunks); x = np.frombuffer(data[44:], "<i2")[::2] / 32768; assert len(data) == size and int.from_bytes(data[24:28], "little") == RATE and abs(x[8 * RATE:9 * RATE]).max() > .15
+            if not loopback: assert abs(x[20 * RATE:30 * RATE]).max() < .01  # no beat, and somebody was armed
+            path = project.make(jam, A, name=name); clips = json.loads((path.parent / "jamkey.json").read_text())["clips"]; assert len(clips) == 3
+            for c, sung in zip(clips, (7, 12, 25)): assert abs(c["at"] + np.flatnonzero(np.abs(read(path.parent / c["file"], RATE)[:, 0] / 2**23) > .05)[0] / RATE - sung - (LATE if loopback else 0)) < .002, (RATE, c)
+            settings.save(jams=str(TMP / "jams")); sound.to_wav(share.make(jam, A, 5, 14), TMP / "r.wav", 48000); x = sound.wav_samples(TMP / "r.wav"); assert abs(len(x) / 48000 - 9) < .06 and .4 < abs(x).max() < 1.05, (RATE, len(x) / 48000, abs(x).max())
+    finally: RATE, BEAT = was; settings.save(jams=None)
 
 def test_singer_and_star():
     r = Rig(48130).helper(); r.post("/play", id=A, title="Dark type beat", description="138 / Fm"); r.post("/record", on=True); time.sleep(1)

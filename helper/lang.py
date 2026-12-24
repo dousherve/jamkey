@@ -18,7 +18,8 @@ FRENCH = {
     "Not enough free space on the disk to record": "Pas assez de place sur le disque pour enregistrer",
     "Couldn't write in {folder}": "Impossible d'écrire dans {folder}",
     "The sound card isn't answering": "La carte son ne répond pas",
-    "Plug in the {device} to record": "Branche la carte son pour enregistrer",
+    "Plug in a sound card to record, or choose a mic in jamkey's settings on the Mac": "Branche une carte son pour enregistrer, ou choisis un micro dans les réglages de jamkey sur le Mac",
+    "Connect {card} to record, or choose another mic in jamkey's settings on the Mac": "Connecte {card} pour enregistrer, ou choisis un autre micro dans les réglages de jamkey sur le Mac",
     "The sound card couldn't be opened": "Impossible d'utiliser la carte son",
     # Folders
     "Where should jamkey save your jams?": "Où veux-tu enregistrer tes jams ?",
