@@ -42,6 +42,8 @@ def made(bpm=120):
 def test_in_a_project():
     start = made(); assert abs(start - .7) < .004 and abs(start * 48000 - round(start * 48000)) < 1e-6, start
     assert made(240) == start and made(60) == made(121) == made(None) == 0  # 60: which half of its bars comes first isn't clear
+    (TMP / "settings.json").write_text('{"grid": false}'); real, project.bars = project.bars, None; assert made() == 0  # turned off: it doesn't even listen
+    (TMP / "settings.json").unlink(); project.bars = real; assert made() == start
 
 def test_a_project_whatever_happens():
     """Not the time, not the model, or not in its right mind: the beat goes at the very start, as it always did."""

@@ -28,6 +28,7 @@ A change made during a recording is for the next one.
 - **Save the beats too:** on at first. Every beat that plays for 10 seconds or more while you record is saved in the jam's folder. jamkey never deletes these by itself.
 - **Ableton projects in:** where **Open in Ableton** makes its projects, from a jam or from YouTube, `~/Music/jamkey/Projects` at first.
 - **Template:** the set that new projects start from, also when you make them on the Jams page or a phone. At first, it's the latest one in Live's `User Library > Templates`. With several, choose one here. Sets with "backup" in their name aren't listed. With only one, there's nothing to choose, so the setting is hidden.
+- **Put the beat on the grid:** on at first. In new projects, the beat's first bar starts on one of Live's bar lines, usually bar 2, and the voices move with it. Off, the beat starts at the very beginning of the project, and the project is ready a few seconds sooner. See [Where a beat goes in a project](how-it-works.md#where-a-beat-goes-in-a-project).
 
 ## Downloaded beats
 

@@ -1,5 +1,5 @@
 const $ = (s) => document.querySelector(s);
-const on = $("#on"), keep = $("#keep"), quality = $("#quality"), forget = $("#forget"), switches = [$("#tempo"), $("#jamBeats")], folders = document.querySelectorAll("[data-folder]");
+const on = $("#on"), keep = $("#keep"), quality = $("#quality"), forget = $("#forget"), switches = [$("#tempo"), $("#jamBeats"), $("#grid")], folders = document.querySelectorAll("[data-folder]");
 let recording = null; // when the recording started
 speak(document);
 // An update waits until this is closed (background.js). Chrome may put that script to sleep meanwhile.

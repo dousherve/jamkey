@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "jamkey",
-  "version": "0.25.0",
+  "version": "0.25.1",
   "default_locale": "en",
   "description": "__MSG_description__",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqsAj0Uxc4OgAY4N4/7f0zfkwnr1UA79/WUMQjkDp+W6IYCmSX5VOcac/oYGC1cNhoDQ+k+uZiVRjc6M/CehAF5lgoCczCiOinBPxcUL7i0C7qELG2TJBX5tjcn0VfzMl4btU2c/tYZ7NjiVEvT3nlOfS22Z42evP41waZHVmDDkDuVTQ/hZkuTMwqNbETjLIFrQ6fXd1D2GdALgqpkIxoTYSj8XJRoG5Zk+7oZ7j0BQAjZrcyJqwpShXx5fkGnA9bKstNaydxbaguNoiNjZOisKaEIi5AQWCgSLbmU5hBKjwrCPlxxHS66nKhQoxZmwWXvl9PNFVaevKvxxHUMUIywIDAQAB",

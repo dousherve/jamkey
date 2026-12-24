@@ -94,6 +94,8 @@ const FRENCH = {
   "Template": "Template",
   "For new projects": "Nouveaux projets",
   "The latest": "Le plus récent",
+  "Put the beat on the grid": "Caler la prod sur la grille",
+  "In new projects": "Dans les nouveaux projets",
   "It's gone, choose another": "Il n'est plus là, choisis-en un autre",
   "Downloaded beats": "Prods téléchargées",
   "Delete": "Supprimer",

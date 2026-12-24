@@ -30,6 +30,7 @@ Un changement fait pendant un enregistrement compte pour le suivant.
 - **Garder aussi les prods :** activé au départ. Chaque prod qui joue 10 secondes ou plus pendant que tu enregistres est gardée dans le dossier de la jam. jamkey ne supprime jamais celles-là de lui-même.
 - **Projets Ableton dans :** où **Ouvrir dans Ableton** crée ses projets, depuis une jam ou depuis YouTube, `~/Music/jamkey/Projects` au départ.
 - **Template :** le set d'où partent les nouveaux projets, même ceux que tu crées dans la page Jams ou sur un téléphone. Au départ, c'est le plus récent dans `User Library > Templates`, le dossier de Live. Si tu en as plusieurs, choisis ici. Les sets avec « backup » dans leur nom ne sont pas dans la liste. S'il n'y en a qu'un, il n'y a rien à choisir, alors le réglage est caché.
+- **Caler la prod sur la grille :** activé au départ. Dans les nouveaux projets, la première mesure de la prod commence sur une barre de mesure de Live, le plus souvent la mesure 2, et les voix se décalent avec elle. Désactivé, la prod commence au tout début du projet, qui est prêt quelques secondes plus tôt. Voir [Où va la prod dans un projet](how-it-works.md#où-va-la-prod-dans-un-projet).
 
 ## Prods téléchargées
 

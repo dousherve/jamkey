@@ -222,7 +222,7 @@ def create(base, about, audio, language, name=None, rate=48000, jam=None, cut=la
         decoded = Path(tmp) / "beat.wav"  # to measure it, and line up the voices
         sound.to_wav(audio, decoded, rate)
         listener = ThreadPoolExecutor(1)
-        found = listener.submit(bars, decoded)
+        found = listener.submit(lambda: settings.option("grid") and bars(decoded))
         listener.shutdown(wait=False)
         beat = about()
         video = beat["id"]

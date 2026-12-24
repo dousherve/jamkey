@@ -32,6 +32,7 @@ OPTIONS = {  # the possible values, the default first
     "quality": ("medium", "highest"),  # of the beats downloaded for the user: see beatfiles.WAV
     "tempo": (False, True),  # set Live's tempo to the beat's
     "jamBeats": (True, False),  # save the beats you record over with the jam
+    "grid": (True, False),  # in a project, put the first bar of the beat on a bar line
     "lyrics": (mac_language(), *SUNG, None),  # the language you sing in: the Mac's, until you choose. None = don't write the lyrics
 }
 LIBRARY = Path(__file__).resolve().parent.parent / "user-library"  # where Live's User Library is: install.sh writes it there
