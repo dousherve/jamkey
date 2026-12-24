@@ -44,7 +44,7 @@
   .find { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 18px; border-radius: 24px; color: var(--soft); font-size: 17px }
 
   /* The beat: its picture, its title, and the key and BPM on a small line under it. */
-  .beat, .play, #up, .note, .bottom { flex: none }
+  .beat, #up, .note { flex: none }
   .beat { display: flex; align-items: flex-start; gap: 11px; min-height: 67px }
   #get { position: relative; flex: none; margin-top: 3px; border-radius: 10px; background: none }
   #get::after { content: ""; position: absolute; inset: -4px -6px -8px -16px }
@@ -68,11 +68,11 @@
   .play button { height: 60px; border-radius: 22px }
   .play svg { display: block; width: 32px; height: 32px; margin: auto }
   #up { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 4px; font-size: 15px }
-  #up > span { color: var(--soft) }
+  #up > span { margin-right: 10px; color: var(--soft) }
   #up b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-  /* Too long: it rolls by, with a second copy behind it. The left edge fades over the gap before the title. */
-  #up b.rolls { margin-left: -10px; text-overflow: clip; -webkit-mask: linear-gradient(to right, transparent, #000 10px calc(100% - 20px), transparent) }
-  .rolls span { position: relative; display: inline-block; padding-left: 10px }
+  /* Too long: it rolls by, with a second copy behind it. The left edge fades in the gap before the title, not up to "Up next". */
+  #up b.rolls { margin-left: -8px; text-overflow: clip; -webkit-mask: linear-gradient(to right, transparent, #000 8px calc(100% - 20px), transparent) }
+  .rolls span { position: relative; display: inline-block; padding-left: 8px }
   .rolls span::after { content: attr(data-again); margin-left: 40px }
   #drop { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50% }
   #drop::after { content: ""; position: absolute; inset: -8px }
@@ -99,23 +99,25 @@
   #mute svg { display: block; width: 24px; height: 24px }
   #mute .waves, .zero #mute .cross { display: initial }
   #mute .cross, .zero #mute .waves { display: none }
-  #mic { container-type: size; flex: 1; min-height: 84px; padding: 6px; gap: 6px; border-radius: 28px; background: var(--card) }
-  #mic button { border-radius: 22px; padding: 0 6px; color: var(--soft); font-size: var(--size, 32px); line-height: 1.18; font-weight: 700; overflow: hidden }
-  #mic span { display: block; min-width: 0; white-space: nowrap }
-  #mic.shared { grid-auto-columns: minmax(60px, auto) }
-  #mic.wrap span { white-space: normal }
-  #mic.cut-words span { overflow-wrap: anywhere }
-  #mic svg { display: block; width: 26px; height: 26px; margin: 4px auto 0 }
-  #mic .cut { stroke: var(--card); stroke-width: 5 }
-  #mic [aria-pressed=true] :is(.cut, .slash) { display: none }
+  /* The room that's left goes to what you use while you sing. Each singer has a whole row, or a quarter when there are four. */
+  #mic { flex: 1 1 0; min-height: 60px; grid: auto-flow minmax(0, 1fr) / minmax(0, 1fr) }
+  #mic:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .bottom { flex: none; height: 80px }
+  #mic button { display: flex; align-items: center; justify-content: center; gap: 0 .3em; padding: 0 10px; border-radius: 22px; color: var(--soft); font-size: var(--size); line-height: 1.15; font-weight: 700; white-space: nowrap; overflow: hidden }
+  #mic span { min-width: 0 }
+  #mic.under button { flex-direction: column; white-space: normal }
+  #mic.cut span { overflow-wrap: anywhere }
+  #mic svg { width: max(20px, .8em); height: max(20px, .8em) }
+  #mic .gone { stroke: var(--card); stroke-width: 5 }
+  #mic [aria-pressed=true] :is(.gone, .slash) { display: none }
   #mic button[aria-pressed=true] { background: var(--text); color: var(--page) }
   .gap { flex: 1 }
   .side { display: contents }
   .bottom { display: flex; gap: 10px }
-  #star { width: 104px; height: 120px; border-radius: 28px; font-size: 14px; font-weight: 600 }
+  #star { flex: 2; border-radius: 28px; font-size: 14px; font-weight: 600 }
   #star svg { display: block; width: 44px; height: 44px; margin: 0 auto 4px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round }
   #star.done svg { fill: #ffb300; stroke: #ffb300 }
-  #rec { position: relative; overflow: hidden; flex: 1; display: flex; align-items: center; justify-content: center; gap: 14px; height: 120px; border-radius: 28px; font-size: 24px; font-weight: 700 }
+  #rec { position: relative; overflow: hidden; flex: 3; display: flex; align-items: center; justify-content: center; gap: 14px; border-radius: 28px; font-size: 24px; font-weight: 700 }
   #rec i { width: 26px; height: 26px; border-radius: 50%; background: #ff0033 }
   #rec span { position: relative; font-variant-numeric: tabular-nums }
   #rec small { display: block; font-size: 14px; line-height: 20px; font-weight: 600 }
@@ -192,17 +194,19 @@
   /* Small iPhones */
   @media (max-width: 380px) { #files button { gap: 10px; padding: 0 12px } #files small { font-size: 14px } }
   @media (max-width: 401px) { #get img { width: 76px; height: 43px } } /* "Sol♯ mineur ~144 BPM Mauvaise ?" on one line */
-  @media (max-height: 600px) { main { gap: 8px } .play button { height: 52px } #star, #rec { height: 84px } #star svg { width: 34px; height: 34px } #mic { min-height: 66px } }
-  @container (max-height: 74px) { #mic button { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: min(26px, var(--size, 32px)) } #mic svg { margin: 0 } #mic.wrap svg { display: none } }
+  @media (max-height: 600px) { main { gap: 8px } .play button { height: 52px } #star svg { width: 34px; height: 34px } .note { padding: 8px 12px; font-size: 14px; line-height: 18px } }
+  /* No room for rows: singers side by side, and a message takes the place of the next beat */
+  @media (max-height: 600px) and (orientation: portrait), (max-height: 330px) {
+    #mic:not(:has(> :nth-child(4))) { grid: minmax(0, 1fr) / auto-flow minmax(0, 1fr) }
+    main:has(.note:not([hidden])) #up { display: none }
+  }
+  @media (max-height: 700px) and (orientation: portrait) { main:has(.note:not([hidden])):has(#mic:not([hidden]) > :nth-child(3)) #up { display: none } }
   /* On its side: volume, mics and Record on the left, the beat on the right */
   @media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
     main { flex-direction: row-reverse; gap: 24px; max-width: 1000px; min-height: 300px }
     .side { flex: 4; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 8px }
     .side:first-child { flex: 5 }
-    .play { flex: 1; max-height: 90px }
-    .play button { height: auto; min-height: 44px }
     .live #rec time { font-size: 34px; line-height: 38px }
-    #star { width: 84px }
     #search { min-height: 0; max-width: 720px }
     dialog { max-width: 680px; padding-top: 14px }
     dialog button { height: 46px }
@@ -214,7 +218,7 @@
     #notes { grid-template-columns: repeat(6, 1fr) }
     #chromatic { height: 44px }
   }
-  @media (orientation: landscape) and (max-width: 700px) { main { gap: 20px } #get img { width: 70px; height: 40px } #star { width: 72px } #star, #rec small { font-size: 13px } }
+  @media (orientation: landscape) and (max-width: 700px) { main { gap: 20px } #get img { width: 70px; height: 40px } #star, #rec small { font-size: 13px } }
   @media (prefers-reduced-motion: reduce) { .busy { animation: none } }
 </style>
 <div class="edge"></div>
@@ -412,6 +416,7 @@ async function ask(path, body = {}, patience = 30000) {
 
 let now = null; // what the Mac says
 let late = 0; // the Mac's clock compared with ours
+let heard = 0; // when it said so, by its own clock
 let lost = 0; // since when it hasn't answered
 let opening = 0; // until when that only means that a project is opening
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -431,6 +436,8 @@ function hear(answer) {
   if (lost && opening) { opening = 0; files.close(); } // the project is open now
   lost = 0;
   if (!("recording" in answer)) return;
+  if (answer.now < heard && heard - answer.now < 10000) return; // it left the Mac before the last one: old news
+  heard = answer.now;
   late = answer.now - Date.now();
   const before = now;
   now = { seen: before?.seen, ...answer };
@@ -488,22 +495,21 @@ const clock = (s) => [s / 3600, (s / 60) % 60, s % 60].map(Math.floor).map((n, i
 const picture = (id) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 const write = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
-// Singers' names, always whole: as big as the longest allows, then a wider share for the longer ones, then several lines.
+// Singers' names, always whole and as big as they can be. The microphone goes under them when that's better.
 let fitted = "";
 function fit() {
   const mic = $("#mic"), state = [mic.offsetWidth, mic.offsetHeight, mic.innerText].join();
   if (state === fitted || !mic.offsetWidth) return;
   fitted = state;
-  const tight = () => mic.scrollWidth > mic.clientWidth || [...mic.children].some((b) => b.scrollHeight > b.clientHeight || b.firstChild.scrollWidth > b.firstChild.clientWidth || b.scrollWidth > b.clientWidth);
-  for (const [how, most, least] of [["", 32, 20], ["shared", 28, 15], ["shared wrap", 22, 10], ["shared wrap cut-words", 12, 8]]) {
-    mic.className = `row ${how}`;
-    for (let size = most; size >= least; size--) {
-      mic.style.setProperty("--size", `${size}px`);
-      if (!tight()) return;
-    }
+  const tight = () => [...mic.querySelectorAll("button, span")].some((e) => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight);
+  for (let size = 64; size >= 8; size--) for (const under of size < 32 ? [false, true] : [false]) {
+    mic.classList.toggle("under", under);
+    mic.classList.toggle("cut", size < 12);
+    mic.style.setProperty("--size", `${size}px`);
+    if (!tight()) return;
   }
 }
-const MIC = '<span></span><svg class="thin" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="cut" d="m4 4 16 16"/><path class="slash" d="m4 4 16 16"/></svg>';
+const MIC = '<span></span><svg class="thin" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="gone" d="m4 4 16 16"/><path class="slash" d="m4 4 16 16"/></svg>';
 function render() {
   showAway();
   if (!now) return;
@@ -550,9 +556,11 @@ function render() {
   now.singers.forEach(({ name, armed }, i) => {
     const s = mic.children[i];
     const who = name.replace(/^\d+\s+/, ""); // Live shows "2 Nova" for the second track
+    const on = calling ? calling.name === name : armed;
     write(s.firstChild, who);
-    s.ariaLabel = `${who}, ${armed ? t("Mic on") : t("Mic off")}`;
-    s.ariaPressed = String(armed);
+    s.ariaLabel = `${who}, ${on ? t("Mic on") : t("Mic off")}`;
+    s.ariaPressed = String(on);
+    s.lastChild.classList.toggle("busy", !!calling && on); // until Live has done it
   });
   fit();
   $("#star").hidden = $("#rec small").hidden = $("#rec time").hidden = !now.recording;
@@ -667,34 +675,42 @@ function fill(range, value) {
 
 // The volume of the YouTube video. While you slide, the phone is right; the rest of the time, the Mac is.
 const volume = $("#volume input"), sliding = slides($("#volume"), 26, { move: (to) => setVolume(Math.round(to)), end: () => showVolume() });
-let wanted = 0, mine = 0, sending = false; // until when the phone is right
+let wanted = 0, order = null, mine = 0, sending = false; // what to ask, and until when the phone is right
+let loud = 0; // the last level it stayed at: where it comes back after a mute. 0: not known
 function showVolume() {
-  const off = now.volume == null, level = sliding() && mine || sending || Date.now() < mine ? wanted : now.volume ?? 0;
+  const off = now.volume == null, ours = sliding() && mine || sending || Date.now() < mine;
+  const level = ours ? wanted ?? (now.volume || 50) : now.volume ?? 0;
+  if (!ours && level) loud = level;
   $("#volume").classList.toggle("off", off);
   $("#volume").classList.toggle("zero", !off && !level);
   volume.disabled = $("#mute").disabled = off;
   $("#mute").ariaLabel = level || off ? t("Mute") : t("Unmute");
   fill(volume, level);
 }
-async function setVolume(level) {
+async function setVolume(level, path = "/volume", body = { level }) {
   wanted = level;
+  order = [path, body];
   mine = Date.now() + 1500;
   showVolume();
   if (sending) return; // the loop below will take it
   sending = true;
   try {
-    for (let sent = null; sent !== wanted;) {
-      const answer = await ask("/volume", { level: sent = wanted });
-      if (answer.problem) { say(answer.problem); break; }
+    for (let sent = null; sent !== order;) {
+      const answer = await ask(...(sent = order), 5000);
+      if (answer.problem) throw answer.problem;
       await pause(50);
     }
-  } catch { if (!gone) say(t("The Mac didn't answer. Try again.")); }
+    mine = Date.now() + 1500; // YouTube's own answer is on the way
+    setTimeout(showVolume, 1600);
+  } catch (problem) {
+    mine = 0;
+    if (!gone) say(typeof problem === "string" ? problem : t("The Mac didn't answer. Try again."));
+  }
   sending = false;
-  mine = Date.now() + 1500; // its answer is on the way
-  setTimeout(showVolume, 1600);
+  showVolume();
 }
 volume.addEventListener("input", () => setVolume(+volume.value)); // VoiceOver, keyboard
-$("#mute").addEventListener("click", (e) => { const on = +volume.value > 0; mine = 0; tap(e.currentTarget, "/mute", { on }, 300); });
+$("#mute").addEventListener("click", () => { const on = +volume.value > 0; said.until = 0; setVolume(on ? 0 : loud || null, "/mute", { on }); render(); });
 
 // Where the beat is. It moves on by itself between two answers. The beat jumps when you let go, not while you slide.
 const seek = $("#seek input"), seeking = slides($("#seek"), 14, {
@@ -724,9 +740,29 @@ async function jump(to) {
   } catch { jumped = null; if (!gone) say(t("The Mac didn't answer. Try again.")); }
 }
 seek.addEventListener("input", () => jump(+seek.value));
+// The name you tap is lit at once, and only until Live has answered: then it's what Live says. Tapping again meanwhile: the last tap wins.
+let calling = null, giving = false;
+async function giveMic(name) {
+  calling = { name };
+  said.until = 0;
+  render();
+  if (giving) return; // the loop below will take it
+  giving = true;
+  let problem = "", answer, sent;
+  try {
+    do answer = await ask("/singer", { name: sent = calling.name }, 4000);
+    while (sent !== calling.name);
+    hear(answer);
+    problem = answer.problem || (now.project || now.singers.some((s) => s.name === sent && s.armed) || !sent && now.singers.length ? "" : t("Ableton isn't answering"));
+  } catch { problem = t("The Mac didn't answer. Try again."); }
+  calling = null;
+  giving = false;
+  if (problem && !gone) say(problem);
+  render();
+}
 $("#mic").addEventListener("click", (e) => {
   const button = e.target.closest("button"), s = now.singers[[...$("#mic").children].indexOf(button)];
-  if (s) tap(button, "/singer", { name: s.armed ? null : s.name });
+  if (s) giveMic(button.ariaPressed === "true" ? null : s.name);
 });
 $("#star").addEventListener("click", async (e) => {
   const button = e.currentTarget, answer = await tap(button, "/star");

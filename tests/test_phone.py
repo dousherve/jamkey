@@ -105,7 +105,9 @@ def test_buttons():
     tab(1, T, playing=True, next={"id": B, "title": "x"}); s = p.ask("/state"); assert not s["lined"] and s["next"]["id"] == B and s["beat"]["status"] == "notbeat", s
     r.post("/play", id=B, title="Second type beat", description="Key: A minor"); r.post("/play", id=A, title="Dark type beat", description="Key: F minor"); assert [b["id"] for b in p.ask("/last")["beats"]] == [A, B]
     print("ok   search, Play next, last played")
-    assert p.ask("/singer", name="Nova")["singers"]; assert r.got[-1] == {"arm": "Nova"} or {"arm": "Nova"} in r.got; assert p.ask("/star") ["starred"] is False
+    import test_jam; r.got.clear(); assert p.ask("/singer", name="Nova")["singers"]; assert r.got == [{"arm": "Nova"}], r.got  # Live's answer to this one says who's on: no other question
+    test_jam.armed = []; no_mic = p.ask("/singer", name="Nova"); test_jam.armed = ["Nova"]; assert no_mic["problem"].startswith("No mic") and [x["armed"] for x in no_mic["singers"]] == [False, False], no_mic  # refused, and what's true comes with it
+    assert not p.ask("/singer", name="Nova").get("problem"); assert p.ask("/star") ["starred"] is False
     assert not any("arm" in g for g in r.got if g != {"arm": "Nova"}); n = sum("arm" in g for g in r.got); assert p.ask("/record", on=True)["recording"] and sum("arm" in g for g in r.got) == n  # recording arms nobody
     assert p.ask("/star")["starred"] and p.ask("/record", on=False)["recording"] is None and len(r.jams()) == 1 and '"star"' in (r.jams()[0] / "log.jsonl").read_text()
     tab(1, A, playing=True); assert {"tab": 1, "order": "look"} in does("/download", id=A)  # YouTube shows it too, and goes on by itself
@@ -198,6 +200,52 @@ def test_page():
       // Hold to stop, and let go whenever you like. Then a tap starts another one.
       const rec = $("#rec"); await tap(rec, 50); assert.equal(w.of("/record").at(-1).on, true); await w.wait(3000); w.forget(); await tap(rec, 5000); assert.deepEqual(w.of("/record").map((x) => x.on), [false]); await w.wait(3000); await tap(rec, 50); assert.deepEqual(w.of("/record").map((x) => x.on), [false, true]);
       await w.wait(3000); w.forget(); await tap(rec, 100); assert.equal(w.of("/record").length, 0); // a stray tap stops nothing""")
+
+def test_at_once():
+    """The speaker and the mics change under the finger, before the Mac has done anything. It has the last word."""
+    from test_extension import node
+    page = (ROOT / "helper/phone.html").read_text(); script = page.split("<script>")[1].split("</script>")[0]
+    node("const script = " + json.dumps(script).replace("</", "<\\/") + r"""
+      let clock = 0, state = { recording: null, recordProblem: null, singers: [{ name: "Nova", armed: true }, { name: "2 Juno", armed: false }], project: null, beat: null, next: null, lined: false, youtube: true, volume: 68, jobs: null, other: null }, seen = 0, held = [], waiting;
+      const arm = (name) => { state = { ...state, singers: state.singers.map((s) => ({ ...s, armed: s.name === name })) }; };
+      // The Mac: /state waits for news. The rest waits until the test lets it go: done() does it, done({ problem }) refuses, fail() loses it.
+      const w = world((path, body) => path === "/state" ? new Promise((done) => { waiting = (old) => done(old ?? { ...state, seen, now: ++clock }); if (body.seen !== seen) waiting(); })
+        : new Promise((done, fail) => { held.push({ path, body, fail: () => fail(Error("lost")), done: (more) => { if (path === "/singer" && !more) arm(body.name); done({ ...(path === "/singer" ? state : {}), ...more, now: ++clock }); return settle(); } }); }));
+      const news = async (more) => { state = { ...state, ...more }; seen++; waiting(); await settle(); };
+      w.document.querySelectorAll = (s) => (s === ".note" ? [w.document.querySelector(".note")] : []); new vm.Script(script).runInContext(w.context); await settle();
+      const $ = (s) => w.document.querySelector(s), note = () => ($(".note").hidden ? "" : $(".note").textContent), mics = () => $("#mic").children.map((b) => +(b.ariaPressed === "true")).join(""), pulse = () => $("#mic").children.some((b) => b.lastChild.classList.contains("busy"));
+      const tap = (i) => { $("#mic").fire("click", { target: { closest: () => $("#mic").children[i] } }); return settle(); }, bar = () => [+$("#volume input").value, $("#volume").classList.contains("zero") ? "off" : "on"].join(" "), mute = () => { $("#mute").fire("click"); return settle(); };
+      const asked = () => w.sent.filter((x) => x.path !== "/state").map((x) => x.name !== undefined ? x.name : x.level ?? x.on);
+
+      for (const recording of [null, 1.7e12]) { // the same during a recording
+        await news({ recording }); arm("Nova"); await news(); w.forget(); assert.equal(mics(), "10"); assert(!pulse());
+        await tap(1); assert.equal(mics(), "01"); assert(pulse()); await w.wait(3000); await news({ next: null }); assert.equal(mics(), "01"); // a slow Mac, that still says Nova
+        await held.shift().done(); assert.equal(mics(), "01"); assert(!pulse()); assert.deepEqual(asked(), ["2 Juno"]);
+        await tap(1); assert.equal(mics(), "00"); await held.shift().done(); assert.equal(mics(), "00"); assert.equal(asked().at(-1), null); assert.equal(note(), "");
+      }
+      // Fast: one request at a time, and the last tap wins.
+      w.forget(); await tap(0); await tap(1); await tap(0); assert.equal(mics(), "10"); assert.equal(held.length, 1); await held.shift().done(); assert.deepEqual([mics(), held.length, asked()], ["10", 0, ["Nova"]]);
+      w.forget(); await tap(1); await tap(0); await held.shift().done(); assert.equal(mics(), "10"); await held.shift().done(); assert.deepEqual([mics(), asked()], ["10", ["2 Juno", "Nova"]]);
+      // What the Mac said before comes after: old news. What it says next counts, even if it's someone at the Mac who did it.
+      const old = { ...state, seen: seen + 1, now: clock }; await tap(1); await held.shift().done(); waiting(old); await settle(); assert.equal(mics(), "01");
+      arm("Nova"); await news(); assert.equal(mics(), "10");
+      // Refused, no answer from Live, none from the Mac: never lit for nothing.
+      await tap(1); arm(null); await held.shift().done({ ...state, problem: "No mic" }); assert.deepEqual([mics(), note()], ["00", "No mic"]);
+      await tap(1); assert.equal(note(), ""); await held.shift().done({}); assert.deepEqual([mics(), note()], ["00", "Ableton isn't answering"]);
+      await tap(1); assert.equal(mics(), "01"); held.shift().fail(); await settle(); assert.deepEqual([mics(), note()], ["00", "The Mac didn't answer. Try again."]); await w.wait(9000);
+
+      // The speaker. The level comes back with the sound.
+      w.forget(); assert.equal(bar(), "68 on"); await mute(); assert.equal(bar(), "0 off"); await w.wait(3000); await news({ next: null }); assert.equal(bar(), "0 off"); await held.shift().done(); await w.wait(100); await news({}); assert.equal(bar(), "0 off"); await news({ volume: 0 }); await w.wait(3000); assert.equal(bar(), "0 off");
+      await mute(); assert.equal(bar(), "68 on"); await held.shift().done(); await news({ volume: 68 }); await w.wait(3000); assert.equal(bar(), "68 on"); assert.deepEqual(asked(), [true, false]);
+      // Fast taps end on the last one. A slide after a tap wins.
+      w.forget(); await mute(); await mute(); await mute(); assert.equal(bar(), "0 off"); await held.shift().done(); await w.wait(100); await held.shift().done(); await w.wait(100); assert.deepEqual([asked(), held.length, bar()], [[true, true], 0, "0 off"]); await news({ volume: 0 }); await w.wait(3000);
+      w.forget(); await mute(); w.eval("setVolume(31)"); assert.equal(bar(), "31 on"); await held.shift().done(); await w.wait(100); assert.equal(bar(), "31 on"); await held.shift().done(); await news({ volume: 31 }); await w.wait(3000); assert.deepEqual([asked(), bar()], [[false, 31], "31 on"]);
+      // Refused or lost: back to what the Mac says, with the reason.
+      await mute(); await held.shift().done({ problem: "No YouTube" }); assert.deepEqual([bar(), note()], ["31 on", "No YouTube"]); await mute(); assert.equal(note(), ""); held.shift().fail(); await settle(); assert.deepEqual([bar(), note()], ["31 on", "The Mac didn't answer. Try again."]);
+      // It worked, but YouTube did nothing: what's on screen is true again soon.
+      await mute(); await held.shift().done(); await w.wait(1000); assert.equal(bar(), "0 off"); await w.wait(1000); assert.equal(bar(), "31 on");
+      // Muted before the page opened: YouTube's level shows as soon as it's known.
+      w.eval("loud = 0"); await news({ volume: 0 }); assert.equal(bar(), "0 off"); await mute(); assert.equal(bar(), "50 on"); await news({ volume: 82 }); assert.equal(bar(), "82 on");""")
 
 def test_project_name():
     """A name typed on the phone, or jamkey's. It's only ever a name: never a path, and always in the projects folder."""

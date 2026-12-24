@@ -438,9 +438,12 @@ def star(body):
 def singer(body):
     helper.give_mic(None if body["name"] is None else str(body["name"]))
     look()
+    with bell:
+        bell.notify_all()  # the other phones see it at once
+    shown = picture()
     if body["name"] is not None and helper.mic["singers"] and not any(s["armed"] for s in helper.mic["singers"]):
-        raise Problem(say("No mic in Ableton. Is the sound card connected?"))
-    return picture()
+        shown["problem"] = say("No mic in Ableton. Is the sound card connected?")
+    return shown
 
 
 def choose(body):
