@@ -16,7 +16,7 @@ These commands only read:
 
 Optional: a sound card or a mic, to record. For the lyrics: macOS 26 or later, an Apple chip, and Apple's command line tools (`xcode-select -p` prints a path when they're there). Without them, everything else works.
 
-jamkey doesn't run on Windows or Linux, and doesn't work with another browser. Homebrew isn't needed. jamkey hasn't been tried on a real Intel Mac yet.
+jamkey doesn't run on Windows or Linux, and doesn't work with another browser. Homebrew isn't needed. jamkey hasn't been tried on a real Intel Mac yet, and recording hasn't been tried with a real sound card, only with a stand-in.
 
 ### Installing
 
@@ -67,7 +67,7 @@ The most common causes:
 - Nothing on a video: jamkey didn't take it for a beat. The jamkey icon in Chrome's toolbar, then Use it.
 - "jamkey: reload this page": the extension was updated. Reload the tab.
 - Downloads fail: YouTube sometimes refuses for a moment, or has changed. jamkey then gets a newer yt-dlp by itself, in a few minutes. If it goes on, update jamkey.
-- The lyrics are in the wrong language: it's French at first. The Lyrics menu on the Jams page changes it.
+- The lyrics are in the wrong language: at first, it's the Mac's first language if that's English, French, Spanish, German, Italian or Portuguese, and English otherwise. The Lyrics menu on the Jams page changes it.
 
 ### What to leave alone
 

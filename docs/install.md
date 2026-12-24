@@ -18,7 +18,7 @@ About ten minutes, most of them waiting. You do this once.
 - **Ableton Live 12.** jamkey is made with 12.4.17 Intro. Other versions and editions haven't been tried. Max for Live isn't needed.
 - **AutoTune, AutoTune Advanced or Auto-Tune Artist**, by Antares.
 - **Google Chrome**, on the same Mac, version 133 or later.
-- **To record:** a sound card, or any mic. See [Which sound card](recording.md#which-sound-card).
+- **To record:** a sound card, or any mic. See [Which sound card](recording.md#which-sound-card). Recording hasn't been tried with a real one yet.
 - **For the lyrics:** macOS 26 or later, an Apple chip, and Apple's command line tools. Without them, everything else works.
 
 You don't need Homebrew. If you have it, with a recent yt-dlp, deno and ffmpeg, jamkey uses those instead of downloading its own.

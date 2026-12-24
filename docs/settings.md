@@ -43,4 +43,4 @@ At the bottom of the sheet: **English** or **Français**. At first, it's French 
 
 The YouTube tabs and the Jams page follow at once, and so do the messages in Live, from the next beat or project. Folder and file names stay the same in both. In French, notes are too: G♯ Minor is Sol♯ mineur. AutoTune itself still shows G#.
 
-It has nothing to do with the language you sing in, which is on the [Jams page](lyrics.md). Phones have [their own](phone.md#good-to-know).
+The language you sing in is another setting, on the [Jams page](lyrics.md). At first, it's your Mac's first language if jamkey can write it, and English otherwise. Phones have [their own](phone.md#good-to-know).

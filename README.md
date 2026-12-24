@@ -25,7 +25,7 @@ It's free, and it speaks English and French.
 - Ableton Live 12
 - AutoTune, AutoTune Advanced or Auto-Tune Artist
 - Google Chrome
-- to record: a sound card, or any mic
+- to record: a sound card, or any mic (not tried with a real one yet: [tell us how it goes](docs/recording.md))
 - for the lyrics: macOS 26 and an Apple chip
 
 ## Install

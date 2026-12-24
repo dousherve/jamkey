@@ -11,6 +11,8 @@ When something was good, click the star: you'll find it again on the [Jams page]
 
 You can start while the key is still being found. No track is recorded in Live itself.
 
+**Not tried with a real sound card yet.** Recording has only been tested with a stand-in, a program that plays the part of the card. Before a jam that matters, record a minute and listen to it. Then [tell us how it went](https://github.com/dousherve/jamkey/issues), with your card's name.
+
 ## Good to know
 
 - To hear and record the beat, the Mac's sound output must be the sound card.
@@ -59,4 +61,4 @@ A **loopback** is a pair of inputs that aren't on the card itself: they carry wh
 - **If the loopback comes with the mic:** some cards mix it into the mic's own input. Turn that off, or the beat ends up in `voice.wav`.
 - **Without a loopback,** the rest works. On the Jams page and in shared files, you hear the voice alone, without the beat or AutoTune. In an Ableton project, the voices are placed where Chrome said the beat was, which can be a few hundredths of a second off: move them if you hear it.
 
-jamkey was made for a Scarlett 2i2 4th Gen. What it knows about the other Focusrite cards comes from their user guides, and hasn't been tried. If yours isn't recorded the way this page says, [open an issue](https://github.com/dousherve/jamkey/issues) with the card's name.
+jamkey was made for a Scarlett 2i2 4th Gen. What it knows about Focusrite's cards comes from their user guides: none has been tried for real yet, not even that one. If yours isn't recorded the way this page says, [open an issue](https://github.com/dousherve/jamkey/issues) with the card's name.
