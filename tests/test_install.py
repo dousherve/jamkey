@@ -169,6 +169,10 @@ def test_the_user_library():
     m = Mac(); prefs(m, "12.4", "/Volumes/Unplugged", 1); assert m.run() == 1 and "Connect its disk" in m.said and not m.app.exists(), m.said
     m = Mac(); prefs(m, "12.4", "", 1); assert m.run() == 0 and m.live.exists(), m.said
 
+def test_what_hears_the_bars():
+    m = Mac(); m.run(); model = m.app / "helper/bars.npz"; same = lambda: model.read_bytes() == (ROOT / "helper/bars.npz").read_bytes(); assert same()
+    model.write_bytes(b"an older one"); assert m.run() == 0 and same() and m.run("uninstall") == 0 and not model.exists(), m.said
+
 def test_uninstall():
     m = Mac(FAKE_FOUND="autotune\\n"); m.templates(); m.run(); jam = m.home / "Music/jamkey/jam/voice.wav"; jam.parent.mkdir(parents=True); jam.write_text("x"); other = m.live / "Remote Scripts/Other"; other.mkdir()
     for f in ("settings.json", "beats.json", "phone.json", "phone-list.json", "downloads.json", "helper.log", "live-app"): (m.app / f).touch()

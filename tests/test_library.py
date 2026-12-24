@@ -53,6 +53,9 @@ def test_takes_and_project():
         assert abs(begins - sung - LATE) < .002, (c, begins)
         assert 3.9 < c["seconds"] < 4.2 and abs(len(x) / RATE - c["seconds"]) < 1e-3
     assert (plan["bpm"], plan["key"], plan["title"]) == (120, {"root": 5, "mode": "minor"}, "Dark / type beat") and abs(plan["beatSeconds"] - 60) < .01 and plan["size"] == 8
+    # A beat whose first bar comes 1.3 s after its start. It waits, and where the voices are in the beat doesn't change.
+    listen, project.bars = project.bars, lambda path: {"bpm": 120, "one": 1.3, "half": None}; waits = project.make(jam, A, name="Waits"); project.bars = listen; waits = json.loads((waits.parent / "jamkey.json").read_text())
+    assert plan["start"] == 0 and abs(waits["start"] - .7) < 1e-9 and waits["clips"] == plan["clips"], waits
     text = (path.parent / "Beat.txt").read_text(); assert "By Someone" in text and f"youtu.be/{A}" in text and "F Minor" in text and "BPM: 120" in text, text
     part = project.make(jam, A, library.back(library.parts(jam, A), 31, 40)); clips = json.loads((part.parent / "jamkey.json").read_text())["clips"]  # only 41-50 s of the jam
     assert part.parent.name == "Dark 2" and [(c["singer"], c["take"]) for c in clips] == [("2 Nova", 1)], clips

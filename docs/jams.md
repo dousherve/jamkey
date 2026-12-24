@@ -41,7 +41,7 @@ If the button changes to **Send**, the file took a while to make: click it to op
 
 In the project:
 
-- the whole beat is on the first track without AutoTune, and Live's tempo and key are set
+- the whole beat is on the first track without AutoTune, and Live's tempo and key are set. If jamkey is sure where the beat's bars begin, they're on Live's bar lines
 - each voice is on the track that was armed, without AutoTune baked in, exactly in time with the beat
 - what was said while every mic was off isn't there, but you can still listen to it on the Jams page. If no mic was on during the whole jam, you get everything
 - if you sang over the same part several times, the last one plays, and every pass is there as a take: right-click the track's header and choose **Show Take Lanes**

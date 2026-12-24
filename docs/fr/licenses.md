@@ -33,6 +33,32 @@ sounddevice et Essentia apportent aussi [cffi](https://cffi.readthedocs.io) (MIT
 
 Toutes vont avec l'AGPL, version 3. Essentia est sous la même licence que jamkey. FFmpeg, yt-dlp et Deno tournent comme des programmes séparés.
 
+Une seule partie est dans le dépôt de jamkey : `helper/bars.npz`, dont `helper/bars.py` se sert pour entendre où commencent les mesures d'une prod. C'est le petit modèle de [Beat This!](https://github.com/CPJKU/beat_this), fait par Francesco Foscarin, Jan Schlüter et Gerhard Widmer pour [leur article de 2024](https://arxiv.org/abs/2407.21658), dans un fichier plus petit. `bars.py` refait leur code avec NumPy. Sa licence :
+
+```text
+MIT License
+
+Copyright (c) 2024 Institute of Computational Perception, JKU Linz, Austria
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 Le site, dans `site/`, a ses petits morceaux à lui, avec leurs licences à côté.
 
 ## Les noms

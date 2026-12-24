@@ -14,6 +14,7 @@ import threading
 import time
 import wave
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
@@ -26,6 +27,7 @@ import sound
 from lang import say, translate
 
 PLAN = "jamkey.json"
+PATIENCE = 20  # seconds to find the bars of a beat, while the rest is being made. Then the beat goes at the very start
 getting = defaultdict(threading.Lock)  # a beat is only downloaded once, even for its project and for itself at the same time
 
 
@@ -148,7 +150,7 @@ def make(jam, video, parts=None, language="en", name=None):
         return clips
 
     with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
-        return create(base, beat, beat_file(jam, video, tmp), language, name, rate, jam.name, cut)
+        return create(base, lambda: beat, beat_file(jam, video, tmp), language, name, rate, jam.name, cut)
 
 
 def make_alone(video, title, about, language="en", name=None):
@@ -159,7 +161,7 @@ def make_alone(video, title, about, language="en", name=None):
     base = template()
     with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
         audio, wrong = get_beat(video, title, tmp)
-        return create(base, {**about(), "id": video}, audio, language, name), wrong
+        return create(base, lambda: {**about(), "id": video}, audio, language, name), wrong
 
 
 def latest(folder):
@@ -189,10 +191,27 @@ def suggested(video, title, author):
     return title and beatfiles.clean(beatname.guess(title, author or "")) or video
 
 
-def create(base, beat, audio, language, name=None, rate=48000, jam=None, cut=lambda mono, samples: []):
-    """Put a project together, then in the user's folder: nothing half-made is left there. cut() adds the voices of a jam."""
-    video = beat["id"]
-    name = beatfiles.clean(name or "") or suggested(video, beat["title"], beat.get("author"))
+def bars(path):
+    """What bars.py finds in this beat, or None."""
+    try:
+        return json.loads(subprocess.run([sys.executable, str(Path(__file__).with_name("bars.py")), str(path)],
+                                         stdin=subprocess.DEVNULL, capture_output=True, timeout=PATIENCE, check=True).stdout)
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        print("bars:", repr(e), file=sys.stderr, flush=True)
+
+
+def wait(found, bpm):
+    """How long (seconds) the project waits before the beat starts, so that its first "1" is on the first bar line it can be on. 0 if that isn't sure."""
+    if not found or not bpm or bpm not in (found["bpm"], found["bpm"] * 2, found["bpm"] / 2):
+        return 0.0  # the bars of the project wouldn't follow the beat
+    one, bar = found["half" if bpm < found["bpm"] else "one"], 240 / bpm
+    if one is None or one % bar < 0.005:
+        return 0.0  # it's already there
+    return -one % bar
+
+
+def create(base, about, audio, language, name=None, rate=48000, jam=None, cut=lambda mono, samples: []):
+    """Put a project together, then in the user's folder: nothing half-made is left there. about() tells what the beat is, cut() adds the voices of a jam."""
     projects = settings.folder("projects")
     projects.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="jamkey-") as tmp:
@@ -202,6 +221,12 @@ def create(base, beat, audio, language, name=None, rate=48000, jam=None, cut=lam
         (new / "Ableton Project Info").mkdir()  # what makes a folder a project for Live
         decoded = Path(tmp) / "beat.wav"  # to measure it, and line up the voices
         sound.to_wav(audio, decoded, rate)
+        listener = ThreadPoolExecutor(1)
+        found = listener.submit(bars, decoded)
+        listener.shutdown(wait=False)
+        beat = about()
+        video = beat["id"]
+        name = beatfiles.clean(name or "") or suggested(video, beat["title"], beat.get("author"))
         mono = sound.wav_samples(decoded)
         shutil.copyfile(audio if str(audio).endswith(".wav") else decoded, samples / "Beat.wav")
         clips = cut(mono, samples)
@@ -212,9 +237,11 @@ def create(base, beat, audio, language, name=None, rate=48000, jam=None, cut=lam
             to = projects / f"{name} {n}"
         live_set = new / f"{to.name}.als"
         shutil.copyfile(base, live_set)
+        # The beat and the voices all start later by the same time, a whole number of samples: they stay together.
+        start = round(wait(found.result(), beat["bpm"]) * rate) / rate
         # Live's script only fills a set that hasn't been saved since: after that, it's the user's.
         plan = {"set": live_set.name, "size": live_set.stat().st_size, "title": beat["title"], "id": video, "key": beat["key"], "bpm": beat["bpm"],
-                "beat": "Samples/Imported/Beat.wav", "beatSeconds": round(len(mono) / rate, 5), "clips": clips, "alone": jam is None, "lang": language}
+                "beat": "Samples/Imported/Beat.wav", "beatSeconds": round(len(mono) / rate, 5), "start": start, "clips": clips, "alone": jam is None, "lang": language}
         (new / PLAN).write_text(json.dumps(plan, ensure_ascii=False, indent=1))
         (new / "Beat.txt").write_text("\n".join(line for line in translate([
             beat["title"], say("By {author}", author=beat["author"]) if beat.get("author") else None, f"https://youtu.be/{video}", "",

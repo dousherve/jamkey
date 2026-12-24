@@ -70,6 +70,12 @@ def exact(audio, guess):
     return int(bpm) if bpm.is_integer() else bpm
 
 
+def guess(audio):
+    """About how fast it is, from 84 up to twice that."""
+    bpm = float(es.PercivalBpmEstimator()(audio))
+    return bpm * 2 if bpm < 84 else bpm
+
+
 def analyze(path):
     audio = es.MonoLoader(filename=path, sampleRate=RATE)()
     votes, best = defaultdict(float), {}
@@ -84,8 +90,7 @@ def analyze(path):
         key = {"root": (ranked[0]["root"] + step) % 12, "mode": ranked[0]["mode"]}
         if note_set(key) not in {note_set(k) for k in ranked}:
             ranked.append(key)
-    bpm = float(es.PercivalBpmEstimator()(audio))
-    bpm = bpm * 2 if bpm < 84 else bpm
+    bpm = guess(audio)
     return {"keys": ranked, "bpm": exact(audio, bpm) or round(bpm)}
 
 
