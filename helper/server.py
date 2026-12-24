@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import beatfiles
+import cards
 import jam
 import jambeats
 import keyparse
@@ -446,7 +447,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, status())
             if self.path in ("/jams", "/wave", "/audio", "/note", "/project", "/show", "/share", "/shared"):
                 return self.browse(body)
-            if self.path == "/phone":  # the settings sheet
+            if self.path == "/card":  # the settings sheet
+                return self.reply(200, cards.settle(body))
+            if self.path == "/phone":  # the same
                 return self.reply(200, phone.settle(body))
             if self.path == "/player":  # a YouTube tab, for the phones
                 return self.reply(200, phone.hear(body) or {})

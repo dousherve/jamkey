@@ -37,10 +37,10 @@ class Rig:
     def jams(self): return sorted((self.tmp / "jams").iterdir())
 
 
-def read(path):
+def read(path, rate=48000):
     with wave.open(str(path)) as w:
         raw = np.frombuffer(w.readframes(w.getnframes()), np.uint8).reshape(-1, w.getnchannels(), 3)
-        assert w.getsampwidth() == 3 and w.getframerate() == 48000
+        assert w.getsampwidth() == 3 and w.getframerate() == rate
     return (np.concatenate([np.zeros((*raw.shape[:2], 1), np.uint8), raw], 2).copy().view("<i4")[:, :, 0] >> 8)
 
 
@@ -77,7 +77,7 @@ def test_a_jam():
 
 def test_problems():
     r = Rig(47930, JAMKEY_FAKE_MISSING="1").helper(); s = r.rec("/record", on=True)
-    assert s == {"recording": None, "recordProblem": "Plug in the Scarlett to record", "jams": str(r.tmp / "jams")} and not r.jams(), s; r.p.terminate()
+    assert s == {"recording": None, "recordProblem": "Plug in a sound card to record, or choose a mic in jamkey's settings on the Mac", "jams": str(r.tmp / "jams")} and not r.jams(), s; r.p.terminate()
     r = Rig(47940, JAMKEY_FAKE_UNPLUG="2").helper(); assert r.post("/record", on=True)["recording"]; time.sleep(6.5)
     s = r.post("/status"); assert s["recording"] is None and "unplugged" in s["recordProblem"], s
     assert abs(len(read(r.jams()[0] / "voice.wav")) / 48000 - 2) < .1 and (r.jams()[0] / "prods.txt").exists(); r.p.terminate()

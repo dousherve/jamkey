@@ -167,8 +167,8 @@ def audio(folder, video, start=None, end=None):
     if start is not None:
         pieces = back(pieces, start, end)
     pieces = [(round(a * rate), round(b * rate)) for a, b in pieces]
-    # Without an armed track, Live didn't play the voice: add the dry one.
-    alone = [(round(a * rate), round(min(b, 1e6) * rate)) for a, b, tracks in jamlog.armed(folder) if not tracks]
+    # Without an armed track, Live didn't play the voice: add the dry one. And the card may have no loopback: then it's all there is.
+    alone = [(round(a * rate), round(min(b, 1e6) * rate)) for a, b, tracks in jamlog.armed(folder) if not tracks or not heard.parts]
     size = sum(b - a for a, b in pieces) * 4
 
     def chunks():

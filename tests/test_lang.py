@@ -6,14 +6,12 @@ import lang
 
 def values(text): return sorted(re.findall(r"\{(\w+)\}", text))
 
-SHORTER = {"Plug in the {device} to record"}  # in French, just "la carte son"
-
 def check(texts, french, where):
     """Nothing missing, nothing left over, the same values, and French typography."""
     assert not (missing := set(texts) - set(french)), f"{where}: no French for {missing}"
     assert not (unused := set(french) - set(texts)), f"{where}: not said anywhere: {unused}"
     for en, fr in french.items():
-        assert fr.strip() and (values(en) == values(fr) or en in SHORTER), (where, en, fr)
+        assert fr.strip() and values(en) == values(fr), (where, en, fr)
         assert not re.search(r"\w[?!;»]|\w:(?!\w)|«\w|\.\.\.|\"|\u00a0|\u202f|\s\s", fr), (where, "typography", fr)
 
 def constants(node):
@@ -126,7 +124,7 @@ def test_translate():
     assert a["problem"] == "Can't write in ~/{x}" and lang.translate(a, "en") is a
     assert lang.translate(a, "fr") == {"problem": "Impossible d'écrire dans ~/{x}", "n": 1, "list": ["Tonalité\u00a0: Sol♯ mineur", "Choose", None]}  # only what jamkey says
     assert [lang.translate(lang.say("BPM: {bpm}", bpm=x), y) for x in (142.5, 140) for y in ("en", "fr")] == ["BPM: 142.5", "BPM\u00a0: 142,5", "BPM: 140", "BPM\u00a0: 140"]
-    assert lang.translate(lang.recognize("Plug in the Scarlett to record"), "fr") == "Branche la carte son pour enregistrer" and lang.recognize("?") == "?"
+    assert lang.translate(lang.recognize("Connect Micro d’été {1} to record, or choose another mic in jamkey's settings on the Mac"), "fr") == "Connecte Micro d’été {1} pour enregistrer, ou choisis un autre micro dans les réglages de jamkey sur le Mac" and lang.recognize("?") == "?"
     assert [lang.wanted(x) for x in ({}, {"lang": "fr"}, {"lang": "en"}, {"lang": "de"}, {"lang": ["fr"]}, [])] == ["en", "fr", "en", "en", "en", "en"]
 
 def test_notes():
@@ -142,7 +140,7 @@ def test_notes():
 
 def test_two_readers():
     r = Rig(48710, JAMKEY_FAKE_MISSING="1").helper(); both = lambda path, **b: [r.post(path, **b, lang=x) for x in ("fr", "en")] + [r.post(path, **b)]
-    assert [s["recordProblem"] for s in (r.post("/record", on=True, lang="fr"), *both("/status"))] == ["Branche la carte son pour enregistrer", "Branche la carte son pour enregistrer", *["Plug in the Scarlett to record"] * 2]  # said by another process
+    assert [s["recordProblem"] for s in (r.post("/record", on=True, lang="fr"), *both("/status"))] == [*["Branche une carte son pour enregistrer, ou choisis un micro dans les réglages de jamkey sur le Mac"] * 2, *["Plug in a sound card to record, or choose a mic in jamkey's settings on the Mac"] * 2]  # said by another process
     assert [s["problem"] for s in both("/wave", jam="x", id=A)] == ["Cette jam n'est plus là", *["This jam isn't there any more"] * 2]
     r.p.terminate(); r = Rig(48720); (r.tmp / "jams").rmdir(); (r.tmp / "jams").write_text(""); r.helper(); r.post("/record", on=True, lang="en")
     assert [s["recordProblem"] for s in both("/settings")][:2] == [f"Impossible d'écrire dans {r.tmp}/jams", f"Couldn't write in {r.tmp}/jams"]

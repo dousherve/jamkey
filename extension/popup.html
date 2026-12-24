@@ -32,6 +32,7 @@
   button, select { height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--press); color: inherit; font: inherit; font-weight: 500; cursor: pointer }
   select { appearance: none; padding: 0 30px 0 12px }
   .combo { position: relative }
+  #card select { max-width: 164px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
   .combo::after { content: ""; position: absolute; right: 13px; top: 10px; width: 6px; height: 6px; border: solid; border-width: 0 1.5px 1.5px 0; rotate: 45deg; pointer-events: none }
   button:disabled { opacity: .45; cursor: default }
   :is(button, select):enabled:hover { background: color-mix(in srgb, var(--press), currentColor 8%) }
@@ -90,6 +91,14 @@
     <div class="row"><label for="tempo">Set Live's tempo<div class="sub">To the beat's BPM, even an estimate (~)</div></label><input type="checkbox" role="switch" class="switch" id="tempo"></div>
     <div class="row"><div>Remembered keys<div class="sub" id="remembered"></div></div><button id="forget">Forget all</button></div>
   </div>
+  <section id="card" hidden>
+    <h2>Recording</h2>
+    <div class="card">
+      <div class="row"><label for="cardName">Sound card or mic<div class="sub"></div></label><span class="combo"><select id="cardName"></select></span></div>
+      <div class="row"><label for="mic">Mic plugged into</label><span class="combo"><select id="mic"></select></span></div>
+      <div class="row"><label for="loopback">What you hear<div class="sub">If it has a loopback</div></label><span class="combo"><select id="loopback"></select></span></div>
+    </div>
+  </section>
   <h2>Jams</h2>
   <div class="card">
     <button class="row go" id="browse"><span>Browse your jams</span><svg class="out" viewBox="0 0 12 12" aria-hidden="true"><path d="m4.5 2.5 3.5 3.5-3.5 3.5"/></svg></button>

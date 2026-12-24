@@ -121,6 +121,34 @@ for (const row of folders) {
   row.querySelector(".change").addEventListener("click", () => chrome.runtime.sendMessage({ path: "/folder", body: { which } }));
   say(row.querySelector(".change"), () => (which === "jams" ? t("Change the folder for your jams") : which === "projects" ? t("Change the folder for Ableton projects") : t("Change the folder for downloaded beats")), "ariaLabel");
 }
+// What records your jams (helper/cards.py). A card may be plugged in while you're here, so ask from time to time.
+const cardName = $("#cardName"), mic = $("#mic"), loopback = $("#loopback");
+let cardShown, cardAsked = 0;
+async function askCard(body = {}) {
+  const mine = ++cardAsked;
+  let answer;
+  try {
+    const r = await fetch("http://127.0.0.1:47810/card", { method: "POST", body: JSON.stringify(body) });
+    answer = await r.json();
+  } catch {}
+  if (mine !== cardAsked || !answer) return; // you changed something meanwhile
+  if (cardShown === (cardShown = lang + JSON.stringify(answer))) return; // leave an open menu alone
+  const { card, cards, using } = answer, fill = (select, values, value, name) => {
+    select.closest(".row").hidden = !values.length;
+    select.replaceChildren(...values.map((v) => new Option(name(v), JSON.stringify(v))));
+    select.value = JSON.stringify(value);
+  };
+  $("#card").hidden = !cards;
+  if (!cards) return; // the helper of before an update
+  fill(cardName, [null, ...cards, ...(card === null || cards.includes(card) ? [] : [card])], card, (name) => name ?? t("Automatic"));
+  $("[for=cardName] .sub").textContent = using ? (card ? "" : using) : card ? t("Not connected") : t("None connected");
+  fill(mic, answer.mics.length > 1 ? answer.mics : [], answer.mic, (n) => t("Input {n}", { n }));
+  fill(loopback, answer.loopbacks.length ? [null, ...answer.loopbacks] : [], answer.loopback, (n) => (n ? t("Inputs {n} and {next}", { n, next: n + 1 }) : t("Not recorded")));
+  mic.dataset.of = using;
+}
+cardName.addEventListener("change", () => askCard({ card: JSON.parse(cardName.value) }));
+for (const s of [mic, loopback]) s.addEventListener("change", () => askCard({ of: mic.dataset.of, [s.id]: JSON.parse(s.value) }));
+setInterval(() => offline || askCard(), 5000);
 // The page for phones (helper/phone.py): its switch, code and phones are behind one row, so the sheet needs no scrolling.
 const phone = $("#phone");
 async function askPhone(body = {}) {
@@ -160,7 +188,7 @@ setInterval(() => offline || askPhone(), 2000);
 const languages = document.querySelectorAll("#language button");
 const showLanguage = () => { for (const b of languages) b.ariaPressed = String(b.lang === lang); };
 for (const b of languages) b.addEventListener("click", () => chrome.storage.local.set({ lang: b.lang }));
-onLanguage(() => { showLanguage(); ask("/settings"); askPhone(); }); // the helper's messages too
+onLanguage(() => { showLanguage(); ask("/settings"); askPhone(); askCard(); }); // the helper's messages too
 showLanguage();
-languageReady.finally(() => { paint(); ask("/settings"); askPhone(); });
-addEventListener("focus", () => ask("/settings"));
+languageReady.finally(() => { paint(); ask("/settings"); askPhone(); askCard(); });
+addEventListener("focus", () => { ask("/settings"); askCard(); });
