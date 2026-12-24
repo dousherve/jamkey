@@ -1,5 +1,5 @@
 """Which yt-dlp jamkey uses, and how it gets a newer one, with made-up packages and a made-up Homebrew. No internet."""
-import os, pathlib, sys, tempfile, threading, zipfile
+import io, json, os, pathlib, sys, tempfile, threading, zipfile
 TMP = pathlib.Path(tempfile.mkdtemp()).resolve(); BREW = TMP / "brew"; BREW.mkdir(); os.environ.update(JAMKEY_BREW=str(BREW), JAMKEY_SETTINGS=str(TMP / "settings.json"), PATH="/usr/bin:/bin")
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "helper"))
 import beatfiles, ytdlp
@@ -21,6 +21,12 @@ def package(version, works=True):
 def new_mac(name):
     env = TMP / name; env.mkdir(); os.environ["PATH"] = os.environ["PATH"].replace(str(ytdlp.OWN), str(env / "yt-dlp")); ytdlp.ENV, ytdlp.OWN = env, env / "yt-dlp"; return env
 copies = lambda env: sorted(p.name for p in env.glob("yt-dlp-*"))
+
+def test_latest():
+    real = ytdlp.urllib.request.urlopen
+    try:
+        for needs, version in ((">=3.11", "2027.1.5"), (">=3.99", "0"), (None, "2027.1.5")): ytdlp.urllib.request.urlopen = lambda *a, **k: io.BytesIO(json.dumps({"info": {"version": "2027.1.5", "requires_python": needs}}).encode()); assert ytdlp.latest() == version
+    finally: ytdlp.urllib.request.urlopen = real
 
 def test_homebrews():
     env = new_mac("a"); brew("2026.12.01"); package("2026.12.1"); ytdlp.refresh(own=True); assert not ytdlp.OWN.exists()  # the same version, written otherwise

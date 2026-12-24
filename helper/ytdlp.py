@@ -45,7 +45,10 @@ def version():
 
 def latest():
     with urllib.request.urlopen("https://pypi.org/pypi/yt-dlp/json", timeout=20) as r:
-        return json.load(r)["info"]["version"]
+        info = json.load(r)["info"]
+    needs = re.search(r">=\s*3\.(\d+)", info["requires_python"] or "")
+    # One day it won't run on the Python of older Macs any more: then there's nothing newer for them.
+    return "0" if needs and int(needs[1]) > sys.version_info.minor else info["version"]
 
 
 def older(a, b):
