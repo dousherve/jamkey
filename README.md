@@ -200,10 +200,10 @@ Good to know:
 
 - To hear and record the beat, the Mac's sound output must be the Scarlett.
 - It takes about 1.5 GB per hour, plus about 30 MB for each beat (70 in the highest quality). jamkey never deletes a jam: remove the folders you don't want yourself. You can rename them too.
-- Opening another set in Live doesn't interrupt the recording. Closing Live stops it within about a minute, and turning jamkey off in Chrome stops it at once.
+- Opening another set in Live doesn't interrupt the recording. Closing Live stops it within about a minute, and jamkey tells you so when you open it again. Putting the Mac to sleep doesn't count as closing Live. Turning jamkey off in Chrome stops it at once.
 - Beats are saved in the background, about 10 seconds each. If you close Live before it's done, jamkey finishes when you open Live again within a day.
 - On a video that isn't a beat there's no badge. To stop recording from there, click the jamkey icon, then **Stop**.
-- If the Scarlett is unplugged or something crashes, what was recorded until then is saved.
+- If the Scarlett is unplugged or something crashes, what was recorded until then is saved. If the recorder is stuck when you stop, jamkey ends it after about 10 seconds and keeps the jam.
 
 ## Update
 

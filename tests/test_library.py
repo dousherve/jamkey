@@ -91,7 +91,7 @@ def test_odd_lines():
     left = [e for e in jamlog.read(jam) if e not in map(json.loads, good)]; assert not left, left[:5]
     assert len(odd) > 100 and jamlog.read(jam) == [json.loads(x) for x in good] and library.describe(jam) == before
     jamlog.write_summary(jam); names = lambda: {j["id"] for j in library.jams()}; assert {"odd", "odd's neighbour"} <= names()
-    (jam / "notes.json").write_text('{"beats": 3}'); assert "odd's neighbour" in names()  # nor anything else in its folder
+    (jam / "notes.json").write_text('{"beats": 3}'); assert "odd's neighbour" in names(); (jam / "notes.json").unlink()  # nor anything else in its folder
     jamlog.add(jam, "beat", id=A, title="One\u2028two\udc00", key=None); assert jamlog.read(jam)[-1]["title"] == "One\u2028two?"
 
 def test_share():

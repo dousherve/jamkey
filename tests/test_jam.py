@@ -1,5 +1,5 @@
 """Records with a pretend sound card and a pretend Ableton. No sound, no internet, nothing written in ~/Music."""
-import json, os, pathlib, socket, subprocess, sys, tempfile, threading, time, urllib.request, wave
+import json, os, pathlib, socket, subprocess, sys, tempfile, threading, time, types, urllib.request, wave
 ROOT = pathlib.Path(__file__).parent.parent
 sys.path[:0] = [str(ROOT / "helper"), str(ROOT / "tests")]
 import numpy as np
@@ -103,6 +103,48 @@ def test_recorder_killed():
     os.kill(json.loads((r.tmp / "recording.json").read_text())["pid"], 9); time.sleep(.5); s = r.post("/status")
     assert s["recording"] is None and "unexpectedly" in s["recordProblem"], s
     assert len(read(r.jams()[0] / "voice.wav")) > 4 * 48000; r.p.terminate()
+
+def test_a_stuck_recorder():
+    r = Rig(48210, JAMKEY_PATIENCE="3"); mode = r.tmp / "stuck"; r.env["JAMKEY_FAKE_STUCK"] = str(mode); r.helper()
+    def at_once(*asked):
+        """These requests together. Meanwhile, the helper goes on answering."""
+        out = [None] * len(asked); ts = [threading.Thread(target=lambda i=i, on=on: out.__setitem__(i, r.post("/record", on=on))) for i, on in enumerate(asked)]; slowest = 0
+        for t in ts: t.start(); time.sleep(.3)
+        while any(t.is_alive() for t in ts): t0 = time.time(); r.post("/status"); slowest = max(slowest, time.time() - t0); time.sleep(.05)
+        assert slowest < 1, slowest; return out
+    mode.write_text("deaf"); assert r.post("/record", on=True)["recording"]; pid = json.loads((r.tmp / "recording.json").read_text())["pid"]; time.sleep(6)
+    s, again = at_once(False, True); jam = r.jams()[0]  # the second one waits, then starts another jam
+    assert s["recording"] is None and "unexpectedly" in s["recordProblem"], s
+    try: os.kill(pid, 0); raise AssertionError("still there")
+    except ProcessLookupError: pass
+    assert len(read(jam / "voice.wav")) > 4 * 48000 and "Jam of" in (jam / "prods.txt").read_text() and again["recording"] and again["recordProblem"] is None and len(r.jams()) == 2, again
+    mode.write_text(""); at_once(False); assert not (r.tmp / "recording.json").exists() and len(r.jams()) == 2
+    mode.write_text("close"); r.post("/record", on=True); time.sleep(1); s, = at_once(False); assert s["recording"] is s["recordProblem"] is None and jamlog.read(r.jams()[2])[-1]["event"] == "stop", s  # all was saved before it hung
+    mode.write_text("open"); a, b = at_once(True, False); assert a["recording"] is b["recording"] is None and "isn't answering" in a["recordProblem"] and len(r.jams()) == 3 and not (r.tmp / "recording.json").exists(), (a, b)
+    mode.write_text(""); a, b, c = at_once(True, True, False); assert a["recording"] == b["recording"] and c["recording"] is None and len(r.jams()) == 4, (a, b, c); r.p.terminate()
+
+def test_the_recorders_number():
+    """After a restart of the helper, the recorder's number may have been given to another process."""
+    r = Rig(48220); other = subprocess.Popen(["/bin/sleep", "60"]); jam = r.tmp / "jams/one"; jam.mkdir(); (jam / "voice.wav").write_bytes(bytes(5000)); (r.tmp / "recording.json").write_text(json.dumps({"folder": str(jam), "pid": other.pid}))
+    r.helper(); assert r.post("/record", on=False)["recording"] is None and other.poll() is None and (jam / "voice.wav").exists(); other.kill(); r.p.terminate()
+
+def test_asleep_or_closed():
+    """The time the Mac sleeps isn't silence: when it wakes up, the heartbeat looks old, but it goes on."""
+    r = Rig(48230); jam, beat = r.tmp / "jams/one", r.tmp / "beat"; jam.mkdir(); beat.touch(); env = {**r.env, "JAMKEY_STALE": "3"}
+    p = subprocess.Popen([sys.executable, str(ROOT / "helper/record.py"), str(jam), str(beat)], env=env)
+    for k in range(23): os.utime(beat, (time.time() - 3600 + k,) * 2); time.sleep(.5)
+    assert p.poll() is None, jamlog.read(jam)[-1]
+    assert p.wait(16) == 0 and jamlog.read(jam)[-1]["reason"] == "closed"; (r.tmp / "recording.json").write_text(json.dumps({"folder": str(jam), "pid": 999999}))
+    r.helper(); assert r.post("/status")["recordProblem"] == "Ableton Live was closed, or stopped answering. The jam is saved up to there."; r.p.terminate()
+
+def test_little_work():
+    """While recording, each answer reads only what's new in the log, and starts no process."""
+    import jam
+    r = Rig(48240); jam.STATE = r.tmp / "recording.json"; folder = r.tmp / "jams/one"; folder.mkdir(); jamlog.add(folder, "start", rate=48000); started, run = [], subprocess.run
+    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "record.py"]); jam.STATE.write_text(json.dumps({"folder": str(folder), "pid": p.pid})); jam.subprocess = types.SimpleNamespace(run=lambda *a, **k: started.append(a) or run(*a, **k))
+    jam.adopt(); at = jam.seen; assert at == (folder / "log.jsonl").stat().st_size and jam.since
+    for _ in range(50): jamlog.add(folder, "star"); assert jam.status()["recording"]
+    assert len(started) == 1 and jam.seen > at, started; p.kill(); p.wait(); assert jam.status()["recording"] is None and jam.folder is None and folder.exists(); jam.subprocess = subprocess
 
 def test_a_damaged_log():
     """After a power cut, the log may be anything: the helper starts, and what was recorded stays."""

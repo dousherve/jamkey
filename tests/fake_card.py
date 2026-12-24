@@ -2,8 +2,10 @@
 
 Input 1 is a quiet noise. The loopback plays NOISE from the start of every ten-second period of the clock.
 JAMKEY_FAKE_UNPLUG=seconds makes it stop, JAMKEY_FAKE_MISSING=1 makes it absent.
+JAMKEY_FAKE_STUCK is a file that says where it hangs: "open", "close", or "deaf" for a recorder that won't stop.
 """
 import os
+import signal
 import threading
 import time
 
@@ -22,6 +24,14 @@ def pack(channels):
 def sound_card(put):
     if os.environ.get("JAMKEY_FAKE_MISSING"):
         raise LookupError("Plug in the Scarlett to record")
+    try:
+        stuck = open(os.environ["JAMKEY_FAKE_STUCK"]).read()
+    except (KeyError, OSError):
+        stuck = ""
+    if stuck in ("open", "deaf"):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)  # Python can't hear it while the card's own code hangs
+    if stuck == "open":
+        time.sleep(1000)
     unplug, running = float(os.environ.get("JAMKEY_FAKE_UNPLUG", "inf")), [True]
     began = time.time()
 
@@ -39,6 +49,8 @@ def sound_card(put):
     class Stream:
         def stop(self):
             running[0] = False
+            if stuck == "close":
+                time.sleep(1000)
 
         def close(self):
             pass
