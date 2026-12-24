@@ -126,6 +126,6 @@ if __name__ == "__main__":  # install.sh
     except Exception as e:
         if not version():
             sys.exit(f"yt-dlp couldn't be downloaded: {getattr(e, 'stderr', '') or e}")
-        print("Couldn't look for a newer yt-dlp. The one you have still works.")
+        sys.exit(3)  # it couldn't look for a newer one, but the one that's there works
     (ENV / "looked").touch()
-    print(f"yt-dlp {version()}, " + ("jamkey's own copy." if OWN.exists() else "with deno and ffmpeg, from Homebrew."))
+    print(f"yt-dlp {version()} ({'jamkey' if OWN.exists() else 'Homebrew'})")

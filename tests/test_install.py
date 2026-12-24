@@ -18,12 +18,12 @@ stub("python", '''case "$*" in
 esac''')
 stub("curl", f'''for a; do case "$a" in *python-build-standalone*) [ ! "$FAKE_OFFLINE" ] || exit 6; mkdir -p "$HOME/p/python/bin"; cp "{STUBS}/python" "$HOME/p/python/bin/python3"; /usr/bin/tar -czf "$3" -C "$HOME/p" python; rm -r "$HOME/p"; exit;; esac; done; exec /usr/bin/curl "$@"''')
 stub("shasum", 'case "$*" in *-c*) exit ${FAKE_SUM:-0};; esac; exec /usr/bin/shasum "$@"')
-stub("pbcopy", 'cat > "$HOME/copied"'); stub("xcode-select", "exit 2"); stub("xcrun", 'touch "$HOME/window"; exit 1')
+stub("defaults", 'printf "$FAKE_LANGUAGES"'); stub("pbcopy", 'cat > "$HOME/copied"'); stub("xcode-select", "exit 2"); stub("xcrun", 'touch "$HOME/window"; exit 1')
 
 class Mac:
     def __init__(self, **env):
         self.home = pathlib.Path(tempfile.mkdtemp(dir=TMP)); self.app = self.home / "Library/Application Support/jamkey"; self.live = self.home / "Music/Ableton/User Library"
-        self.env = {"HOME": str(self.home), "TMPDIR": str(self.home), "PATH": f"{STUBS}:/usr/bin:/bin:/usr/sbin:/sbin", "JAMKEY_SOURCE": f"file://{TAR}", **env}
+        self.env = {"HOME": str(self.home), "TMPDIR": str(self.home), "PATH": f"{STUBS}:/usr/bin:/bin:/usr/sbin:/sbin", "JAMKEY_SOURCE": f"file://{TAR}", "JAMKEY_LANGUAGE": "en", "JAMKEY_VST3": str(TMP / "nothing"), **env}
     def run(self, *args, script=SCRIPT, **env):
         """Piped, with nobody to answer."""
         p = subprocess.run(["/bin/bash", "-s", "--", *args], input=script, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**self.env, **env}, start_new_session=True, timeout=60); self.said = p.stdout.decode(); return p.returncode
@@ -36,7 +36,7 @@ class Mac:
             if select.select([fd], [], [], .1)[0]:
                 if not (more := os.read(fd, 9999)): break
                 self.said += more.decode()
-            if left and re.search(r"(\]|Return:) $", self.said): os.write(fd, left.pop(0).encode() + b"\n"); self.said += "\n"
+            if left and re.search(r"(\]|Return:|Entrée :) $", self.said): os.write(fd, left.pop(0).encode() + b"\n"); self.said += "\n"
         os.close(fd); assert not left, (left, self.said); return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
     def files(self): return sorted(str(p.relative_to(self.home)) for p in self.home.rglob("*"))
     def templates(self): (self.live / "Templates").mkdir(parents=True); (self.live / "Templates/Mine.als").write_text("x")
@@ -70,6 +70,29 @@ def test_answers():
     m = Mac(FAKE_FOUND="autotune\\n"); assert m.run("--template", "no") == 0 and m.made() is None
     for wrong in (["--template"], ["--template", "x"], ["--singers"], ["--what"]): m = Mac(); assert m.run(*wrong) == 1 and not m.files(), m.said
     assert m.run("--help") == 0 and "uninstall" in m.said and not m.files()
+
+def test_french():
+    french = {"JAMKEY_LANGUAGE": "", "FAKE_LANGUAGES": '(\n    "fr-FR",\n    "en-US"\n)\n'}; english = re.compile(r"\b(the|your|you|this|Open|Click|Run|jamkey is|wasn't)\b(?! Live Set)")
+    def right(m): said = re.sub(r"\([^)]*\)", "", m.said.replace(str(m.home), "")); assert not english.search(said), (english.search(said), m.said)  # Live's English names are between brackets
+    m = Mac(FAKE_FOUND="advanced\\nartist\\n", **french); assert m.talk(["oui", "2", "Nova"]) == 0 and m.made() == "make|artist|Nova|" and "[O/n]" in m.said and "Installé dans" in m.said and "Lequel" in m.said and "/docs/fr/install" in m.said and "Charger l'extension non empaquetée" in m.said and "Surface de contrôle (Control Surface)" in m.said, m.said; right(m)
+    m = Mac(FAKE_FOUND="artist\\n", **french); m.templates(); assert m.talk([""]) == 0 and m.made() is None and "[o/N]" in m.said and '"Mine"' in m.said and "aucun clip audio" in m.said and "Audio Units" not in m.said, m.said; right(m)
+    assert m.run("--help") == 0 and "désinstaller" in m.said; assert m.run("--what") == 1 and "ne connaît pas" in m.said; (m.app / "beats.json").write_text("{}"); assert m.run() == 0 and "rien d'autre à faire" in m.said, m.said; right(m)
+    assert m.run(FAKE_YT="3") == 0 and "marche toujours" in m.said; right(m); assert m.run(FAKE_YT="1") == 1 and "pas été mis à jour" in m.said, m.said; right(m); assert m.run("uninstall") == 0 and "désinstallé" in m.said, m.said; right(m)
+    for env in ({"FAKE_OFFLINE": "1"}, {"FAKE_SUM": "1"}, {"FAKE_PIP": "1"}, {"JAMKEY_SOURCE": f"file://{TMP}/nothing"}, {"FAKE_FOUND": ""}): m = Mac(**{**french, **env}); m.run(); right(m); assert re.search("[Rr]elance", m.said), m.said
+    m = Mac(**french); assert m.run("--lang", "en") == 0 and "Installed in" in m.said and "Installé" not in m.said; m = Mac(); assert m.run("--lang", "fr") == 0 and "Installé dans" in m.said and "Installed" not in m.said, m.said; assert m.run("--lang", "de") == 1
+    for languages in ('(\n    "en-FR",\n    "fr-FR"\n)\n', "(\n    de\n)\n", ""): m = Mac(JAMKEY_LANGUAGE="", FAKE_LANGUAGES=languages); assert m.run() == 0 and "Installed in" in m.said, m.said
+    m = Mac(JAMKEY_LANGUAGE="", FAKE_LANGUAGES="(\n    fr\n)\n"); assert m.run() == 0 and "Installé dans" in m.said
+
+def test_only_a_vst3():
+    m = Mac(); plugin = m.home / "Library/Audio/Plug-Ins/VST3/Auto-Tune Artist.vst3"; plugin.mkdir(parents=True); assert m.talk([]) == 0 and "as a VST3" in m.said and "no AutoTune" not in m.said and "Make a template in Live" in m.said and "Audio Units v2" not in m.said, m.said
+    m = Mac(JAMKEY_VST3=str(plugin.parent)); m.templates(); assert m.talk([]) == 0 and "VST3" not in m.said and 'latest one, "Mine"' in m.said, m.said  # nothing to ask, and theirs works
+    assert m.run("--template", "yes") == 0 and "as a VST3" in m.said and m.made() is None, m.said
+
+def test_their_templates():
+    m = Mac(FAKE_FOUND="artist\\n"); m.templates(); t = m.live / "Templates"
+    for name, at in (("Old", 1), ("New & é", 3), ("New (Backup)", 4)): (t / f"{name}.als").write_text("x"); os.utime(t / f"{name}.als", (at, at))
+    os.utime(t / "Mine.als", (2, 2)); assert m.talk([""]) == 0 and 'latest one, "New & é"' in m.said, m.said
+    m = Mac(FAKE_FOUND="artist\\n"); t = m.live / "Templates"; t.mkdir(parents=True); (t / "Set backup.als").write_text("x"); assert m.talk(["n"]) == 0 and "[Y/n]" in m.said and "Make a template in Live" in m.said, m.said
 
 def test_updates():
     m = Mac(FAKE_FOUND="autotune\\n"); m.run("--template", "no"); calls = (m.home / "calls").read_text(); mine = {f: f'{{"{f}": 1}}' for f in ("settings.json", "beats.json", "phone.json", "phone-list.json")}
